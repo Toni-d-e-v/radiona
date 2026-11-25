@@ -4,12 +4,13 @@ import { FolderOpen } from 'lucide-react';
 import {
   actorHasProjectInClient,
   getClientById,
+  listProjectsForActor,
   listProjectsForClient,
   listTemplates,
 } from '@radiona/db';
 import { canAccess } from '@radiona/shared';
 import { requireStaff } from '@/lib/guards';
-import { NewProjectButton } from '@/components/workspace/forms';
+import { EditClientButton, NewProjectButton } from '@/components/workspace/forms';
 import { NewFromTemplateButton } from '@/components/templates/forms';
 import { archiveClientAction } from '@/server/workspace-actions';
 import { ActionForm } from '@/components/ui/ActionForm';
@@ -37,7 +38,11 @@ export default async function ClientDetailPage({ params }: { params: Promise<{ i
   }
 
   const canManage = canAccess(actor, { type: 'client', orgId: actor.orgId }, 'write');
-  const projects = await listProjectsForClient(client.id);
+  // A member sees only the projects they are on, not the client's whole list.
+  const visible = new Set((await listProjectsForActor(actor)).map((project) => project.id));
+  const projects = (await listProjectsForClient(client.id)).filter(
+    (project) => canManage || visible.has(project.id),
+  );
   const templates = canManage ? await listTemplates(actor.orgId) : [];
 
   return (
@@ -55,21 +60,42 @@ export default async function ClientDetailPage({ params }: { params: Promise<{ i
         actions={
           canManage ? (
             <>
-              <NewFromTemplateButton clientId={client.id} templates={templates} />
-              <NewProjectButton clientId={client.id} />
-              <ActionForm
-                action={archiveClientAction}
-                confirm={{
-                  title: `Archive ${client.name}?`,
-                  body: 'The client and its projects stop appearing in lists. Nothing is deleted — you can restore it later.',
-                  confirmLabel: 'Archive client',
+              <EditClientButton
+                client={{
+                  id: client.id,
+                  name: client.name,
+                  contactName: client.contactName,
+                  contactEmail: client.contactEmail,
+                  notes: client.notes,
                 }}
-              >
-                <Button type="submit" variant="danger" size="md">
-                  Archive
-                </Button>
-                <input type="hidden" name="clientId" value={client.id} />
-              </ActionForm>
+              />
+              {client.archivedAt ? (
+                <ActionForm action={archiveClientAction}>
+                  <input type="hidden" name="clientId" value={client.id} />
+                  <input type="hidden" name="archived" value="false" />
+                  <Button type="submit" variant="primary">
+                    Restore
+                  </Button>
+                </ActionForm>
+              ) : (
+                <>
+                  <NewFromTemplateButton clientId={client.id} templates={templates} />
+                  <NewProjectButton clientId={client.id} />
+                  <ActionForm
+                    action={archiveClientAction}
+                    confirm={{
+                      title: `Archive ${client.name}?`,
+                      body: 'The client and its projects leave every list, including the portal. Nothing is deleted — restore it from Clients → Archived.',
+                      confirmLabel: 'Archive client',
+                    }}
+                  >
+                    <input type="hidden" name="clientId" value={client.id} />
+                    <Button type="submit" variant="danger" size="md">
+                      Archive
+                    </Button>
+                  </ActionForm>
+                </>
+              )}
             </>
           ) : null
         }

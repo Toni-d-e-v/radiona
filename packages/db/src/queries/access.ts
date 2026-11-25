@@ -3,6 +3,7 @@ import { getUserById } from './users';
 import { getMembershipRole, getProjectOrg } from './projects';
 import { getPageAuthContext } from './pages';
 import { getTaskAuthContext } from './tasks';
+import { getAttachmentWithOrg } from './attachments';
 import { getCommentParent, type CommentEntity } from './comments';
 
 /**
@@ -15,9 +16,12 @@ export async function canUserAccessPage(
   userId: string,
   pageId: string,
   action: Action,
+  { allowArchived = false }: { allowArchived?: boolean } = {},
 ): Promise<boolean> {
   const [user, ctx] = await Promise.all([getUserById(userId), getPageAuthContext(pageId)]);
   if (!user || !ctx) return false;
+  // An archived page is gone for every purpose except restoring it.
+  if (ctx.archived && !allowArchived) return false;
   if (user.orgId !== ctx.orgId) return false;
 
   const membership = await getMembershipRole(ctx.projectId, user.id);
@@ -117,6 +121,43 @@ export async function canUserAccessProject(
   return canAccess(
     { id: user.id, orgId: user.orgId, kind: user.kind, orgRole: user.orgRole },
     { type: 'project', orgId: ctx.orgId, membership },
+    action,
+  );
+}
+
+export async function canUserAccessAttachment(
+  userId: string,
+  attachmentId: string,
+  action: Action,
+): Promise<boolean> {
+  const [user, file] = await Promise.all([getUserById(userId), getAttachmentWithOrg(attachmentId)]);
+  if (!user || !file) return false;
+  const membership = await getMembershipRole(file.projectId, user.id);
+  return canAccess(
+    { id: user.id, orgId: user.orgId, kind: user.kind, orgRole: user.orgRole },
+    {
+      type: 'attachment',
+      orgId: file.orgId,
+      projectId: file.projectId,
+      membership,
+      clientVisible: file.clientVisible,
+    },
+    action,
+  );
+}
+
+/** Project membership management: owner/admin and leads write, staff members read. */
+export async function canUserAccessMembers(
+  userId: string,
+  projectId: string,
+  action: Action,
+): Promise<boolean> {
+  const [user, ctx] = await Promise.all([getUserById(userId), getProjectOrg(projectId)]);
+  if (!user || !ctx) return false;
+  const membership = await getMembershipRole(projectId, user.id);
+  return canAccess(
+    { id: user.id, orgId: user.orgId, kind: user.kind, orgRole: user.orgRole },
+    { type: 'members', orgId: ctx.orgId, membership },
     action,
   );
 }

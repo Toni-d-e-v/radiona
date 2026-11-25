@@ -1,9 +1,9 @@
 'use client';
 
-import { useActionState, useRef } from 'react';
+import { useFormAction } from '@/lib/use-form-action';
+import { useRef } from 'react';
 import { renamePageAction } from '@/server/page-actions';
 import { useRefreshOnSuccess } from '@/lib/use-refresh-on-success';
-import type { ActionState } from '@/lib/action-state';
 
 /**
  * The document title is the page's H1 and edits in place — no separate rename
@@ -18,7 +18,7 @@ export function PageTitle({
   title: string;
   canWrite: boolean;
 }) {
-  const [state, action] = useActionState(renamePageAction, {} as ActionState);
+  const [state, form] = useFormAction(renamePageAction);
   // The title input has no error slot; a failed rename must still be visible.
   useRefreshOnSuccess(state, { toastErrors: true });
   const formRef = useRef<HTMLFormElement>(null);
@@ -28,9 +28,11 @@ export function PageTitle({
   }
 
   return (
-    <form ref={formRef} action={action}>
+    <form ref={formRef} {...form}>
       <input type="hidden" name="pageId" value={pageId} />
       <input
+        // Re-seeds the field when the title changes elsewhere.
+        key={title}
         name="title"
         defaultValue={title}
         aria-label="Page title"

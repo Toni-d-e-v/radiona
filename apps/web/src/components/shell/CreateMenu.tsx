@@ -1,6 +1,7 @@
 'use client';
 
-import { useActionState, useState } from 'react';
+import { useFormAction } from '@/lib/use-form-action';
+import { useEffect, useRef, useState } from 'react';
 import * as Ariakit from '@ariakit/react';
 import { Building2, CheckSquare, FileText, FolderPlus, Plus, X } from 'lucide-react';
 import { createClientAction, createProjectAction } from '@/server/workspace-actions';
@@ -87,10 +88,14 @@ export function CreateMenu({
 
       {kind ? (
         <CreateModal title={KINDS[kind].title} onClose={() => setKind(null)}>
-          {kind === 'client' ? <NewClientForm /> : null}
-          {kind === 'project' ? <NewProjectForm clients={clients} /> : null}
-          {kind === 'task' ? <NewTaskForm projects={projects} /> : null}
-          {kind === 'doc' ? <NewDocForm projects={projects} /> : null}
+          {kind === 'client' ? <NewClientForm onDone={() => setKind(null)} /> : null}
+          {kind === 'project' ? (
+            <NewProjectForm clients={clients} onDone={() => setKind(null)} />
+          ) : null}
+          {kind === 'task' ? (
+            <NewTaskForm projects={projects} onDone={() => setKind(null)} />
+          ) : null}
+          {kind === 'doc' ? <NewDocForm projects={projects} onDone={() => setKind(null)} /> : null}
         </CreateModal>
       ) : null}
     </>
@@ -134,6 +139,14 @@ function CreateModal({
   );
 }
 
+/** The menu outlives navigation, so even a redirect has to close it. */
+function useCloseOnSuccess(state: ActionState, onDone: () => void): void {
+  const done = useRef(onDone);
+  useEffect(() => {
+    if (state.ok) done.current();
+  }, [state]);
+}
+
 /** Every create form ends in the same footer, so the commit is always in the same place. */
 function Submit({ pending, label }: { pending: boolean; label: string }) {
   return (
@@ -145,12 +158,13 @@ function Submit({ pending, label }: { pending: boolean; label: string }) {
   );
 }
 
-function NewClientForm() {
-  const [state, action, pending] = useActionState(createClientAction, {} as ActionState);
+function NewClientForm({ onDone }: { onDone: () => void }) {
+  const [state, form, pending] = useFormAction(createClientAction);
   useRefreshOnSuccess(state);
+  useCloseOnSuccess(state, onDone);
 
   return (
-    <form action={action} className="flex flex-col gap-3">
+    <form {...form} className="flex flex-col gap-3">
       <Field label="Client name">
         <Input name="name" required autoFocus placeholder="Acme Inc" />
       </Field>
@@ -168,9 +182,10 @@ function NewClientForm() {
   );
 }
 
-function NewProjectForm({ clients }: { clients: CreateTarget[] }) {
-  const [state, action, pending] = useActionState(createProjectAction, {} as ActionState);
+function NewProjectForm({ clients, onDone }: { clients: CreateTarget[]; onDone: () => void }) {
+  const [state, form, pending] = useFormAction(createProjectAction);
   useRefreshOnSuccess(state);
+  useCloseOnSuccess(state, onDone);
 
   if (clients.length === 0) {
     return (
@@ -179,7 +194,7 @@ function NewProjectForm({ clients }: { clients: CreateTarget[] }) {
   }
 
   return (
-    <form action={action} className="flex flex-col gap-3">
+    <form {...form} className="flex flex-col gap-3">
       <Field label="Client" hint="Projects live under a client.">
         <Select name="clientId" required autoFocus>
           {clients.map((client) => (
@@ -215,12 +230,13 @@ function ProjectPicker({ projects }: { projects: CreateTarget[] }) {
   );
 }
 
-function NewTaskForm({ projects }: { projects: CreateTarget[] }) {
-  const [state, action, pending] = useActionState(createTaskAction, {} as ActionState);
+function NewTaskForm({ projects, onDone }: { projects: CreateTarget[]; onDone: () => void }) {
+  const [state, form, pending] = useFormAction(createTaskAction);
   useRefreshOnSuccess(state);
+  useCloseOnSuccess(state, onDone);
 
   return (
-    <form action={action} className="flex flex-col gap-3">
+    <form {...form} className="flex flex-col gap-3">
       <ProjectPicker projects={projects} />
       <Field label="Task">
         <Input name="title" required placeholder="What needs doing?" />
@@ -231,12 +247,13 @@ function NewTaskForm({ projects }: { projects: CreateTarget[] }) {
   );
 }
 
-function NewDocForm({ projects }: { projects: CreateTarget[] }) {
-  const [state, action, pending] = useActionState(createPageAction, {} as ActionState);
+function NewDocForm({ projects, onDone }: { projects: CreateTarget[]; onDone: () => void }) {
+  const [state, form, pending] = useFormAction(createPageAction);
   useRefreshOnSuccess(state);
+  useCloseOnSuccess(state, onDone);
 
   return (
-    <form action={action} className="flex flex-col gap-3">
+    <form {...form} className="flex flex-col gap-3">
       <ProjectPicker projects={projects} />
       <p className="text-meta text-ink-muted">
         Opens an untitled document you can name as you write.

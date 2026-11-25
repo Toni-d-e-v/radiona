@@ -1,10 +1,9 @@
 import Link from 'next/link';
-import { notFound } from 'next/navigation';
 import { FileText, Plus } from 'lucide-react';
-import { getMembershipRole, getProjectById, listPagesForProject } from '@radiona/db';
+import { listArchivedPages, listPagesForProject } from '@radiona/db';
 import { canAccess } from '@radiona/shared';
-import { requireStaff } from '@/lib/guards';
-import { createPageAction } from '@/server/page-actions';
+import { requireProject } from '@/lib/project-access';
+import { createPageAction, restorePageAction } from '@/server/page-actions';
 import { ActionForm } from '@/components/ui/ActionForm';
 import {
   AppPage,
@@ -26,17 +25,21 @@ export const dynamic = 'force-dynamic';
  * answers "what have we written for this client, and who can see it". It is also
  * the only document surface that survives a collapsed rail.
  */
-export default async function ProjectDocsPage({ params }: { params: Promise<{ id: string }> }) {
-  const actor = await requireStaff();
+export default async function ProjectDocsPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ archived?: string }>;
+}) {
   const { id } = await params;
+  const { archived: archivedParam } = await searchParams;
+  const { actor, project, membership, canWrite } = await requireProject(id);
+  const showArchived = archivedParam === '1' && canWrite;
 
-  const project = await getProjectById(id);
-  if (!project) notFound();
-  const membership = await getMembershipRole(project.id, actor.id);
-  if (!canAccess(actor, { type: 'project', orgId: actor.orgId, membership }, 'read')) notFound();
-  const canWrite = canAccess(actor, { type: 'project', orgId: actor.orgId, membership }, 'write');
-
-  const all = await listPagesForProject(project.id);
+  const all = showArchived
+    ? await listArchivedPages(project.id)
+    : await listPagesForProject(project.id);
   const pages = all.filter((page) =>
     canAccess(
       actor,
@@ -78,14 +81,25 @@ export default async function ProjectDocsPage({ params }: { params: Promise<{ id
             {pages.length} {pages.length === 1 ? 'document' : 'documents'} you can read
           </span>
         }
-        actions={newDocument}
+        actions={
+          <>
+            {canWrite ? (
+              <Button asChild variant="ghost">
+                <Link href={showArchived ? `/projects/${project.id}/pages` : '?archived=1'}>
+                  {showArchived ? 'Active documents' : 'Archived'}
+                </Link>
+              </Button>
+            ) : null}
+            {newDocument}
+          </>
+        }
       />
 
       {pages.length === 0 ? (
         <Card>
           <EmptyState
             icon={FileText}
-            title="No documents yet"
+            title={showArchived ? 'Nothing archived' : 'No documents yet'}
             description={
               canWrite
                 ? 'Documents are the deliverables clients actually see. Set one to “Client” to share it in the portal.'
@@ -99,25 +113,37 @@ export default async function ProjectDocsPage({ params }: { params: Promise<{ id
           <ul className="divide-y divide-line">
             {pages.map((page) => (
               <li key={page.id}>
-                <Link
-                  href={`/projects/${project.id}/pages/${page.id}`}
-                  className="flex items-center gap-3 px-4 py-2.5 transition-colors hover:bg-surface-sunken"
-                  style={{ paddingLeft: `${16 + depthOf(page.parentId) * 16}px` }}
-                >
-                  {page.icon ? (
-                    <span className="shrink-0" aria-hidden>
-                      {page.icon}
-                    </span>
-                  ) : (
-                    <FileText className="size-3.5 shrink-0 text-ink-subtle" aria-hidden />
-                  )}
-                  <span className="min-w-0 flex-1 truncate text-ui text-ink">{page.title}</span>
-                  <VisibilityChip visibility={page.visibility} className="shrink-0" />
-                  <RelativeDate
-                    date={page.updatedAt}
-                    className="w-20 shrink-0 text-right text-meta"
-                  />
-                </Link>
+                {showArchived ? (
+                  <div className="flex items-center gap-3 px-4 py-2">
+                    <span className="min-w-0 flex-1 truncate text-ui text-ink">{page.title}</span>
+                    <ActionForm action={restorePageAction}>
+                      <input type="hidden" name="pageId" value={page.id} />
+                      <Button type="submit" size="sm">
+                        Restore
+                      </Button>
+                    </ActionForm>
+                  </div>
+                ) : (
+                  <Link
+                    href={`/projects/${project.id}/pages/${page.id}`}
+                    className="flex items-center gap-3 px-4 py-2.5 transition-colors hover:bg-surface-sunken"
+                    style={{ paddingLeft: `${16 + depthOf(page.parentId) * 16}px` }}
+                  >
+                    {page.icon ? (
+                      <span className="shrink-0" aria-hidden>
+                        {page.icon}
+                      </span>
+                    ) : (
+                      <FileText className="size-3.5 shrink-0 text-ink-subtle" aria-hidden />
+                    )}
+                    <span className="min-w-0 flex-1 truncate text-ui text-ink">{page.title}</span>
+                    <VisibilityChip visibility={page.visibility} className="shrink-0" />
+                    <RelativeDate
+                      date={page.updatedAt}
+                      className="w-20 shrink-0 text-right text-meta"
+                    />
+                  </Link>
+                )}
               </li>
             ))}
           </ul>

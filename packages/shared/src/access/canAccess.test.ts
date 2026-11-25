@@ -259,3 +259,68 @@ describe('canAccess — cross-org isolation', () => {
     expect(canAccess(foreignOwner, { type: 'billing', orgId: ORG }, 'read')).toBe(false);
   });
 });
+
+describe('canAccess — attachments', () => {
+  const file = (membership: MemberRole | null, clientVisible: boolean) => ({
+    type: 'attachment' as const,
+    orgId: ORG,
+    projectId: 'p-1',
+    membership,
+    clientVisible,
+  });
+  const cases: Array<[string, Actor, MemberRole | null, boolean, Action, boolean]> = [
+    ['owner', owner, null, false, 'delete', true],
+    ['admin', admin, null, false, 'write', true],
+    ['staff member', staff, 'member', false, 'read', true],
+    ['staff member', staff, 'member', false, 'write', true],
+    ['staff member', staff, 'member', false, 'delete', true],
+    ['staff lead', staff, 'lead', false, 'delete', true],
+    ['staff outsider', staff, null, true, 'read', false],
+    ['staff as guest, hidden', staff, 'client_guest', false, 'read', false],
+    ['guest, hidden', client, 'client_guest', false, 'read', false],
+    ['guest, shared', client, 'client_guest', true, 'read', true],
+    ['guest, shared', client, 'client_guest', true, 'write', false],
+    ['guest, shared', client, 'client_guest', true, 'delete', false],
+  ];
+  it.each(cases)('%s', (_label, actor, membership, visible, action, expected) => {
+    expect(canAccess(actor, file(membership, visible), action)).toBe(expected);
+  });
+});
+
+describe('canAccess — members', () => {
+  const cases: Array<[Actor, MemberRole | null, Action, boolean]> = [
+    [owner, null, 'write', true],
+    [admin, null, 'write', true],
+    [staff, 'lead', 'write', true],
+    [staff, 'member', 'write', false],
+    [staff, 'member', 'read', true],
+    [staff, null, 'read', false],
+    [staff, 'client_guest', 'read', false],
+    [client, 'client_guest', 'read', false],
+    [client, 'lead', 'write', false],
+  ];
+  it.each(cases)('%o %s %s → %s', (actor, membership, action, expected) => {
+    expect(canAccess(actor, { type: 'members', orgId: ORG, membership }, action)).toBe(expected);
+  });
+});
+
+describe('canAccess — a client user never gains staff access', () => {
+  it.each(['lead', 'member'] as const)('client with membership %s', (membership) => {
+    expect(canAccess(client, page('internal', membership), 'read')).toBe(false);
+    expect(canAccess(client, page('client', membership), 'write')).toBe(false);
+    const project = { type: 'project' as const, orgId: ORG, membership };
+    expect(canAccess(client, project, 'write')).toBe(false);
+    const task = {
+      type: 'task' as const,
+      orgId: ORG,
+      projectId: 'p-1',
+      membership,
+      clientVisible: false,
+    };
+    expect(canAccess(client, task, 'read')).toBe(false);
+  });
+  it('ignores an org role on a client user', () => {
+    const rogue: Actor = { ...client, orgRole: 'admin' };
+    expect(canAccess(rogue, { type: 'billing', orgId: ORG }, 'read')).toBe(false);
+  });
+});

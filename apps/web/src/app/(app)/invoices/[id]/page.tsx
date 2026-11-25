@@ -11,12 +11,12 @@ import {
 } from '@/server/invoice-actions';
 import { ActionForm } from '@/components/ui/ActionForm';
 import {
+  ActionMenuItem,
   AppPage,
   Badge,
   Button,
   Card,
   Menu,
-  MenuItem,
   MenuSeparator,
   Mono,
   PageHeader,
@@ -43,7 +43,8 @@ const NEXT_STATUS: Record<string, { label: string; status: string; danger?: bool
     { label: 'Void', status: 'void', danger: true },
   ],
   paid: [{ label: 'Back to sent', status: 'sent' }],
-  void: [{ label: 'Back to draft', status: 'draft' }],
+  // Terminal: voiding released the billed time. Duplicate it to start again.
+  void: [],
 };
 
 export default async function InvoiceDetailPage({ params }: { params: Promise<{ id: string }> }) {
@@ -77,7 +78,19 @@ export default async function InvoiceDetailPage({ params }: { params: Promise<{ 
         actions={
           <>
             {actions.map((action) => (
-              <ActionForm key={action.status} action={setInvoiceStatusAction}>
+              <ActionForm
+                key={action.status}
+                action={setInvoiceStatusAction}
+                confirm={
+                  action.status === 'void'
+                    ? {
+                        title: `Void ${invoice.number}?`,
+                        body: 'This can’t be undone. Its time entries become billable again.',
+                        confirmLabel: 'Void invoice',
+                      }
+                    : undefined
+                }
+              >
                 <input type="hidden" name="invoiceId" value={invoice.id} />
                 <input type="hidden" name="status" value={action.status} />
                 <Button type="submit" variant={action.danger ? 'danger' : 'primary'} size="md">
@@ -100,54 +113,34 @@ export default async function InvoiceDetailPage({ params }: { params: Promise<{ 
                 </Button>
               }
             >
-              <MenuItem
-                render={
-                  <ActionForm action={duplicateInvoiceAction}>
-                    <input type="hidden" name="invoiceId" value={invoice.id} />
-                    <button type="submit" className="flex w-full items-center gap-2 text-left">
-                      <Copy />
-                      Duplicate as draft
-                    </button>
-                  </ActionForm>
-                }
-              />
-              <MenuItem
-                render={
-                  <ActionForm action={archiveInvoiceAction}>
-                    <input type="hidden" name="invoiceId" value={invoice.id} />
-                    <input type="hidden" name="archived" value={archived ? 'false' : 'true'} />
-                    <button type="submit" className="flex w-full items-center gap-2 text-left">
-                      {archived ? <ArchiveRestore /> : <Archive />}
-                      {archived ? 'Restore invoice' : 'Archive invoice'}
-                    </button>
-                  </ActionForm>
-                }
-              />
+              <ActionMenuItem action={duplicateInvoiceAction} fields={{ invoiceId: invoice.id }}>
+                <Copy />
+                Duplicate as draft
+              </ActionMenuItem>
+              <ActionMenuItem
+                action={archiveInvoiceAction}
+                fields={{ invoiceId: invoice.id, archived: archived ? 'false' : 'true' }}
+              >
+                {archived ? <ArchiveRestore /> : <Archive />}
+                {archived ? 'Restore invoice' : 'Archive invoice'}
+              </ActionMenuItem>
               {invoice.status === 'draft' ? (
                 <>
                   <MenuSeparator />
-                  <MenuItem
-                    render={
-                      <ActionForm
-                        action={deleteInvoiceAction}
-                        confirm={{
-                          title: `Delete ${invoice.number}?`,
-                          body: 'This draft and its line items are removed permanently. Time entries stay billable.',
-                          confirmLabel: 'Delete draft',
-                          typeToConfirm: invoice.number,
-                        }}
-                      >
-                        <input type="hidden" name="invoiceId" value={invoice.id} />
-                        <button
-                          type="submit"
-                          className="flex w-full items-center gap-2 text-left text-danger"
-                        >
-                          <Trash2 />
-                          Delete draft
-                        </button>
-                      </ActionForm>
-                    }
-                  />
+                  <ActionMenuItem
+                    action={deleteInvoiceAction}
+                    fields={{ invoiceId: invoice.id }}
+                    className="text-danger"
+                    confirm={{
+                      title: `Delete ${invoice.number}?`,
+                      body: 'This draft and its line items are removed permanently. Time entries become billable again.',
+                      confirmLabel: 'Delete draft',
+                      typeToConfirm: invoice.number,
+                    }}
+                  >
+                    <Trash2 />
+                    Delete draft
+                  </ActionMenuItem>
                 </>
               ) : null}
             </Menu>

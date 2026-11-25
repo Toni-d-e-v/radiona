@@ -1,6 +1,6 @@
 import { MessageSquare } from 'lucide-react';
 import type { CommentItem } from '@radiona/db';
-import { CommentForm } from './CommentForm';
+import { CommentForm, ReplyForm } from './CommentForm';
 import { deleteCommentAction } from '@/server/comment-actions';
 import { Button, Section } from '@/components/ui';
 import { ActionForm } from '@/components/ui/ActionForm';
@@ -9,17 +9,18 @@ import { ActionForm } from '@/components/ui/ActionForm';
 export function Comments({
   entityType,
   entityId,
-  projectId,
   comments,
   currentUserId,
   canComment,
+  canModerate = false,
 }: {
   entityType: 'page' | 'task';
   entityId: string;
-  projectId: string;
   comments: CommentItem[];
   currentUserId: string;
   canComment: boolean;
+  /** Owners and admins may remove anyone's comment. */
+  canModerate?: boolean;
 }) {
   const roots = comments.filter((c) => !c.parentCommentId);
   const repliesOf = (id: string) => comments.filter((c) => c.parentCommentId === id);
@@ -41,7 +42,7 @@ export function Comments({
         <div className="min-w-0 flex-1">
           <div className="flex items-center justify-between gap-2">
             <span className="text-ui font-medium text-ink">{comment.authorName ?? 'Unknown'}</span>
-            {comment.authorId === currentUserId ? (
+            {comment.authorId === currentUserId || canModerate ? (
               <ActionForm
                 action={deleteCommentAction}
                 confirm={{
@@ -91,6 +92,13 @@ export function Comments({
                   ))}
                 </ul>
               ) : null}
+              {canComment ? (
+                <ReplyForm
+                  entityType={entityType}
+                  entityId={entityId}
+                  parentCommentId={comment.id}
+                />
+              ) : null}
             </li>
           ))}
         </ul>
@@ -98,7 +106,7 @@ export function Comments({
 
       {canComment ? (
         <div className="mt-2">
-          <CommentForm entityType={entityType} entityId={entityId} projectId={projectId} />
+          <CommentForm entityType={entityType} entityId={entityId} />
         </div>
       ) : null}
     </Section>

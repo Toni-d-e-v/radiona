@@ -4,21 +4,39 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import {
   addProjectMember,
-  archiveClient,
+  canUserAccessMembers,
+  canUserAccessProject,
   createClient,
   createProject,
+  deleteInvitation,
+  getClientById,
+  getInvitationById,
   getMembershipRole,
   getProjectById,
+  getUserByEmail,
+  getUserById,
   otherLeadsExist,
   recordActivity,
   removeProjectMember,
+  setClientArchived,
+  updateClient,
+  updateProject,
 } from '@radiona/db';
-import { addMemberSchema, canAccess, clientSchema, projectSchema } from '@radiona/shared';
-import { getActor } from '@/lib/session';
+import {
+  addMemberSchema,
+  canAccess,
+  clientSchema,
+  projectInviteSchema,
+  projectSchema,
+} from '@radiona/shared';
 import type { ActionState } from '@/lib/action-state';
+import { issueInvitation } from '@/lib/invitations';
+import { notifyUser } from '@/lib/notify';
+import { getActor } from '@/lib/session';
 
 export type { ActionState };
-import { isOwnerAdmin } from '@/lib/guards';
+
+const SIGNED_OUT = 'You’re signed out. Sign in and try again.';
 
 function firstError(issues: { message: string }[]): string {
   return issues[0]?.message ?? 'Invalid input';
@@ -48,18 +66,52 @@ export async function createClientAction(
   redirect(`/clients/${client.id}`);
 }
 
+async function ownedClient(orgId: string, clientId: string) {
+  const client = await getClientById(clientId);
+  return client?.orgId === orgId ? client : null;
+}
+
+export async function updateClientAction(
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const actor = await getActor();
+  if (!actor) return { error: SIGNED_OUT };
+  if (!canAccess(actor, { type: 'client', orgId: actor.orgId }, 'write')) {
+    return { error: 'Only owners and admins can edit clients.' };
+  }
+  const client = await ownedClient(actor.orgId, String(formData.get('clientId')));
+  if (!client) return { error: 'Client not found.' };
+
+  const parsed = clientSchema.safeParse({
+    name: formData.get('name'),
+    contactName: formData.get('contactName') ?? '',
+    contactEmail: formData.get('contactEmail') ?? '',
+    notes: formData.get('notes') ?? '',
+  });
+  if (!parsed.success) return { error: firstError(parsed.error.issues) };
+
+  await updateClient(client.id, parsed.data);
+  revalidatePath('/clients', 'layout');
+  return { ok: true, message: 'Client saved.' };
+}
+
 export async function archiveClientAction(
   _prev: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
   const actor = await getActor();
-  if (!actor) return { error: 'You’re signed out. Sign in and try again.' };
+  if (!actor) return { error: SIGNED_OUT };
   if (!canAccess(actor, { type: 'client', orgId: actor.orgId }, 'delete')) {
     return { error: 'Only owners and admins can archive a client.' };
   }
-  await archiveClient(String(formData.get('clientId')));
+  const client = await ownedClient(actor.orgId, String(formData.get('clientId')));
+  if (!client) return { error: 'Client not found.' };
+  const archive = formData.get('archived') !== 'false';
+  await setClientArchived(client.id, archive);
   revalidatePath('/clients');
-  redirect('/clients');
+  if (archive) redirect('/clients');
+  return { ok: true, message: `${client.name} restored.` };
 }
 
 export async function createProjectAction(
@@ -73,6 +125,7 @@ export async function createProjectAction(
     return { error: 'Only owners and admins can create projects.' };
   }
   const clientId = String(formData.get('clientId'));
+  if (!(await ownedClient(actor.orgId, clientId))) return { error: 'Client not found.' };
 
   const parsed = projectSchema.safeParse({
     name: formData.get('name'),
@@ -103,21 +156,55 @@ export async function createProjectAction(
   redirect(`/projects/${project.id}`);
 }
 
-/** Member management is restricted to owner/admin and project leads. */
-async function canManageMembers(
-  actor: NonNullable<Awaited<ReturnType<typeof getActor>>>,
-  projectId: string,
-): Promise<boolean> {
-  if (isOwnerAdmin(actor)) return true;
-  return (await getMembershipRole(projectId, actor.id)) === 'lead';
+export async function updateProjectAction(
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const actor = await getActor();
+  if (!actor) return { error: SIGNED_OUT };
+  const projectId = String(formData.get('projectId'));
+  if (!(await canUserAccessProject(actor.id, projectId, 'write'))) {
+    return { error: 'You can’t edit this project.' };
+  }
+  const parsed = projectSchema.safeParse({
+    name: formData.get('name'),
+    description: formData.get('description') ?? '',
+    status: formData.get('status'),
+  });
+  if (!parsed.success) return { error: firstError(parsed.error.issues) };
+
+  await updateProject(projectId, {
+    name: parsed.data.name,
+    description: parsed.data.description || null,
+    status: parsed.data.status,
+  });
+  await recordActivity({
+    orgId: actor.orgId,
+    projectId,
+    actorId: actor.id,
+    action: 'updated',
+    entityType: 'project',
+    entityId: projectId,
+  });
+  revalidatePath(`/projects/${projectId}`, 'layout');
+  return { ok: true, message: 'Project saved.' };
 }
 
+/** True when changing this person would leave the project without a lead. */
+async function isOnlyLead(projectId: string, userId: string): Promise<boolean> {
+  return (
+    (await getMembershipRole(projectId, userId)) === 'lead' &&
+    !(await otherLeadsExist(projectId, userId))
+  );
+}
+
+/** Add someone, or change the role they already have. */
 export async function addMemberAction(
   _prev: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
   const actor = await getActor();
-  if (!actor) return { error: 'Not signed in.' };
+  if (!actor) return { error: SIGNED_OUT };
 
   const parsed = addMemberSchema.safeParse({
     projectId: formData.get('projectId'),
@@ -125,16 +212,114 @@ export async function addMemberAction(
     role: formData.get('role'),
   });
   if (!parsed.success) return { error: firstError(parsed.error.issues) };
+  const { projectId, userId, role } = parsed.data;
 
-  const project = await getProjectById(parsed.data.projectId);
-  if (!project) return { error: 'Project not found.' };
-  if (!(await canManageMembers(actor, parsed.data.projectId))) {
+  if (!(await canUserAccessMembers(actor.id, projectId, 'write'))) {
+    return { error: 'You cannot manage members on this project.' };
+  }
+  const user = await getUserById(userId);
+  if (!user || user.orgId !== actor.orgId) return { error: 'Person not found.' };
+  // Roles follow the kind of account, in both directions.
+  if ((user.kind === 'client') !== (role === 'client_guest')) {
+    return {
+      error:
+        user.kind === 'client'
+          ? 'A client can only join a project as a client guest.'
+          : 'A teammate can’t be a client guest.',
+    };
+  }
+  if (role !== 'lead' && (await isOnlyLead(projectId, userId))) {
+    return { error: 'This is the only lead. Make someone else a lead first.' };
+  }
+
+  const existed = (await getMembershipRole(projectId, userId)) !== null;
+  await addProjectMember(projectId, userId, role);
+  if (!existed) {
+    await recordActivity({
+      orgId: actor.orgId,
+      projectId,
+      actorId: actor.id,
+      action: 'added',
+      entityType: 'member',
+      entityId: userId,
+    });
+    if (userId !== actor.id) await notifyAdded(projectId, userId);
+  }
+  revalidatePath(`/projects/${projectId}/members`);
+  return { ok: true, message: existed ? 'Role changed.' : 'Member added.' };
+}
+
+async function notifyAdded(projectId: string, userId: string): Promise<void> {
+  const project = await getProjectById(projectId);
+  await notifyUser(userId, {
+    type: 'invite',
+    title: `You were added to ${project?.name ?? 'a project'}`,
+    staffLink: `/projects/${projectId}`,
+    clientLink: `/portal/projects/${projectId}`,
+  });
+}
+
+/** Invite by email to one project — the only way a client gets an account. */
+export async function inviteToProjectAction(
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const actor = await getActor();
+  if (!actor) return { error: SIGNED_OUT };
+  const parsed = projectInviteSchema.safeParse({
+    projectId: formData.get('projectId'),
+    email: formData.get('email'),
+    memberRole: formData.get('memberRole'),
+  });
+  if (!parsed.success) return { error: firstError(parsed.error.issues) };
+  const { projectId, email, memberRole } = parsed.data;
+  if (!(await canUserAccessMembers(actor.id, projectId, 'write'))) {
     return { error: 'You cannot manage members on this project.' };
   }
 
-  await addProjectMember(parsed.data.projectId, parsed.data.userId, parsed.data.role);
-  revalidatePath(`/projects/${parsed.data.projectId}/members`);
-  return { ok: true, message: 'Member added.' };
+  const existing = await getUserByEmail(email);
+  if (existing) {
+    const form = new FormData();
+    form.set('projectId', projectId);
+    form.set('userId', existing.id);
+    form.set('role', memberRole);
+    if ((await getMembershipRole(projectId, existing.id)) !== null) {
+      return { error: 'That person is already on this project.' };
+    }
+    return addMemberAction({}, form);
+  }
+
+  const message = await issueInvitation({
+    orgId: actor.orgId,
+    email,
+    invitedBy: actor.id,
+    projectId,
+    memberRole,
+  });
+  revalidatePath(`/projects/${projectId}/members`);
+  return { ok: true, message };
+}
+
+export async function revokeInvitationAction(
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const actor = await getActor();
+  if (!actor) return { error: SIGNED_OUT };
+  const invitation = await getInvitationById(String(formData.get('invitationId')));
+  if (!invitation || invitation.orgId !== actor.orgId) {
+    return { error: 'That invitation no longer exists.' };
+  }
+  const allowed =
+    canAccess(actor, { type: 'org', orgId: actor.orgId }, 'write') ||
+    (invitation.projectId !== null &&
+      (await canUserAccessMembers(actor.id, invitation.projectId, 'write')));
+  if (!allowed) return { error: 'You can’t revoke this invitation.' };
+
+  await deleteInvitation(invitation.id);
+  revalidatePath('/settings/members');
+  if (invitation.projectId) revalidatePath(`/projects/${invitation.projectId}/members`);
+  return { ok: true, message: 'Invitation revoked.' };
 }
 
 export async function removeMemberAction(
@@ -142,20 +327,18 @@ export async function removeMemberAction(
   formData: FormData,
 ): Promise<ActionState> {
   const actor = await getActor();
-  if (!actor) return { error: 'You’re signed out. Sign in and try again.' };
+  if (!actor) return { error: SIGNED_OUT };
 
   const projectId = String(formData.get('projectId'));
   const userId = String(formData.get('userId'));
-  if (!(await canManageMembers(actor, projectId))) {
+  if (!(await canUserAccessMembers(actor.id, projectId, 'write'))) {
     return { error: 'Only owners, admins, and project leads can remove members.' };
   }
-
-  // Never orphan a project: refuse to remove the last lead.
-  if (!(await otherLeadsExist(projectId, userId))) {
-    const removingRole = await getMembershipRole(projectId, userId);
-    if (removingRole === 'lead') {
-      return { error: 'This is the only lead. Make someone else a lead first.' };
-    }
+  if ((await getMembershipRole(projectId, userId)) === null) {
+    return { error: 'That person isn’t on this project.' };
+  }
+  if (await isOnlyLead(projectId, userId)) {
+    return { error: 'This is the only lead. Make someone else a lead first.' };
   }
 
   await removeProjectMember(projectId, userId);

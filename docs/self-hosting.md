@@ -113,7 +113,7 @@ docker compose -f docker/docker-compose.yml exec postgres \
   pg_dump -U app app > radiona-$(date +%F).sql
 
 # Uploads (local driver)
-docker run --rm -v radiona_pgdata:/data -v "$PWD":/backup alpine \
+docker run --rm -v docker_uploads:/data -v "$PWD":/backup alpine \
   tar czf /backup/uploads-$(date +%F).tar.gz /data
 ```
 

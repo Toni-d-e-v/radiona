@@ -1,7 +1,15 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { getClientById, getMembershipRole, getPageById, getProjectById } from '@radiona/db';
+import {
+  canUserAccessComment,
+  getClientById,
+  getMembershipRole,
+  getPageById,
+  getProjectById,
+  listComments,
+} from '@radiona/db';
 import { canAccess } from '@radiona/shared';
+import { Comments } from '@/components/comments/Comments';
 import { requireClient } from '@/lib/guards';
 import { renderSnapshotHtml } from '@/lib/public-page';
 
@@ -12,11 +20,11 @@ export default async function PortalPageView({ params }: { params: Promise<{ pag
   const { pageId } = await params;
 
   const page = await getPageById(pageId);
-  if (!page) notFound();
+  if (!page || page.archivedAt) notFound();
   const project = await getProjectById(page.projectId);
   if (!project) notFound();
   const client = await getClientById(project.clientId);
-  if (!client || client.orgId !== actor.orgId) notFound();
+  if (!client || client.orgId !== actor.orgId || client.archivedAt) notFound();
 
   const membership = await getMembershipRole(project.id, actor.id);
   // canAccess enforces: client guests read only client/public pages.
@@ -35,7 +43,11 @@ export default async function PortalPageView({ params }: { params: Promise<{ pag
   );
   if (!canRead) notFound();
 
-  const html = await renderSnapshotHtml(page.content, page.contentText);
+  const [html, comments, canComment] = await Promise.all([
+    renderSnapshotHtml(page.content, page.contentText),
+    listComments('page', page.id),
+    canUserAccessComment(actor.id, 'page', page.id, 'write'),
+  ]);
 
   return (
     <article className="flex flex-col gap-6">
@@ -52,6 +64,15 @@ export default async function PortalPageView({ params }: { params: Promise<{ pag
         <div className="mt-6 h-px w-12 bg-accent" aria-hidden />
       </div>
       <div className="prose-radiona" dangerouslySetInnerHTML={{ __html: html }} />
+      <div className="border-t border-line pt-6">
+        <Comments
+          entityType="page"
+          entityId={page.id}
+          comments={comments}
+          currentUserId={actor.id}
+          canComment={canComment}
+        />
+      </div>
     </article>
   );
 }

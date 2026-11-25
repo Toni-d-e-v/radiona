@@ -1,3 +1,4 @@
+import { isUuid } from '@radiona/shared';
 import { and, desc, eq } from 'drizzle-orm';
 import { db } from '../client';
 import { attachments, clients, projects } from '../schema';
@@ -31,6 +32,7 @@ export async function listAttachments(projectId: string): Promise<AttachmentRow[
 export async function getAttachmentWithOrg(
   id: string,
 ): Promise<(AttachmentRow & { orgId: string }) | undefined> {
+  if (!isUuid(id)) return undefined;
   const [row] = await db
     .select({
       id: attachments.id,
@@ -40,6 +42,7 @@ export async function getAttachmentWithOrg(
       filename: attachments.filename,
       mimeType: attachments.mimeType,
       sizeBytes: attachments.sizeBytes,
+      clientVisible: attachments.clientVisible,
       createdAt: attachments.createdAt,
       orgId: clients.orgId,
     })
@@ -49,4 +52,12 @@ export async function getAttachmentWithOrg(
     .where(and(eq(attachments.id, id)))
     .limit(1);
   return row;
+}
+
+export async function setAttachmentClientVisible(id: string, visible: boolean): Promise<void> {
+  await db.update(attachments).set({ clientVisible: visible }).where(eq(attachments.id, id));
+}
+
+export async function deleteAttachment(id: string): Promise<void> {
+  await db.delete(attachments).where(eq(attachments.id, id));
 }

@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { NextResponse } from 'next/server';
-import { canUserAccessProject, createAttachment } from '@radiona/db';
+import { canUserAccessProject, createAttachment, getProjectOrg, recordActivity } from '@radiona/db';
 import { getActor } from '@/lib/session';
 import { getStorage } from '@/lib/storage';
 
@@ -38,5 +38,16 @@ export async function POST(request: Request) {
     sizeBytes: file.size,
   });
 
+  const org = await getProjectOrg(projectId);
+  if (org) {
+    await recordActivity({
+      orgId: org.orgId,
+      projectId,
+      actorId: actor.id,
+      action: 'uploaded',
+      entityType: 'file',
+      entityId: row.id,
+    });
+  }
   return NextResponse.json({ id: row.id, filename: row.filename });
 }

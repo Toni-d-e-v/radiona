@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { getOrganizationById } from '@radiona/db';
+import { getOrganizationById, unreadNotificationCount } from '@radiona/db';
 import { requireClient } from '@/lib/guards';
 import { logoutAction } from '@/server/auth-actions';
 import { brandAccentStyle } from '@/lib/branding';
@@ -14,7 +14,10 @@ export const dynamic = 'force-dynamic';
  */
 export default async function PortalLayout({ children }: { children: React.ReactNode }) {
   const actor = await requireClient();
-  const org = await getOrganizationById(actor.orgId);
+  const [org, unread] = await Promise.all([
+    getOrganizationById(actor.orgId),
+    unreadNotificationCount(actor.id),
+  ]);
 
   return (
     <div
@@ -35,15 +38,24 @@ export default async function PortalLayout({ children }: { children: React.React
             </span>
           </Link>
 
-          <form action={logoutAction}>
-            <Button size="sm" variant="ghost">
-              Sign out
+          <div className="flex items-center gap-1">
+            <Button asChild size="sm" variant="ghost">
+              <Link href="/portal/notifications">
+                Notifications{unread > 0 ? ` (${unread})` : ''}
+              </Link>
             </Button>
-          </form>
+            <form action={logoutAction}>
+              <Button size="sm" variant="ghost">
+                Sign out
+              </Button>
+            </form>
+          </div>
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-3xl flex-1 px-6 py-10">{children}</main>
+      <main id="main" className="mx-auto w-full max-w-3xl flex-1 px-6 py-10">
+        {children}
+      </main>
 
       <footer className="border-t border-line py-6">
         <p className="mx-auto max-w-3xl px-6 text-xs text-ink-subtle">

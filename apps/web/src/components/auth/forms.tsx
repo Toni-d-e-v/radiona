@@ -1,6 +1,6 @@
 'use client';
 
-import { useActionState } from 'react';
+import { useFormAction } from '@/lib/use-form-action';
 import {
   acceptInviteAction,
   createInviteAction,
@@ -8,12 +8,9 @@ import {
   loginAction,
   resetAction,
   signupAction,
-  type ActionState,
 } from '@/server/auth-actions';
 import { Button, Field, FormMessage, Input, Select } from '@/components/ui';
 import { useRefreshOnSuccess } from '@/lib/use-refresh-on-success';
-
-const initial: ActionState = {};
 
 function Submit({ pending, children }: { pending: boolean; children: React.ReactNode }) {
   return (
@@ -24,10 +21,10 @@ function Submit({ pending, children }: { pending: boolean; children: React.React
 }
 
 export function SignupForm() {
-  const [state, action, pending] = useActionState(signupAction, initial);
+  const [state, form, pending] = useFormAction(signupAction);
   useRefreshOnSuccess(state);
   return (
-    <form action={action} className="flex flex-col gap-4">
+    <form {...form} className="flex flex-col gap-4">
       <Field label="Organization name">
         <Input name="orgName" required className="h-10 text-sm" />
       </Field>
@@ -53,10 +50,10 @@ export function SignupForm() {
 }
 
 export function LoginForm() {
-  const [state, action, pending] = useActionState(loginAction, initial);
+  const [state, form, pending] = useFormAction(loginAction);
   useRefreshOnSuccess(state);
   return (
-    <form action={action} className="flex flex-col gap-4">
+    <form {...form} className="flex flex-col gap-4">
       <Field label="Email">
         <Input name="email" type="email" required autoComplete="email" className="h-10 text-sm" />
       </Field>
@@ -76,10 +73,10 @@ export function LoginForm() {
 }
 
 export function ForgotForm() {
-  const [state, action, pending] = useActionState(forgotAction, initial);
+  const [state, form, pending] = useFormAction(forgotAction);
   useRefreshOnSuccess(state);
   return (
-    <form action={action} className="flex flex-col gap-4">
+    <form {...form} className="flex flex-col gap-4">
       <Field label="Email">
         <Input name="email" type="email" required autoComplete="email" className="h-10 text-sm" />
       </Field>
@@ -90,10 +87,10 @@ export function ForgotForm() {
 }
 
 export function ResetForm({ token }: { token: string }) {
-  const [state, action, pending] = useActionState(resetAction, initial);
+  const [state, form, pending] = useFormAction(resetAction);
   useRefreshOnSuccess(state);
   return (
-    <form action={action} className="flex flex-col gap-4">
+    <form {...form} className="flex flex-col gap-4">
       <input type="hidden" name="token" value={token} />
       <Field label="New password" hint="At least 8 characters.">
         <Input
@@ -111,10 +108,10 @@ export function ResetForm({ token }: { token: string }) {
 }
 
 export function AcceptInviteForm({ token, email }: { token: string; email: string }) {
-  const [state, action, pending] = useActionState(acceptInviteAction, initial);
+  const [state, form, pending] = useFormAction(acceptInviteAction);
   useRefreshOnSuccess(state);
   return (
-    <form action={action} className="flex flex-col gap-4">
+    <form {...form} className="flex flex-col gap-4">
       <input type="hidden" name="token" value={token} />
       <p className="text-sm text-ink-muted">
         Joining as <span className="font-medium text-ink">{email}</span>
@@ -122,7 +119,10 @@ export function AcceptInviteForm({ token, email }: { token: string; email: strin
       <Field label="Your name">
         <Input name="name" required autoComplete="name" className="h-10 text-sm" />
       </Field>
-      <Field label="Password" hint="At least 8 characters.">
+      <Field
+        label="Password"
+        hint="At least 8 characters. If you already have an account, enter its current password."
+      >
         <Input
           name="password"
           type="password"
@@ -138,10 +138,10 @@ export function AcceptInviteForm({ token, email }: { token: string; email: strin
 }
 
 export function InviteUserForm() {
-  const [state, action, pending] = useActionState(createInviteAction, initial);
-  useRefreshOnSuccess(state);
+  const [state, form, pending] = useFormAction(createInviteAction);
+  useRefreshOnSuccess(state, { quiet: true });
   return (
-    <form action={action} className="flex flex-wrap items-end gap-2">
+    <form {...form} className="flex flex-wrap items-end gap-2">
       <Field label="Email" className="min-w-48 flex-1">
         <Input name="email" type="email" required placeholder="name@agency.com" />
       </Field>

@@ -95,10 +95,11 @@ pnpm dev                      # runs web + collab
 
 The seed creates:
 
-| Account       | Login                               |
-| ------------- | ----------------------------------- |
-| Owner (staff) | `owner@example.com` / `password123` |
-| Client guest  | `guest@example.com` / `guestpass1`  |
+| Account            | Login                                  |
+| ------------------ | -------------------------------------- |
+| Owner (staff)      | `owner@example.com` / `password123`    |
+| Staff, no projects | `outsider@example.com` / `password123` |
+| Client guest       | `guest@example.com` / `guestpass1`     |
 
 ### Scripts
 

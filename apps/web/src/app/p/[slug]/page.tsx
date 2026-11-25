@@ -28,6 +28,10 @@ export async function generateMetadata({
   if (!page || !page.published || page.visibility !== 'public') {
     return { title: 'Page unavailable' };
   }
+  // Metadata is served before the gate below, so a locked or expired page gets none of its own.
+  if (isExpired(page) || page.publicPasswordHash) {
+    return { title: page.orgName, robots: { index: false } };
+  }
   const title = `${page.title} · ${page.orgName}`;
   const description = excerpt(page.contentText);
   return {
@@ -35,7 +39,6 @@ export async function generateMetadata({
     description,
     openGraph: { title, description, type: 'article', siteName: page.orgName },
     twitter: { card: 'summary', title, description },
-    robots: isExpired(page) ? { index: false } : undefined,
   };
 }
 
@@ -61,7 +64,8 @@ export default async function PublicPage({ params }: { params: Promise<{ slug: s
 
   const jar = await cookies();
   const unlocked =
-    !page.publicPasswordHash || unlockCookieValid(slug, jar.get(unlockCookieName(slug))?.value);
+    !page.publicPasswordHash ||
+    unlockCookieValid(slug, page.publicPasswordHash, jar.get(unlockCookieName(slug))?.value);
 
   // Authoritative gate: the same canAccess used everywhere else.
   const worldReadable = canAccess(

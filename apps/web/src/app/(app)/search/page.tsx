@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { SearchIcon } from 'lucide-react';
 import { searchAccessible } from '@radiona/db';
+import { splitSnippet } from '@radiona/shared';
 import { requireStaff } from '@/lib/guards';
 import { AppPage, Badge, Button, Card, EmptyState, Input, PageHeader } from '@/components/ui';
 
@@ -66,10 +67,17 @@ export default async function SearchPage({
                   <span className="truncate text-xs text-ink-subtle">· {result.projectName}</span>
                 </div>
                 {result.snippet ? (
-                  <p
-                    className="mt-1 text-xs leading-relaxed text-ink-muted [&_b]:bg-accent-weak [&_b]:font-semibold [&_b]:text-accent"
-                    dangerouslySetInnerHTML={{ __html: result.snippet }}
-                  />
+                  <p className="mt-1 text-xs leading-relaxed text-ink-muted">
+                    {splitSnippet(result.snippet).map((part, index) =>
+                      part.match ? (
+                        <mark key={index} className="bg-accent-weak font-semibold text-accent">
+                          {part.text}
+                        </mark>
+                      ) : (
+                        <span key={index}>{part.text}</span>
+                      ),
+                    )}
+                  </p>
                 ) : null}
               </li>
             ))}

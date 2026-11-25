@@ -21,6 +21,10 @@ export function rateLimit(key: string, limit: number, windowMs: number): RateLim
   const now = Date.now();
   const existing = buckets.get(key);
   if (!existing || existing.resetAt < now) {
+    // Drop expired windows so attacker-chosen keys can't grow the map forever.
+    if (buckets.size > 10_000) {
+      for (const [k, b] of buckets) if (b.resetAt < now) buckets.delete(k);
+    }
     buckets.set(key, { count: 1, resetAt: now + windowMs });
     return { ok: true, remaining: limit - 1, retryAfterSeconds: 0 };
   }
@@ -35,7 +39,10 @@ export function rateLimit(key: string, limit: number, windowMs: number): RateLim
   return { ok: true, remaining: limit - existing.count, retryAfterSeconds: 0 };
 }
 
-/** Best-effort client IP from proxy headers. */
+/**
+ * Best-effort client IP from proxy headers. A client can forge these when no proxy
+ * overwrites them, so anything guessable must also be limited per account.
+ */
 export async function clientIp(): Promise<string> {
   const h = await headers();
   const fwd = h.get('x-forwarded-for');

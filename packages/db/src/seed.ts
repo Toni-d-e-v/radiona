@@ -93,6 +93,16 @@ async function main(): Promise<void> {
         role: 'client_guest',
       });
 
+      // Staff with no project membership — exercises access isolation.
+      await tx.insert(schema.users).values({
+        orgId: org.id,
+        email: 'outsider@example.com',
+        passwordHash: await hashPassword('password123'),
+        name: 'Otto Outsider',
+        kind: 'staff',
+        orgRole: 'member',
+      });
+
       const block = (text: string) => [
         { type: 'paragraph', content: [{ type: 'text', text, styles: {} }] },
       ];
@@ -154,6 +164,7 @@ async function main(): Promise<void> {
 
     console.log('Seed: created demo org + owner + client/project/pages/tasks.');
     console.log('Seed: owner login  → owner@example.com / password123');
+    console.log('Seed: staff, no projects → outsider@example.com / password123');
     console.log('Seed: client guest → guest@example.com / guestpass1');
   } finally {
     await sql.end();

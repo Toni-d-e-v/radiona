@@ -1,4 +1,5 @@
-import { and, desc, eq, gte, inArray, isNull, lte, sql } from 'drizzle-orm';
+import { isUuid } from '@radiona/shared';
+import { and, desc, eq, gte, isNull, lt, sql } from 'drizzle-orm';
 import { db } from '../client';
 import { clients, projects, tasks, timeEntries, users } from '../schema';
 
@@ -64,32 +65,47 @@ export async function startTimer(input: {
   description?: string;
   rateCents?: number | null;
 }): Promise<TimeEntryRow> {
-  // Only one running timer per user — stop any existing one first.
-  const running = await getRunningTimer(input.userId);
-  if (running) await stopTimer(running.id);
+  return db.transaction(async (tx) => {
+    // Serialize per user: two rapid starts must not leave two timers running.
+    await tx.select({ id: users.id }).from(users).where(eq(users.id, input.userId)).for('update');
+    const running = await tx
+      .select()
+      .from(timeEntries)
+      .where(and(eq(timeEntries.userId, input.userId), isNull(timeEntries.endedAt)));
+    const now = new Date();
+    for (const entry of running) {
+      await tx
+        .update(timeEntries)
+        .set({ endedAt: now, minutes: elapsedMinutes(entry.startedAt, now), updatedAt: now })
+        .where(eq(timeEntries.id, entry.id));
+    }
+    const [row] = await tx
+      .insert(timeEntries)
+      .values({
+        projectId: input.projectId,
+        taskId: input.taskId ?? null,
+        userId: input.userId,
+        description: input.description ?? null,
+        minutes: 0,
+        startedAt: new Date(),
+        endedAt: null,
+        rateCents: input.rateCents ?? null,
+      })
+      .returning();
+    if (!row) throw new Error('failed to start timer');
+    return row;
+  });
+}
 
-  const [row] = await db
-    .insert(timeEntries)
-    .values({
-      projectId: input.projectId,
-      taskId: input.taskId ?? null,
-      userId: input.userId,
-      description: input.description ?? null,
-      minutes: 0,
-      startedAt: new Date(),
-      endedAt: null,
-      rateCents: input.rateCents ?? null,
-    })
-    .returning();
-  if (!row) throw new Error('failed to start timer');
-  return row;
+function elapsedMinutes(from: Date, to: Date): number {
+  return Math.max(1, Math.round((to.getTime() - from.getTime()) / 60000));
 }
 
 export async function stopTimer(entryId: string): Promise<void> {
   const entry = await db.query.timeEntries.findFirst({ where: eq(timeEntries.id, entryId) });
   if (!entry || entry.endedAt) return;
   const endedAt = new Date();
-  const minutes = Math.max(1, Math.round((endedAt.getTime() - entry.startedAt.getTime()) / 60000));
+  const minutes = elapsedMinutes(entry.startedAt, endedAt);
   await db
     .update(timeEntries)
     .set({ endedAt, minutes, updatedAt: new Date() })
@@ -153,6 +169,7 @@ export async function listBillableUninvoiced(projectId: string): Promise<TimeEnt
 }
 
 export async function getTimeEntryById(id: string): Promise<TimeEntryRow | undefined> {
+  if (!isUuid(id)) return undefined;
   return db.query.timeEntries.findFirst({ where: eq(timeEntries.id, id) });
 }
 
@@ -174,39 +191,42 @@ export async function deleteTimeEntry(id: string): Promise<void> {
   await db.delete(timeEntries).where(eq(timeEntries.id, id));
 }
 
-export async function markEntriesInvoiced(ids: string[]): Promise<void> {
-  if (ids.length === 0) return;
-  await db
-    .update(timeEntries)
-    .set({ invoiced: true, updatedAt: new Date() })
-    .where(inArray(timeEntries.id, ids));
-}
+export type TimeReportGroup = 'project' | 'user' | 'client';
 
 export interface TimeReportRow {
-  projectId: string;
-  projectName: string;
-  clientName: string;
+  id: string;
+  label: string;
+  detail: string | null;
   totalMinutes: number;
   billableMinutes: number;
 }
 
-/** Time totals per project across the org for a date range. */
-export async function timeReport(orgId: string, from?: Date, to?: Date): Promise<TimeReportRow[]> {
+/** Time totals across the org for a date range, grouped by project, person or client. */
+export async function timeReport(
+  orgId: string,
+  { from, to, groupBy = 'project' }: { from?: Date; to?: Date; groupBy?: TimeReportGroup } = {},
+): Promise<TimeReportRow[]> {
   const conditions = [eq(clients.orgId, orgId)];
   if (from) conditions.push(gte(timeEntries.startedAt, from));
-  if (to) conditions.push(lte(timeEntries.startedAt, to));
+  if (to) conditions.push(lt(timeEntries.startedAt, to));
+
+  const key = { project: projects.id, user: users.id, client: clients.id }[groupBy];
+  const label = { project: projects.name, user: users.name, client: clients.name }[groupBy];
+  const detail = groupBy === 'project' ? sql<string | null>`min(${clients.name})` : sql<null>`null`;
 
   return db
     .select({
-      projectId: projects.id,
-      projectName: projects.name,
-      clientName: clients.name,
+      id: key,
+      label,
+      detail,
       totalMinutes: sql<number>`coalesce(sum(${timeEntries.minutes}), 0)::int`,
       billableMinutes: sql<number>`coalesce(sum(case when ${timeEntries.billable} then ${timeEntries.minutes} else 0 end), 0)::int`,
     })
     .from(timeEntries)
     .innerJoin(projects, eq(projects.id, timeEntries.projectId))
     .innerJoin(clients, eq(clients.id, projects.clientId))
+    .innerJoin(users, eq(users.id, timeEntries.userId))
     .where(and(...conditions))
-    .groupBy(projects.id, projects.name, clients.name);
+    .groupBy(key, label)
+    .orderBy(label);
 }

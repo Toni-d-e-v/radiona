@@ -21,7 +21,7 @@ function label(delta: number, parsed: Date): string {
   if (delta < -1 && delta > -7) return `${Math.abs(delta)} days ago`;
 
   const sameYear = parsed.getFullYear() === new Date().getFullYear();
-  return parsed.toLocaleDateString(undefined, {
+  return parsed.toLocaleDateString('en-GB', {
     day: 'numeric',
     month: 'short',
     ...(sameYear ? {} : { year: 'numeric' }),
@@ -63,7 +63,9 @@ export function RelativeDate({
   return (
     <time
       dateTime={iso}
-      title={parsed.toLocaleString()}
+      title={iso.length <= 10 ? iso : `${iso.slice(0, 16).replace('T', ' ')} UTC`}
+      // “Today” depends on the viewer's clock and zone, which the server can't know.
+      suppressHydrationWarning
       className={cn('tabular whitespace-nowrap', tone, className)}
     >
       {due && delta < 0 ? `Overdue · ${text}` : text}

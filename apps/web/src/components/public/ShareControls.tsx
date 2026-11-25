@@ -1,13 +1,12 @@
 'use client';
 
-import { useActionState } from 'react';
+import { useFormAction } from '@/lib/use-form-action';
 import { CalendarClock, Globe, Link2, Lock } from 'lucide-react';
 import { publishPageAction, unpublishPageAction } from '@/server/publish-actions';
-import { Badge, Button, Field, FormMessage, Input } from '@/components/ui';
+import { Badge, Button, Checkbox, Field, FormMessage, Input } from '@/components/ui';
 import { FormDialog } from '@/components/ui/FormDialog';
 import { ActionForm } from '@/components/ui/ActionForm';
 import { useRefreshOnSuccess } from '@/lib/use-refresh-on-success';
-import type { ActionState } from '@/lib/action-state';
 
 interface ShareProps {
   pageId: string;
@@ -18,7 +17,7 @@ interface ShareProps {
 }
 
 function ShareForm({ pageId, published, publicUrl, hasPassword, expiresAt }: ShareProps) {
-  const [state, action, pending] = useActionState(publishPageAction, {} as ActionState);
+  const [state, form, pending] = useFormAction(publishPageAction);
   useRefreshOnSuccess(state);
 
   return (
@@ -59,16 +58,30 @@ function ShareForm({ pageId, published, publicUrl, hasPassword, expiresAt }: Sha
         </div>
       ) : null}
 
-      <form action={action} className="flex flex-col gap-3">
+      <form {...form} className="flex flex-col gap-3">
         <input type="hidden" name="pageId" value={pageId} />
         <div className="grid grid-cols-2 gap-3">
-          <Field label="Password" hint="Optional">
-            <Input name="password" type="text" placeholder="No password" />
+          <Field
+            label={hasPassword ? 'New password' : 'Password'}
+            hint={hasPassword ? 'Leave blank to keep the current one' : 'Optional'}
+          >
+            <Input
+              name="password"
+              type="text"
+              autoComplete="off"
+              placeholder={hasPassword ? 'Unchanged' : 'No password'}
+            />
           </Field>
-          <Field label="Expires" hint="Optional">
-            <Input name="expiresAt" type="date" />
+          <Field label="Expires" hint="Blank means never">
+            <Input name="expiresAt" type="date" defaultValue={expiresAt ?? ''} />
           </Field>
         </div>
+        {hasPassword ? (
+          <label className="flex items-center gap-2 text-sm text-ink-muted">
+            <Checkbox name="removePassword" />
+            Remove the password
+          </label>
+        ) : null}
         <FormMessage error={state.error} message={state.message} />
         <div className="flex justify-end">
           <Button type="submit" variant="primary" disabled={pending}>

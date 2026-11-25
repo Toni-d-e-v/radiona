@@ -48,3 +48,17 @@ export function blocksToPlainText(blocks: unknown): string {
   walk(blocks);
   return lines.join('\n');
 }
+
+/** Rebuild a Yjs document from a stored snapshot; null when there is nothing to rebuild. */
+export function docFromSnapshot(content: unknown): Y.Doc | null {
+  if (!Array.isArray(content) || content.length === 0) return null;
+  try {
+    return editor.blocksToYDoc(
+      content as Parameters<typeof editor.blocksToYDoc>[0],
+      COLLAB_FRAGMENT,
+    );
+  } catch (error) {
+    console.error('[collab] could not rebuild a document from its snapshot:', error);
+    return null;
+  }
+}

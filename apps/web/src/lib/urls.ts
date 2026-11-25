@@ -1,3 +1,8 @@
+/** Base URL of the app itself, for links in email. */
+export function appUrl(): string {
+  return process.env.APP_URL ?? process.env.PUBLIC_BASE_URL ?? 'http://localhost:3000';
+}
+
 /**
  * Base URL for public pages. When the org has a brand domain configured, public
  * links are served under it (white-label); otherwise fall back to the app's

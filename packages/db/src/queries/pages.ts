@@ -1,5 +1,5 @@
-import { and, asc, eq, isNull, max } from 'drizzle-orm';
-import type { Visibility } from '@radiona/shared';
+import { and, asc, desc, eq, inArray, isNotNull, isNull, max, sql } from 'drizzle-orm';
+import { isUuid, type Visibility } from '@radiona/shared';
 import { db } from '../client';
 import { clients, organizations, pageDocs, pages, projects } from '../schema';
 
@@ -37,6 +37,7 @@ export async function listPagesForProject(projectId: string): Promise<PageTreeIt
 }
 
 export async function getPageById(id: string): Promise<PageRow | undefined> {
+  if (!isUuid(id)) return undefined;
   return db.query.pages.findFirst({ where: eq(pages.id, id) });
 }
 
@@ -54,9 +55,11 @@ export interface PageAuthContext {
   publicExpiresAt: Date | null;
   publicPasswordHash: string | null;
   publicSlug: string | null;
+  archived: boolean;
 }
 
 export async function getPageAuthContext(pageId: string): Promise<PageAuthContext | undefined> {
+  if (!isUuid(pageId)) return undefined;
   const [row] = await db
     .select({
       pageId: pages.id,
@@ -68,6 +71,7 @@ export async function getPageAuthContext(pageId: string): Promise<PageAuthContex
       publicExpiresAt: pages.publicExpiresAt,
       publicPasswordHash: pages.publicPasswordHash,
       publicSlug: pages.publicSlug,
+      archived: sql<boolean>`${pages.archivedAt} is not null`,
     })
     .from(pages)
     .innerJoin(projects, eq(projects.id, pages.projectId))
@@ -82,6 +86,9 @@ export interface CreatePageInput {
   title?: string;
   parentId?: string | null;
   visibility?: Visibility;
+  icon?: string | null;
+  content?: unknown;
+  contentText?: string | null;
   createdBy: string;
 }
 
@@ -104,6 +111,9 @@ export async function createPage(input: CreatePageInput): Promise<PageRow> {
         title: input.title ?? 'Untitled',
         parentId: input.parentId ?? null,
         visibility: input.visibility ?? 'internal',
+        icon: input.icon ?? null,
+        content: input.content ?? null,
+        contentText: input.contentText ?? null,
         sortOrder: (currentMax ?? 0) + 1,
         createdBy: input.createdBy,
       })
@@ -125,41 +135,91 @@ export async function updatePageMeta(
 ): Promise<void> {
   await db
     .update(pages)
-    .set({ ...patch, updatedAt: new Date() })
+    .set({
+      ...patch,
+      // Leaving `public` ends publication, so going back can't silently re-expose an old link.
+      ...(patch.visibility && patch.visibility !== 'public' ? { published: false } : {}),
+      updatedAt: new Date(),
+    })
     .where(eq(pages.id, id));
 }
 
+/** Archive a page and its live descendants together, stamped with one timestamp. */
 export async function archivePage(id: string): Promise<void> {
-  await db.update(pages).set({ archivedAt: new Date() }).where(eq(pages.id, id));
+  await db.transaction(async (tx) => {
+    const root = await tx.query.pages.findFirst({ where: eq(pages.id, id) });
+    if (!root || root.archivedAt) return;
+    const all = await tx
+      .select({ id: pages.id, parentId: pages.parentId })
+      .from(pages)
+      .where(and(eq(pages.projectId, root.projectId), isNull(pages.archivedAt)));
+    const ids = new Set([id]);
+    for (let grew = true; grew;) {
+      grew = false;
+      for (const page of all) {
+        if (page.parentId && ids.has(page.parentId) && !ids.has(page.id)) {
+          ids.add(page.id);
+          grew = true;
+        }
+      }
+    }
+    await tx
+      .update(pages)
+      .set({ archivedAt: new Date() })
+      .where(inArray(pages.id, [...ids]));
+  });
 }
 
-/** Swap a page's sort order with its adjacent sibling (same parent). */
-export async function movePage(pageId: string, direction: 'up' | 'down'): Promise<void> {
+/** Restore a page plus whatever was archived with it. */
+export async function restorePage(id: string): Promise<void> {
   await db.transaction(async (tx) => {
-    const page = await tx.query.pages.findFirst({ where: eq(pages.id, pageId) });
-    if (!page) return;
-
-    const siblings = await tx
-      .select({ id: pages.id, sortOrder: pages.sortOrder })
-      .from(pages)
-      .where(
-        and(
-          eq(pages.projectId, page.projectId),
-          page.parentId ? eq(pages.parentId, page.parentId) : isNull(pages.parentId),
-          isNull(pages.archivedAt),
-        ),
-      )
-      .orderBy(asc(pages.sortOrder), asc(pages.createdAt));
-
-    const idx = siblings.findIndex((s) => s.id === pageId);
-    const swapIdx = direction === 'up' ? idx - 1 : idx + 1;
-    if (idx < 0 || swapIdx < 0 || swapIdx >= siblings.length) return;
-
-    const a = siblings[idx]!;
-    const b = siblings[swapIdx]!;
-    await tx.update(pages).set({ sortOrder: b.sortOrder }).where(eq(pages.id, a.id));
-    await tx.update(pages).set({ sortOrder: a.sortOrder }).where(eq(pages.id, b.id));
+    const page = await tx.query.pages.findFirst({ where: eq(pages.id, id) });
+    if (!page?.archivedAt) return;
+    await tx
+      .update(pages)
+      .set({ archivedAt: null })
+      .where(and(eq(pages.projectId, page.projectId), eq(pages.archivedAt, page.archivedAt)));
+    if (page.parentId) {
+      const parent = await tx.query.pages.findFirst({ where: eq(pages.id, page.parentId) });
+      if (!parent || parent.archivedAt) {
+        await tx.update(pages).set({ parentId: null }).where(eq(pages.id, id));
+      }
+    }
   });
+}
+
+export interface ArchivedPageItem extends PageTreeItem {
+  archivedAt: Date | null;
+}
+
+export async function listArchivedPages(projectId: string): Promise<ArchivedPageItem[]> {
+  return db
+    .select({
+      id: pages.id,
+      parentId: pages.parentId,
+      title: pages.title,
+      icon: pages.icon,
+      visibility: pages.visibility,
+      updatedAt: pages.updatedAt,
+      published: pages.published,
+      authorId: pages.createdBy,
+      sortOrder: pages.sortOrder,
+      archivedAt: pages.archivedAt,
+    })
+    .from(pages)
+    .where(and(eq(pages.projectId, projectId), isNotNull(pages.archivedAt)))
+    .orderBy(desc(pages.archivedAt));
+}
+
+/** Snapshots for every live page of a project (template capture). */
+export async function listPageContents(
+  projectId: string,
+): Promise<Map<string, { content: unknown; contentText: string | null }>> {
+  const rows = await db
+    .select({ id: pages.id, content: pages.content, contentText: pages.contentText })
+    .from(pages)
+    .where(and(eq(pages.projectId, projectId), isNull(pages.archivedAt)));
+  return new Map(rows.map((r) => [r.id, { content: r.content, contentText: r.contentText }]));
 }
 
 /**
@@ -231,6 +291,7 @@ function publicSlugFrom(title: string, rand: string): string {
 }
 
 export interface PublishInput {
+  /** Absent keeps the current password; null removes it. */
   passwordHash?: string | null;
   expiresAt?: Date | null;
 }
@@ -247,7 +308,7 @@ export async function publishPage(
 ): Promise<string | null> {
   return db.transaction(async (tx) => {
     const page = await tx.query.pages.findFirst({ where: eq(pages.id, pageId) });
-    if (!page) return null;
+    if (!page || page.archivedAt) return null;
     const slug = page.publicSlug ?? publicSlugFrom(page.title, randomSuffix);
     await tx
       .update(pages)
@@ -255,7 +316,7 @@ export async function publishPage(
         visibility: 'public',
         published: true,
         publicSlug: slug,
-        publicPasswordHash: input.passwordHash ?? null,
+        ...(input.passwordHash !== undefined ? { publicPasswordHash: input.passwordHash } : {}),
         publicExpiresAt: input.expiresAt ?? null,
         updatedAt: new Date(),
       })
@@ -267,7 +328,8 @@ export async function publishPage(
 export async function unpublishPage(pageId: string): Promise<void> {
   await db
     .update(pages)
-    .set({ published: false, updatedAt: new Date() })
+    // `public` is guest-readable on its own, so reverting to draft must drop it too.
+    .set({ published: false, visibility: 'internal', updatedAt: new Date() })
     .where(eq(pages.id, pageId));
 }
 
@@ -307,7 +369,7 @@ export async function getPublicPageBySlug(slug: string): Promise<PublicPage | un
     .innerJoin(projects, eq(projects.id, pages.projectId))
     .innerJoin(clients, eq(clients.id, projects.clientId))
     .innerJoin(organizations, eq(organizations.id, clients.orgId))
-    .where(eq(pages.publicSlug, slug))
+    .where(and(eq(pages.publicSlug, slug), isNull(pages.archivedAt)))
     .limit(1);
   return row;
 }

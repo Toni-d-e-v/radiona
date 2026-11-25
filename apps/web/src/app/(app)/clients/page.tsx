@@ -4,38 +4,54 @@ import { listClientsForActor } from '@radiona/db';
 import { canAccess } from '@radiona/shared';
 import { requireStaff } from '@/lib/guards';
 import { NewClientButton } from '@/components/workspace/forms';
-import { AppPage, Card, EmptyState, PageHeader } from '@/components/ui';
+import { AppPage, Button, Card, EmptyState, PageHeader } from '@/components/ui';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Clients' };
 
-export default async function ClientsPage() {
+export default async function ClientsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ archived?: string }>;
+}) {
   const actor = await requireStaff();
-  const clients = await listClientsForActor(actor);
+  const archived = (await searchParams).archived === '1';
+  const clients = await listClientsForActor(actor, { archived });
   const canCreate = canAccess(actor, { type: 'client', orgId: actor.orgId }, 'write');
 
   return (
     <AppPage width="prose">
       <PageHeader
-        title="Clients"
+        title={archived ? 'Archived clients' : 'Clients'}
         meta={
           <span className="text-ink-muted">
             {clients.length} {clients.length === 1 ? 'client' : 'clients'}
           </span>
         }
-        actions={canCreate ? <NewClientButton /> : null}
+        actions={
+          canCreate ? (
+            <>
+              <Button asChild variant="ghost">
+                <Link href={archived ? '/clients' : '/clients?archived=1'}>
+                  {archived ? 'Active clients' : 'Archived'}
+                </Link>
+              </Button>
+              <NewClientButton />
+            </>
+          ) : null
+        }
       />
 
       {clients.length === 0 ? (
         <EmptyState
           icon={Building2}
-          title="No clients yet"
+          title={archived ? 'Nothing archived' : 'No clients yet'}
           description={
             canCreate
               ? 'Add your first client, then create projects under them.'
               : 'You’ll see clients here once you’re added to one of their projects.'
           }
-          action={canCreate ? <NewClientButton /> : null}
+          action={canCreate && !archived ? <NewClientButton /> : null}
         />
       ) : (
         <Card>

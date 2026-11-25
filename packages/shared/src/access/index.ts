@@ -10,6 +10,8 @@ export type {
   Visibility,
   PageResource,
   TaskResource,
+  AttachmentResource,
+  MembersResource,
   CommentResource,
   ProjectResource,
   ClientResource,

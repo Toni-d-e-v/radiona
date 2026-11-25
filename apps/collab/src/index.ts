@@ -4,11 +4,12 @@ import { APP_NAME, pageIdFromRoom } from '@radiona/shared';
 import { verifyCollabToken } from '@radiona/shared/collab';
 import {
   canUserAccessPage,
+  getPageById,
   getPageDocState,
   savePageDocState,
   savePageSnapshot,
 } from '@radiona/db';
-import { deriveSnapshot } from './snapshot';
+import { deriveSnapshot, docFromSnapshot } from './snapshot';
 
 /**
  * Hocuspocus collaboration server (build-plan.md §6).
@@ -27,7 +28,14 @@ if (!secret) {
 }
 const collabSecret: string = secret;
 
-const server = new Server({
+const RECHECK_MS = 15_000;
+
+interface CollabContext {
+  userId: string;
+  checkedAt: number;
+}
+
+const server = new Server<CollabContext>({
   port,
   name: `${APP_NAME}-collab`,
 
@@ -46,14 +54,40 @@ const server = new Server({
     const allowed = await canUserAccessPage(claims.userId, pageId, 'write');
     if (!allowed) throw new Error('Forbidden');
 
-    return { userId: claims.userId };
+    return { userId: claims.userId, checkedAt: Date.now() };
+  },
+
+  // Access is re-checked while a connection is open, not just when it starts, so
+  // removing someone from a project ends their editing session too.
+  async beforeHandleMessage({ context, documentName }) {
+    const now = Date.now();
+    if (now - context.checkedAt < RECHECK_MS) return;
+    const pageId = pageIdFromRoom(documentName);
+    if (!pageId || !(await canUserAccessPage(context.userId, pageId, 'write'))) {
+      throw new Error('Forbidden');
+    }
+    context.checkedAt = now;
   },
 
   async onLoadDocument({ documentName, document }) {
     const pageId = pageIdFromRoom(documentName);
     if (!pageId) return document;
     const state = await getPageDocState(pageId);
-    if (state) Y.applyUpdate(document, new Uint8Array(state));
+    if (state) {
+      Y.applyUpdate(document, new Uint8Array(state));
+      return document;
+    }
+    // Pages created from a snapshot (templates, seed) have no Yjs state yet. Start
+    // from the snapshot, or the first keystroke would overwrite it with a blank doc.
+    const page = await getPageById(pageId);
+    const seeded = docFromSnapshot(page?.content);
+    if (seeded) {
+      const update = Y.encodeStateAsUpdate(seeded);
+      // Persist now: rebuilding twice would mint different Yjs ids and, merged into a
+      // reconnecting client, duplicate every block.
+      await savePageDocState(pageId, Buffer.from(update));
+      Y.applyUpdate(document, update);
+    }
     return document;
   },
 

@@ -1,25 +1,22 @@
 'use client';
 
-import { useActionState, useEffect } from 'react';
+import { useFormAction } from '@/lib/use-form-action';
+import { useEffect } from 'react';
 import { BookmarkPlus, Wand2 } from 'lucide-react';
-import {
-  createFromTemplateAction,
-  saveTemplateAction,
-  type ActionState,
-} from '@/server/template-actions';
+import { createFromTemplateAction, saveTemplateAction } from '@/server/template-actions';
 import { Button, Field, FormMessage, Input, Select } from '@/components/ui';
 import { FormDialog } from '@/components/ui/FormDialog';
 import { useRefreshOnSuccess } from '@/lib/use-refresh-on-success';
 
 function SaveTemplateForm({ projectId, onDone }: { projectId: string; onDone?: () => void }) {
-  const [state, action, pending] = useActionState(saveTemplateAction, {} as ActionState);
+  const [state, form, pending] = useFormAction(saveTemplateAction);
   useRefreshOnSuccess(state);
   useEffect(() => {
     if (state.ok) onDone?.();
-  }, [state.ok, onDone]);
+  }, [state, onDone]);
 
   return (
-    <form action={action} className="flex flex-col gap-3">
+    <form {...form} className="flex flex-col gap-3">
       <input type="hidden" name="projectId" value={projectId} />
       <p className="text-sm text-ink-muted">
         Captures this project’s page tree and task set as a reusable blueprint.
@@ -60,14 +57,14 @@ function CreateFromTemplateForm({
   templates: { id: string; name: string }[];
   onDone?: () => void;
 }) {
-  const [state, action, pending] = useActionState(createFromTemplateAction, {} as ActionState);
+  const [state, form, pending] = useFormAction(createFromTemplateAction);
   useRefreshOnSuccess(state);
   useEffect(() => {
     if (state.ok) onDone?.();
-  }, [state.ok, onDone]);
+  }, [state, onDone]);
 
   return (
-    <form action={action} className="flex flex-col gap-3">
+    <form {...form} className="flex flex-col gap-3">
       <input type="hidden" name="clientId" value={clientId} />
       <Field label="Template">
         <Select name="templateId" required autoFocus>

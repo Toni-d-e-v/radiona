@@ -1,8 +1,8 @@
-import { notFound } from 'next/navigation';
 import { Clock } from 'lucide-react';
-import { getMembershipRole, getProjectById, getRunningTimer, listTimeEntries } from '@radiona/db';
-import { canAccess, formatMoney } from '@radiona/shared';
-import { requireStaff, isOwnerAdmin } from '@/lib/guards';
+import { getRunningTimer, listTimeEntries, getOrganizationById } from '@radiona/db';
+import { formatMoney } from '@radiona/shared';
+import { isOwnerAdmin } from '@/lib/guards';
+import { requireProject } from '@/lib/project-access';
 import { CreateInvoiceButton } from '@/components/invoices/CreateInvoiceButton';
 import { AddEntryButton, EditEntryButton, TimerControl } from '@/components/time/TimeForms';
 import {
@@ -35,19 +35,18 @@ export default async function TimePage({
   params: Promise<{ id: string }>;
   searchParams: Promise<{ range?: string }>;
 }) {
-  const actor = await requireStaff();
   const { id } = await params;
   const { range } = await searchParams;
+  const { actor, project } = await requireProject(id, 'write');
 
-  const project = await getProjectById(id);
-  if (!project) notFound();
-  const membership = await getMembershipRole(project.id, actor.id);
-  if (!canAccess(actor, { type: 'project', orgId: actor.orgId, membership }, 'write')) notFound();
-
-  const [running, allEntries] = await Promise.all([
+  const [running, allEntries, org] = await Promise.all([
     getRunningTimer(actor.id),
     listTimeEntries(project.id),
+    getOrganizationById(actor.orgId),
   ]);
+
+  // Only this project's own timer counts as running here.
+  const runningHere = running?.projectId === project.id;
 
   // "This week" trims to the last 7 days; otherwise show everything.
   const weekOnly = range === 'week';
@@ -69,7 +68,12 @@ export default async function TimePage({
             <span className="text-ink-muted">
               {formatMinutes(billable)} billable, not yet invoiced
             </span>
-            {running ? (
+            {running && !runningHere ? (
+              <span className="text-ink-muted">
+                Your timer is running on another project — starting one here stops it.
+              </span>
+            ) : null}
+            {runningHere ? (
               <Badge tone="ok">
                 <span className="size-1.5 animate-pulse rounded-full bg-ok" aria-hidden />
                 Timer running
@@ -80,7 +84,7 @@ export default async function TimePage({
         actions={
           <>
             <AddEntryButton projectId={project.id} />
-            <TimerControl projectId={project.id} running={Boolean(running)} />
+            <TimerControl projectId={project.id} running={runningHere} />
           </>
         }
       />
@@ -128,7 +132,9 @@ export default async function TimePage({
                             <Badge tone="neutral">Non-billable</Badge>
                           )}
                           <span className="tabular text-xs text-ink-muted">
-                            {entry.rateCents ? formatMoney(entry.rateCents) : '—'}
+                            {entry.rateCents
+                              ? formatMoney(entry.rateCents, org?.defaultCurrency)
+                              : '—'}
                           </span>
                           <span className="tabular w-16 text-right font-medium">
                             {entry.endedAt ? formatMinutes(entry.minutes) : 'running'}

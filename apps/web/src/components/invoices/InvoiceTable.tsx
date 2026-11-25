@@ -1,10 +1,10 @@
 'use client';
 
+import { useFormAction } from '@/lib/use-form-action';
 import Link from 'next/link';
-import { useActionState, useState } from 'react';
+import { useState } from 'react';
 import { bulkInvoiceStatusAction } from '@/server/invoice-actions';
 import { useRefreshOnSuccess } from '@/lib/use-refresh-on-success';
-import type { ActionState } from '@/lib/action-state';
 import { formatMoney } from '@radiona/shared';
 import {
   Badge,
@@ -37,7 +37,7 @@ export interface InvoiceRowItem {
 /** Invoice list with row selection and bulk status changes. */
 export function InvoiceTable({ invoices }: { invoices: InvoiceRowItem[] }) {
   const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [state, action, pending] = useActionState(bulkInvoiceStatusAction, {} as ActionState);
+  const [state, form, pending] = useFormAction(bulkInvoiceStatusAction);
   useRefreshOnSuccess(state);
 
   const allSelected = invoices.length > 0 && selected.size === invoices.length;
@@ -52,7 +52,7 @@ export function InvoiceTable({ invoices }: { invoices: InvoiceRowItem[] }) {
   }
 
   return (
-    <form action={action} className="flex flex-col gap-3">
+    <form {...form} className="flex flex-col gap-3">
       {selected.size > 0 ? (
         <div className="flex flex-wrap items-center gap-2 rounded-lg border border-accent/30 bg-accent-weak px-3 py-2">
           <span className="text-xs font-medium text-accent">{selected.size} selected</span>

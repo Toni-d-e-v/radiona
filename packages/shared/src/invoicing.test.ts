@@ -4,6 +4,8 @@ import {
   formatInvoiceNumber,
   lineAmountCents,
   timeLineAmountCents,
+  canTransitionInvoice,
+  nextInvoiceSequence,
 } from './invoicing';
 
 describe('invoice math', () => {
@@ -44,5 +46,23 @@ describe('invoice math', () => {
   it('formats a padded invoice number', () => {
     expect(formatInvoiceNumber(1)).toBe('INV-0001');
     expect(formatInvoiceNumber(1234)).toBe('INV-1234');
+  });
+});
+
+describe('invoice numbering', () => {
+  it('continues from the highest number, not the count', () => {
+    expect(nextInvoiceSequence([])).toBe(1);
+    expect(nextInvoiceSequence(['INV-0002'])).toBe(3);
+    expect(nextInvoiceSequence(['INV-0001', 'INV-0010', 'CUSTOM'])).toBe(11);
+  });
+});
+
+describe('invoice transitions', () => {
+  it('allows only legal moves', () => {
+    expect(canTransitionInvoice('draft', 'sent')).toBe(true);
+    expect(canTransitionInvoice('sent', 'paid')).toBe(true);
+    expect(canTransitionInvoice('draft', 'paid')).toBe(false);
+    expect(canTransitionInvoice('paid', 'void')).toBe(false);
+    expect(canTransitionInvoice('void', 'draft')).toBe(false);
   });
 });

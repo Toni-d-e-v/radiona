@@ -1,9 +1,16 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { Receipt } from 'lucide-react';
-import { listInvoiceClients, listInvoices, type InvoiceStatus } from '@radiona/db';
+import {
+  getOrganizationById,
+  listClientsForActor,
+  listInvoiceClients,
+  listInvoices,
+  type InvoiceStatus,
+} from '@radiona/db';
 import { formatMoney } from '@radiona/shared';
 import { requireStaff, isOwnerAdmin } from '@/lib/guards';
+import { NewInvoiceButton } from '@/components/invoices/NewInvoiceButton';
 import { InvoiceTable } from '@/components/invoices/InvoiceTable';
 import { AppPage, Button, EmptyState, PageHeader, Select } from '@/components/ui';
 import { isInvoiceOverdue } from '@/lib/status';
@@ -25,14 +32,27 @@ export default async function InvoicesPage({
   const status = STATUSES.find((s) => s === sp.status);
   const archived = sp.archived === '1';
 
-  const [invoices, clientOptions] = await Promise.all([
+  const [invoices, clientOptions, org, clients] = await Promise.all([
     listInvoices(actor.orgId, { status, clientId: sp.client || undefined, archived }),
     listInvoiceClients(actor.orgId),
+    getOrganizationById(actor.orgId),
+    listClientsForActor(actor),
   ]);
 
-  const outstanding = invoices
-    .filter((i) => i.status === 'sent')
-    .reduce((sum, i) => sum + i.totalCents, 0);
+  // Never add different currencies together.
+  const outstanding = new Map<string, number>();
+  for (const invoice of invoices) {
+    if (invoice.status !== 'sent') continue;
+    outstanding.set(
+      invoice.currency,
+      (outstanding.get(invoice.currency) ?? 0) + invoice.totalCents,
+    );
+  }
+  const currency = org?.defaultCurrency ?? 'USD';
+  const outstandingText =
+    outstanding.size === 0
+      ? formatMoney(0, currency)
+      : [...outstanding].map(([code, cents]) => formatMoney(cents, code)).join(' + ');
   const overdue = invoices.filter((i) => isInvoiceOverdue(i.status, i.dueDate)).length;
   const filtered = Boolean(status || sp.client || archived);
 
@@ -42,16 +62,24 @@ export default async function InvoicesPage({
         title={archived ? 'Archived invoices' : 'Invoices'}
         meta={
           <>
-            <span className="text-ink-muted">{formatMoney(outstanding)} awaiting payment</span>
+            <span className="text-ink-muted">{outstandingText} awaiting payment</span>
             {overdue > 0 ? <span className="text-danger">{overdue} overdue</span> : null}
           </>
         }
         actions={
-          <Button asChild variant="secondary" size="md">
-            <Link href={archived ? '/invoices' : '/invoices?archived=1'}>
-              {archived ? 'Active invoices' : 'View archived'}
-            </Link>
-          </Button>
+          <>
+            <Button asChild variant="secondary" size="md">
+              <Link href={archived ? '/invoices' : '/invoices?archived=1'}>
+                {archived ? 'Active invoices' : 'View archived'}
+              </Link>
+            </Button>
+            {!archived && clients.length > 0 ? (
+              <NewInvoiceButton
+                clients={clients.map((client) => ({ id: client.id, name: client.name }))}
+                currency={currency}
+              />
+            ) : null}
+          </>
         }
       />
 

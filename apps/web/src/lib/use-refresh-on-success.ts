@@ -37,7 +37,8 @@ export function useRefreshOnSuccess(state: ActionState, options: ReportOptions =
       if (options.toastErrors) toast.error(state.error);
       return;
     }
-    if (!state.ok) return;
+    // A redirect is already navigating to fresh data.
+    if (!state.ok || state.redirected) return;
 
     if (state.message && !options.quiet) toast.ok(state.message);
 
@@ -46,7 +47,7 @@ export function useRefreshOnSuccess(state: ActionState, options: ReportOptions =
     // into the action's own transition, and that transition then never settles:
     // `pending` stays true, so the submit button sticks on its busy label
     // forever even though the mutation succeeded.
-    const id = window.setTimeout(() => router.refresh(), 0);
-    return () => window.clearTimeout(id);
+    // Not cleared on unmount: a dialog that closes itself on success would cancel it.
+    window.setTimeout(() => router.refresh(), 0);
   }, [state, router, toast, options.quiet, options.toastErrors]);
 }

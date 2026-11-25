@@ -69,21 +69,33 @@ export function Field({
   className?: string;
 }) {
   return (
-    <div className={cn('flex flex-col gap-1.5', className)}>
-      {label ? <Label>{label}</Label> : null}
+    <label className={cn('flex flex-col gap-1.5', className)}>
+      {label ? (
+        <span className="text-xs font-medium tracking-wide text-ink-muted">{label}</span>
+      ) : null}
       {children}
       {error ? (
-        <p className="text-xs text-danger">{error}</p>
+        <span className="text-xs text-danger">{error}</span>
       ) : hint ? (
-        <p className="text-xs text-ink-subtle">{hint}</p>
+        <span className="text-xs text-ink-subtle">{hint}</span>
       ) : null}
-    </div>
+    </label>
   );
 }
 
 /** Inline form feedback used by useActionState forms. */
 export function FormMessage({ error, message }: { error?: string; message?: string }) {
-  if (error) return <p className="text-xs text-danger">{error}</p>;
-  if (message) return <p className="text-xs text-ok">{message}</p>;
+  if (error)
+    return (
+      <p role="alert" className="text-xs text-danger [overflow-wrap:anywhere]">
+        {error}
+      </p>
+    );
+  if (message)
+    return (
+      <p role="status" className="text-xs text-ok [overflow-wrap:anywhere]">
+        {message}
+      </p>
+    );
   return null;
 }

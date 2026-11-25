@@ -1,7 +1,6 @@
-import { notFound } from 'next/navigation';
-import { getClientById, getMembershipRole, getProjectById, listPagesForProject } from '@radiona/db';
+import { listPagesForProject } from '@radiona/db';
 import { canAccess } from '@radiona/shared';
-import { requireStaff } from '@/lib/guards';
+import { requireProject } from '@/lib/project-access';
 import { RailDocsSync } from '@/components/shell/RailDocs';
 import { SetCrumbs } from '@/components/shell/chrome';
 import { TabStrip, type Tab } from '@/components/shell/TabStrip';
@@ -25,17 +24,8 @@ export default async function ProjectLayout({
   children: React.ReactNode;
   params: Promise<{ id: string }>;
 }) {
-  const actor = await requireStaff();
   const { id } = await params;
-
-  const project = await getProjectById(id);
-  if (!project) notFound();
-  const client = await getClientById(project.clientId);
-  if (!client || client.orgId !== actor.orgId) notFound();
-
-  const membership = await getMembershipRole(project.id, actor.id);
-  if (!canAccess(actor, { type: 'project', orgId: actor.orgId, membership }, 'read')) notFound();
-  const canWrite = canAccess(actor, { type: 'project', orgId: actor.orgId, membership }, 'write');
+  const { actor, project, client, membership, canWrite } = await requireProject(id);
 
   const allPages = await listPagesForProject(project.id);
   const pages = allPages.filter((page) =>

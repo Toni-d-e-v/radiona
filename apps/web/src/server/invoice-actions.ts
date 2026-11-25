@@ -4,17 +4,28 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import {
   createInvoiceFromEntries,
+  createManualInvoice,
   deleteInvoice,
   duplicateInvoice,
   getClientById,
   getInvoiceOrg,
   getInvoiceWithItems,
+  getOrganizationById,
   getProjectById,
   listBillableUninvoiced,
+  listOrgAdmins,
+  recordActivity,
   setInvoiceArchived,
   updateInvoiceStatus,
 } from '@radiona/db';
-import { canAccess } from '@radiona/shared';
+import {
+  canAccess,
+  formatMoney,
+  invoiceFromProjectSchema,
+  manualInvoiceSchema,
+  type Actor,
+} from '@radiona/shared';
+import { notifyUser } from '@/lib/notify';
 import { getActor } from '@/lib/session';
 import type { ActionState } from '@/lib/action-state';
 
@@ -35,8 +46,12 @@ export async function createInvoiceFromProjectAction(
     return { error: 'Only owners and admins can create invoices.' };
   }
 
-  const projectId = String(formData.get('projectId'));
-  const taxPercent = Number.parseFloat(String(formData.get('tax') ?? '0')) || 0;
+  const parsed = invoiceFromProjectSchema.safeParse({
+    projectId: formData.get('projectId'),
+    tax: formData.get('tax') || '0',
+  });
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? 'Invalid input' };
+  const { projectId, tax: taxPercent } = parsed.data;
 
   const project = await getProjectById(projectId);
   if (!project) return { error: 'Project not found.' };
@@ -46,6 +61,7 @@ export async function createInvoiceFromProjectAction(
   const entries = await listBillableUninvoiced(projectId);
   if (entries.length === 0) return { error: 'No billable, uninvoiced time to bill.' };
 
+  const org = await getOrganizationById(actor.orgId);
   const now = new Date();
   const due = new Date(now.getTime() + 14 * 24 * 60 * 60 * 1000);
   const result = await createInvoiceFromEntries({
@@ -54,7 +70,7 @@ export async function createInvoiceFromProjectAction(
     projectId,
     entryIds: entries.map((e) => e.id),
     taxRatePercent: taxPercent,
-    currency: 'USD',
+    currency: org?.defaultCurrency ?? 'USD',
     issueDate: ymd(now),
     dueDate: ymd(due),
   });
@@ -62,6 +78,29 @@ export async function createInvoiceFromProjectAction(
   if ('error' in result) return { error: result.error };
   revalidatePath('/invoices');
   redirect(`/invoices/${result.id}`);
+}
+
+/** Tell the other owners and admins when money moves. */
+async function announceStatus(actor: Actor, invoiceId: string, status: string): Promise<void> {
+  await recordActivity({
+    orgId: actor.orgId,
+    actorId: actor.id,
+    action: `marked ${status}`,
+    entityType: 'invoice',
+    entityId: invoiceId,
+  });
+  if (status !== 'sent' && status !== 'paid') return;
+  const data = await getInvoiceWithItems(invoiceId);
+  if (!data) return;
+  for (const admin of await listOrgAdmins(actor.orgId)) {
+    if (admin.id === actor.id) continue;
+    await notifyUser(admin.id, {
+      type: 'invoice',
+      title: `Invoice ${data.invoice.number} was marked as ${status}`,
+      body: `${data.invoice.clientName} · ${formatMoney(data.invoice.totalCents, data.invoice.currency)}`,
+      staffLink: `/invoices/${invoiceId}`,
+    });
+  }
 }
 
 const STATUS_MESSAGE: Record<string, string> = {
@@ -89,7 +128,10 @@ export async function setInvoiceStatusAction(
   const org = await getInvoiceOrg(id);
   if (!org || org.orgId !== actor.orgId) return { error: 'Invoice not found.' };
 
-  await updateInvoiceStatus(id, status);
+  if (!(await updateInvoiceStatus(id, status))) {
+    return { error: `This invoice can’t be moved to ${status} from its current status.` };
+  }
+  await announceStatus(actor, id, status);
   revalidatePath(`/invoices/${id}`);
   revalidatePath('/invoices');
   return { ok: true, message: STATUS_MESSAGE[status] ?? 'Invoice updated.' };
@@ -177,13 +219,74 @@ export async function bulkInvoiceStatusAction(
   if (!status) return { error: 'That status isn’t valid.' };
 
   let changed = 0;
-  for (const id of ids) {
+  let skipped = 0;
+  for (const id of new Set(ids)) {
     const org = await getInvoiceOrg(id);
     if (!org || org.orgId !== actor.orgId) continue;
-    await updateInvoiceStatus(id, status);
-    changed += 1;
+    if (await updateInvoiceStatus(id, status)) {
+      changed += 1;
+      await announceStatus(actor, id, status);
+    } else {
+      skipped += 1;
+    }
   }
 
   revalidatePath('/invoices');
-  return { ok: true, message: `Updated ${changed} ${changed === 1 ? 'invoice' : 'invoices'}.` };
+  const skippedText =
+    skipped > 0 ? ` ${skipped} skipped — not allowed from their current status.` : '';
+  if (changed === 0) return { error: `Nothing updated.${skippedText}` };
+  return {
+    ok: true,
+    message: `Updated ${changed} ${changed === 1 ? 'invoice' : 'invoices'}.${skippedText}`,
+  };
+}
+
+/** Invoice from typed-in lines, not tied to tracked time. */
+export async function createManualInvoiceAction(
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const actor = await getActor();
+  if (!actor) return { error: 'You’re signed out. Sign in and try again.' };
+  if (!canAccess(actor, { type: 'billing', orgId: actor.orgId }, 'write')) {
+    return { error: 'Only owners and admins can create invoices.' };
+  }
+
+  const descriptions = formData.getAll('lineDescription').map(String);
+  const quantities = formData.getAll('lineQuantity').map(String);
+  const units = formData.getAll('lineUnit').map(String);
+  const parsed = manualInvoiceSchema.safeParse({
+    clientId: formData.get('clientId'),
+    currency: formData.get('currency'),
+    issueDate: formData.get('issueDate'),
+    dueDate: formData.get('dueDate'),
+    tax: formData.get('tax') || '0',
+    notes: formData.get('notes') ?? '',
+    lines: descriptions.map((description, index) => ({
+      description,
+      quantity: quantities[index] ?? '',
+      unit: units[index] ?? '',
+    })),
+  });
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? 'Invalid input' };
+
+  const client = await getClientById(parsed.data.clientId);
+  if (!client || client.orgId !== actor.orgId) return { error: 'Client not found.' };
+
+  const invoice = await createManualInvoice({
+    orgId: actor.orgId,
+    clientId: client.id,
+    lines: parsed.data.lines.map((line) => ({
+      description: line.description,
+      quantity: line.quantity,
+      unitAmountCents: line.unit,
+    })),
+    taxRatePercent: parsed.data.tax,
+    currency: parsed.data.currency,
+    issueDate: parsed.data.issueDate,
+    dueDate: parsed.data.dueDate,
+    notes: parsed.data.notes || undefined,
+  });
+  revalidatePath('/invoices');
+  redirect(`/invoices/${invoice.id}`);
 }

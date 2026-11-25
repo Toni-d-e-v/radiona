@@ -1,12 +1,6 @@
-import { notFound } from 'next/navigation';
-import {
-  getMembershipRole,
-  getProjectById,
-  listProjectAssignees,
-  listTasksForProject,
-} from '@radiona/db';
+import { listProjectAssignees, listTasksForProject } from '@radiona/db';
 import { canAccess } from '@radiona/shared';
-import { requireStaff } from '@/lib/guards';
+import { requireProject } from '@/lib/project-access';
 import { CreateTaskForm } from '@/components/tasks/CreateTaskForm';
 import { TaskGrid } from '@/components/tasks/TaskGrid';
 import { TaskDetailPanel } from '@/components/tasks/TaskDetailPanel';
@@ -21,14 +15,9 @@ export default async function TasksPage({
   params: Promise<{ id: string }>;
   searchParams: Promise<{ task?: string }>;
 }) {
-  const actor = await requireStaff();
   const { id } = await params;
   const { task: openTaskId } = await searchParams;
-
-  const project = await getProjectById(id);
-  if (!project) notFound();
-  const membership = await getMembershipRole(project.id, actor.id);
-  if (!canAccess(actor, { type: 'project', orgId: actor.orgId, membership }, 'read')) notFound();
+  const { actor, project, membership } = await requireProject(id);
 
   const canWrite = canAccess(
     actor,
@@ -36,16 +25,31 @@ export default async function TasksPage({
     'write',
   );
 
-  const [tasks, assignees] = await Promise.all([
+  const [allTasks, assignees] = await Promise.all([
     listTasksForProject(project.id),
     listProjectAssignees(project.id),
   ]);
+
+  // A teammate added as a guest sees shared tasks only.
+  const tasks = allTasks.filter((task) =>
+    canAccess(
+      actor,
+      {
+        type: 'task',
+        orgId: actor.orgId,
+        projectId: project.id,
+        membership,
+        clientVisible: task.clientVisible,
+      },
+      'read',
+    ),
+  );
 
   return (
     <AppPage width="full">
       <TaskGrid
         tasks={tasks}
-        assignees={assignees}
+        assignees={{ [project.id]: assignees }}
         canWrite={canWrite}
         allowBoard
         emptyTitle="No tasks yet"

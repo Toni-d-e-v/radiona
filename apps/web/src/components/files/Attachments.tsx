@@ -2,14 +2,17 @@
 
 import { useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Download, Paperclip, Upload } from 'lucide-react';
+import { Download, Paperclip, Trash2, Upload } from 'lucide-react';
 import { Button, Card, Section } from '@/components/ui';
+import { ActionForm } from '@/components/ui/ActionForm';
+import { deleteFileAction, setFileVisibilityAction } from '@/server/file-actions';
 
 interface FileItem {
   id: string;
   filename: string;
   sizeBytes: number;
   mimeType: string;
+  clientVisible: boolean;
 }
 
 function humanSize(bytes: number): string {
@@ -41,13 +44,14 @@ export function Attachments({
     const body = new FormData();
     body.set('projectId', projectId);
     body.set('file', file);
-    const res = await fetch('/api/files', { method: 'POST', body });
+    const input = event.target;
+    const res = await fetch('/api/files', { method: 'POST', body }).catch(() => null);
 
     setBusy(false);
-    event.target.value = '';
-    if (!res.ok) {
+    input.value = '';
+    if (!res?.ok) {
       setError(
-        res.status === 413 ? 'That file is over the 25 MB limit.' : 'Upload failed. Try again.',
+        res?.status === 413 ? 'That file is over the 25 MB limit.' : 'Upload failed. Try again.',
       );
       return;
     }
@@ -89,10 +93,10 @@ export function Attachments({
         <Card>
           <ul className="divide-y divide-line">
             {files.map((file) => (
-              <li key={file.id}>
+              <li key={file.id} className="flex items-center gap-2 pr-3">
                 <a
                   href={`/api/files/${file.id}`}
-                  className="flex items-center justify-between gap-3 px-4 py-2.5 text-[0.8125rem] transition-colors hover:bg-surface-sunken"
+                  className="flex min-w-0 flex-1 items-center justify-between gap-3 px-4 py-2.5 text-[0.8125rem] transition-colors hover:bg-surface-sunken"
                 >
                   <span className="flex min-w-0 items-center gap-2">
                     <Download className="size-3.5 shrink-0 text-ink-subtle" />
@@ -102,6 +106,49 @@ export function Attachments({
                     {humanSize(file.sizeBytes)}
                   </span>
                 </a>
+                {canUpload ? (
+                  <>
+                    <ActionForm action={setFileVisibilityAction}>
+                      <input type="hidden" name="fileId" value={file.id} />
+                      <input
+                        type="hidden"
+                        name="clientVisible"
+                        value={file.clientVisible ? 'false' : 'true'}
+                      />
+                      <Button
+                        type="submit"
+                        variant="ghost"
+                        size="sm"
+                        aria-label={
+                          file.clientVisible
+                            ? `Hide ${file.filename} from the client`
+                            : `Share ${file.filename} with the client`
+                        }
+                      >
+                        {file.clientVisible ? 'Shared' : 'Internal'}
+                      </Button>
+                    </ActionForm>
+                    <ActionForm
+                      action={deleteFileAction}
+                      confirm={{
+                        title: `Delete ${file.filename}?`,
+                        body: 'The file is removed permanently.',
+                        confirmLabel: 'Delete file',
+                      }}
+                    >
+                      <input type="hidden" name="fileId" value={file.id} />
+                      <Button
+                        type="submit"
+                        variant="ghost"
+                        size="sm"
+                        aria-label={`Delete ${file.filename}`}
+                        className="text-danger hover:bg-danger/10"
+                      >
+                        <Trash2 />
+                      </Button>
+                    </ActionForm>
+                  </>
+                ) : null}
               </li>
             ))}
           </ul>

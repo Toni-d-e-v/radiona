@@ -1,17 +1,14 @@
-import { notFound } from 'next/navigation';
 import { Activity } from 'lucide-react';
-import { getProjectById, listProjectActivity } from '@radiona/db';
-import { requireStaff } from '@/lib/guards';
+import { listProjectActivity } from '@radiona/db';
+import { requireProject } from '@/lib/project-access';
 import { AppPage, Card, EmptyState, RelativeDate } from '@/components/ui';
 
 export const dynamic = 'force-dynamic';
 
 export default async function ProjectActivityPage({ params }: { params: Promise<{ id: string }> }) {
-  await requireStaff();
   const { id } = await params;
+  const { project } = await requireProject(id, 'write');
 
-  const project = await getProjectById(id);
-  if (!project) notFound();
   const activity = await listProjectActivity(project.id);
 
   return (

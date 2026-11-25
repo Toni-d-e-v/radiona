@@ -22,8 +22,9 @@ function toStr(value: unknown): string {
  * adapter tables (accounts/sessions/verification_tokens) remain in the schema
  * (build-plan §4) but are not the active session store. See PHASE notes.
  *
- * The token/session carry orgId + kind + orgRole so every server check can
- * build the `Actor` for canAccess without a re-query.
+ * The token identifies the user; it is NOT the authority on their role. `getActor`
+ * re-reads the user on every request, so removal, demotion and password changes
+ * take effect immediately instead of when the JWT expires.
  */
 export const { handlers, auth, signIn, signOut } = NextAuth({
   session: { strategy: 'jwt' },
@@ -50,6 +51,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           orgId: user.orgId,
           kind: user.kind,
           orgRole: user.orgRole,
+          sessionVersion: user.sessionVersion,
         };
       },
     }),
@@ -61,6 +63,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         token.orgId = user.orgId;
         token.kind = user.kind;
         token.orgRole = user.orgRole;
+        token.sessionVersion = user.sessionVersion;
       }
       return token;
     },
@@ -69,6 +72,8 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       session.user.orgId = toStr(token.orgId);
       session.user.kind = toKind(token.kind);
       session.user.orgRole = toOrgRole(token.orgRole);
+      session.user.sessionVersion =
+        typeof token.sessionVersion === 'number' ? token.sessionVersion : 0;
       return session;
     },
   },

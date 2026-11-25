@@ -5,7 +5,7 @@ import {
   unreadNotificationCount,
 } from '@radiona/db';
 import { canAccess } from '@radiona/shared';
-import { auth } from '@/auth';
+import { getSignedInUser } from '@/lib/session';
 import { requireStaff, isOwnerAdmin } from '@/lib/guards';
 import { AppShell } from '@/components/AppShell';
 import { RailProvider, type RailData } from '@/components/shell/Rail';
@@ -20,8 +20,8 @@ export const dynamic = 'force-dynamic';
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const actor = await requireStaff();
 
-  const [session, clients, projects, timer, unreadCount] = await Promise.all([
-    auth(),
+  const [user, clients, projects, timer, unreadCount] = await Promise.all([
+    getSignedInUser(),
     listClientsForActor(actor),
     listProjectsForActor(actor),
     getRunningTimerDetail(actor.id),
@@ -59,7 +59,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   return (
     <RailProvider>
-      <AppShell actor={actor} userName={session?.user?.name ?? 'You'} rail={rail}>
+      <AppShell actor={actor} userName={user?.name ?? 'You'} rail={rail}>
         {children}
       </AppShell>
     </RailProvider>

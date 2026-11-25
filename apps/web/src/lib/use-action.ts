@@ -48,7 +48,9 @@ export function useAction(): {
       let result: ActionState;
       try {
         result = await call();
-      } catch {
+      } catch (error) {
+        // `redirect()` surfaces as a rejection; the router is already navigating.
+        if (isRedirect(error)) return true;
         // A thrown action means the request never landed — network, deploy, or a
         // crash. Treat it exactly like a rejection so the UI can't strand the
         // optimistic state.
@@ -81,6 +83,17 @@ export function useAction(): {
   );
 
   return { run, pending };
+}
+
+/** `redirect()` in a server action surfaces to the caller as a rejection. */
+export function isRedirect(error: unknown): boolean {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    'digest' in error &&
+    typeof error.digest === 'string' &&
+    error.digest.startsWith('NEXT_REDIRECT')
+  );
 }
 
 /** Build FormData from a flat record — the shape every action already parses. */

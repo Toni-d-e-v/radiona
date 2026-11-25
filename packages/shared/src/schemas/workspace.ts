@@ -31,9 +31,16 @@ export type AddMemberInput = z.infer<typeof addMemberSchema>;
 /** Publish settings for a public page. */
 export const publishSchema = z.object({
   pageId: z.string().uuid(),
-  password: z.string().min(4).max(200).optional().or(z.literal('')),
+  password: z
+    .string()
+    .min(4, 'Password must be at least 4 characters')
+    .max(200)
+    .optional()
+    .or(z.literal('')),
   // ISO date (yyyy-mm-dd) or empty for no expiry.
-  expiresAt: z.string().optional().or(z.literal('')),
+  expiresAt: z.string().date('Enter a valid expiry date.').optional().or(z.literal('')),
+  /** A blank password keeps the current one; removing it must be explicit. */
+  removePassword: z.boolean().default(false),
 });
 export type PublishInput = z.infer<typeof publishSchema>;
 
@@ -59,22 +66,6 @@ export const taskPrioritySchema = z.enum(['low', 'medium', 'high', 'urgent']);
 export const createTaskSchema = z.object({
   projectId: z.string().uuid(),
   title: z.string().trim().min(1, 'Title is required').max(200),
-});
-
-export const updateTaskSchema = z.object({
-  taskId: z.string().uuid(),
-  title: z.string().trim().min(1).max(200).optional(),
-  description: z.string().trim().max(5000).optional().or(z.literal('')),
-  status: taskStatusSchema.optional(),
-  priority: taskPrioritySchema.optional(),
-  assigneeId: z.string().uuid().optional().or(z.literal('')),
-  dueDate: z.string().optional().or(z.literal('')),
-  clientVisible: z.boolean().optional(),
-});
-
-export const setTaskStatusSchema = z.object({
-  taskId: z.string().uuid(),
-  status: taskStatusSchema,
 });
 
 /**
@@ -114,6 +105,9 @@ export interface TemplatePage {
   title: string;
   icon: string | null;
   visibility: z.infer<typeof visibilitySchema>;
+  /** BlockNote snapshot + plaintext. Absent on templates saved before content was captured. */
+  content?: unknown;
+  contentText?: string | null;
   children: TemplatePage[];
 }
 
@@ -122,6 +116,8 @@ export const templatePageSchema: z.ZodType<TemplatePage> = z.lazy(() =>
     title: z.string(),
     icon: z.string().nullable(),
     visibility: visibilitySchema,
+    content: z.unknown().optional(),
+    contentText: z.string().nullable().optional(),
     children: z.array(templatePageSchema),
   }),
 );

@@ -7,6 +7,7 @@ import {
   type TaskListItem,
 } from '@radiona/db';
 import type { Actor } from '@radiona/shared';
+import { isOwnerAdmin } from '@/lib/guards';
 import { SlideOver } from '@/components/ui';
 import { Comments } from '@/components/comments/Comments';
 import { TaskDetailFields, TaskDeleteButton } from './TaskDetailFields';
@@ -64,13 +65,16 @@ export async function TaskDetailPanel({
       footer={canWrite ? <TaskDeleteButton taskId={task.id} title={task.title} /> : undefined}
     >
       <div className="flex flex-col gap-6">
-        <TaskDetailFields task={item} assignees={assignees} canWrite={canWrite} />
+        {/* Keyed by task: without it, switching tasks keeps the previous title in the
+            field and saves it onto the wrong one. */}
+        <TaskDetailFields key={task.id} task={item} assignees={assignees} canWrite={canWrite} />
 
         <div className="border-t border-line pt-5">
           <Comments
+            key={task.id}
+            canModerate={isOwnerAdmin(actor)}
             entityType="task"
             entityId={task.id}
-            projectId={task.projectId}
             comments={comments}
             currentUserId={actor.id}
             canComment={canComment}

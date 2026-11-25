@@ -6,23 +6,26 @@ import {
   createManualEntry,
   deleteTimeEntry,
   getRunningTimer,
+  getTaskById,
   getTimeEntryById,
   startTimer,
   stopTimer,
   updateTimeEntry,
 } from '@radiona/db';
+import { manualEntrySchema, startTimerSchema, updateEntrySchema } from '@radiona/shared';
 import { getActor } from '@/lib/session';
 import type { ActionState } from '@/lib/action-state';
 
 export type { ActionState };
 
-/** "12.50" → 1250 cents. Returns null for blank, undefined for invalid. */
-function dollarsToCents(raw: FormDataEntryValue | null): number | null | undefined {
-  const value = String(raw ?? '').trim();
-  if (!value) return null;
-  const parsed = Number.parseFloat(value);
-  if (Number.isNaN(parsed) || parsed < 0) return undefined;
-  return Math.round(parsed * 100);
+function firstError(issues: { message: string }[]): string {
+  return issues[0]?.message ?? 'Invalid input';
+}
+
+/** A task may only be billed to the project it belongs to. */
+async function taskInProject(taskId: string | undefined, projectId: string): Promise<boolean> {
+  if (!taskId) return true;
+  return (await getTaskById(taskId))?.projectId === projectId;
 }
 
 export async function startTimerAction(
@@ -32,20 +35,25 @@ export async function startTimerAction(
   const actor = await getActor();
   if (!actor) return { error: 'You’re signed out. Sign in and try again.' };
 
-  const projectId = String(formData.get('projectId'));
+  const parsed = startTimerSchema.safeParse({
+    projectId: formData.get('projectId'),
+    taskId: formData.get('taskId') ?? '',
+    description: formData.get('description') ?? '',
+    rate: formData.get('rate') ?? '',
+  });
+  if (!parsed.success) return { error: firstError(parsed.error.issues) };
+  const { projectId, taskId, description, rate } = parsed.data;
   if (!(await canUserAccessProject(actor.id, projectId, 'write'))) {
     return { error: 'You can’t track time on this project.' };
   }
-
-  const rateCents = dollarsToCents(formData.get('rate'));
-  if (rateCents === undefined) return { error: 'Rate must be a positive number.' };
+  if (!(await taskInProject(taskId, projectId))) return { error: 'That task isn’t here.' };
 
   await startTimer({
     projectId,
-    taskId: formData.get('taskId') ? String(formData.get('taskId')) : null,
+    taskId: taskId || null,
     userId: actor.id,
-    description: String(formData.get('description') ?? '') || undefined,
-    rateCents,
+    description: description || undefined,
+    rateCents: rate,
   });
   revalidatePath(`/projects/${projectId}/time`);
   return { ok: true, message: 'Timer started.' };
@@ -54,7 +62,7 @@ export async function startTimerAction(
 /** Stop the actor's currently running timer. */
 export async function stopTimerAction(
   _prev: ActionState,
-  formData: FormData,
+  _formData: FormData,
 ): Promise<ActionState> {
   const actor = await getActor();
   if (!actor) return { error: 'You’re signed out. Sign in and try again.' };
@@ -64,7 +72,7 @@ export async function stopTimerAction(
 
   await stopTimer(running.id);
   revalidatePath(`/projects/${running.projectId}/time`);
-  revalidatePath(String(formData.get('back') ?? '/dashboard/time'));
+  revalidatePath('/dashboard/time');
   return { ok: true, message: 'Timer stopped and saved.' };
 }
 
@@ -75,27 +83,31 @@ export async function createManualEntryAction(
   const actor = await getActor();
   if (!actor) return { error: 'You’re signed out. Sign in and try again.' };
 
-  const projectId = String(formData.get('projectId'));
+  const parsed = manualEntrySchema.safeParse({
+    projectId: formData.get('projectId'),
+    taskId: formData.get('taskId') ?? '',
+    description: formData.get('description') ?? '',
+    rate: formData.get('rate') ?? '',
+    minutes: formData.get('minutes'),
+    billable: formData.get('billable') === 'on',
+    date: formData.get('date') ?? '',
+  });
+  if (!parsed.success) return { error: firstError(parsed.error.issues) };
+  const { projectId, taskId, description, rate, minutes, billable, date } = parsed.data;
   if (!(await canUserAccessProject(actor.id, projectId, 'write'))) {
     return { error: 'You can’t track time on this project.' };
   }
-
-  const minutes = Number.parseInt(String(formData.get('minutes') ?? ''), 10);
-  if (Number.isNaN(minutes) || minutes <= 0) {
-    return { error: 'Enter how many minutes to log (a whole number above zero).' };
-  }
-
-  const rateCents = dollarsToCents(formData.get('rate'));
-  if (rateCents === undefined) return { error: 'Rate must be a positive number.' };
+  if (!(await taskInProject(taskId, projectId))) return { error: 'That task isn’t here.' };
 
   await createManualEntry({
     projectId,
-    taskId: formData.get('taskId') ? String(formData.get('taskId')) : null,
+    taskId: taskId || null,
     userId: actor.id,
-    description: String(formData.get('description') ?? '') || undefined,
+    description: description || undefined,
     minutes,
-    billable: formData.get('billable') === 'on',
-    rateCents,
+    billable,
+    rateCents: rate,
+    startedAt: date ? new Date(`${date}T12:00:00Z`) : undefined,
   });
   revalidatePath(`/projects/${projectId}/time`);
   return { ok: true, message: `Logged ${minutes} minutes.` };
@@ -108,7 +120,15 @@ export async function updateTimeEntryAction(
   const actor = await getActor();
   if (!actor) return { error: 'You’re signed out. Sign in and try again.' };
 
-  const entryId = String(formData.get('entryId'));
+  const parsed = updateEntrySchema.safeParse({
+    entryId: formData.get('entryId'),
+    description: formData.get('description') ?? '',
+    rate: formData.get('rate') ?? '',
+    minutes: formData.get('minutes'),
+    billable: formData.get('billable') === 'on',
+  });
+  if (!parsed.success) return { error: firstError(parsed.error.issues) };
+  const { entryId, description, rate, minutes, billable } = parsed.data;
   const entry = await getTimeEntryById(entryId);
   if (!entry) return { error: 'That entry no longer exists.' };
   if (!(await canUserAccessProject(actor.id, entry.projectId, 'write'))) {
@@ -116,18 +136,11 @@ export async function updateTimeEntryAction(
   }
   if (entry.invoiced) return { error: 'This entry is already invoiced and can’t be changed.' };
 
-  const minutes = Number.parseInt(String(formData.get('minutes') ?? ''), 10);
-  if (Number.isNaN(minutes) || minutes <= 0) {
-    return { error: 'Enter how many minutes to log (a whole number above zero).' };
-  }
-  const rateCents = dollarsToCents(formData.get('rate'));
-  if (rateCents === undefined) return { error: 'Rate must be a positive number.' };
-
   await updateTimeEntry(entryId, {
-    description: String(formData.get('description') ?? '') || null,
+    description: description || null,
     minutes,
-    billable: formData.get('billable') === 'on',
-    rateCents,
+    billable,
+    rateCents: rate,
   });
   revalidatePath(`/projects/${entry.projectId}/time`);
   return { ok: true, message: 'Entry updated.' };

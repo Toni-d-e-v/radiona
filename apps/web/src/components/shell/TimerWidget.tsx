@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Square } from 'lucide-react';
 import { stopTimerAction } from '@/server/time-actions';
-import { useAction, formDataOf } from '@/lib/use-action';
+import { useAction } from '@/lib/use-action';
 import { cn } from '@/lib/cn';
 
 export interface RunningTimer {
@@ -35,7 +35,7 @@ function elapsed(sinceMs: number): string {
  */
 export function TimerWidget({ timer }: { timer: RunningTimer | null }) {
   const { run, pending } = useAction();
-  const [display, setDisplay] = useState(() => (timer ? elapsed(timer.startedAtMs) : ''));
+  const [display, setDisplay] = useState('');
 
   useEffect(() => {
     if (!timer) return;
@@ -73,9 +73,7 @@ export function TimerWidget({ timer }: { timer: RunningTimer | null }) {
         type="button"
         disabled={pending}
         onClick={() => {
-          void run(() =>
-            stopTimerAction({}, formDataOf({ back: `/projects/${timer.projectId}/time` })),
-          );
+          void run(() => stopTimerAction({}, new FormData()));
         }}
         aria-label={`Stop timer on ${timer.projectName}`}
         className={cn(

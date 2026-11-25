@@ -1,5 +1,5 @@
-import { and, asc, eq } from 'drizzle-orm';
-import type { Visibility } from '@radiona/shared';
+import { and, asc, eq, isNull } from 'drizzle-orm';
+import { isUuid, type Visibility } from '@radiona/shared';
 import { db } from '../client';
 import { clients, comments, pages, projects, tasks, users } from '../schema';
 
@@ -61,6 +61,7 @@ export async function createComment(input: CreateCommentInput): Promise<{ id: st
 export async function getCommentById(
   id: string,
 ): Promise<typeof comments.$inferSelect | undefined> {
+  if (!isUuid(id)) return undefined;
   return db.query.comments.findFirst({ where: eq(comments.id, id) });
 }
 
@@ -84,6 +85,7 @@ export async function getCommentParent(
   entityType: CommentEntity,
   entityId: string,
 ): Promise<CommentParent | undefined> {
+  if (!isUuid(entityId)) return undefined;
   if (entityType === 'page') {
     const [row] = await db
       .select({
@@ -96,7 +98,7 @@ export async function getCommentParent(
       .from(pages)
       .innerJoin(projects, eq(projects.id, pages.projectId))
       .innerJoin(clients, eq(clients.id, projects.clientId))
-      .where(eq(pages.id, entityId))
+      .where(and(eq(pages.id, entityId), isNull(pages.archivedAt)))
       .limit(1);
     return row ? { kind: 'page', ...row } : undefined;
   }

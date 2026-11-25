@@ -12,13 +12,13 @@ import {
   unpublishPage,
 } from '@radiona/db';
 import { hashPassword, verifyPassword } from '@radiona/shared/auth';
-import { publishSchema } from '@radiona/shared';
+import { publicUnlockSchema, publishSchema } from '@radiona/shared';
 import { getActor } from '@/lib/session';
 import type { ActionState } from '@/lib/action-state';
 
 export type { ActionState };
 import { isExpired, unlockCookieName, unlockCookieValue } from '@/lib/public-page';
-import { rateLimitByIp } from '@/lib/rate-limit';
+import { rateLimit, rateLimitByIp } from '@/lib/rate-limit';
 
 /** Publish a page publicly (owner/admin or staff writer). */
 export async function publishPageAction(
@@ -32,6 +32,7 @@ export async function publishPageAction(
     pageId: formData.get('pageId'),
     password: formData.get('password') ?? '',
     expiresAt: formData.get('expiresAt') ?? '',
+    removePassword: formData.get('removePassword') === 'on',
   });
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? 'Invalid input' };
 
@@ -39,16 +40,18 @@ export async function publishPageAction(
     return { error: 'You cannot publish this page.' };
   }
 
-  const passwordHash =
-    parsed.data.password && parsed.data.password.length > 0
-      ? await hashPassword(parsed.data.password)
-      : null;
+  // undefined keeps the current password — an untouched field must never unlock a page.
+  const passwordHash = parsed.data.password
+    ? await hashPassword(parsed.data.password)
+    : parsed.data.removePassword
+      ? null
+      : undefined;
   const expiresAt =
     parsed.data.expiresAt && parsed.data.expiresAt.length > 0
       ? new Date(`${parsed.data.expiresAt}T23:59:59Z`)
       : null;
-  if (expiresAt && Number.isNaN(expiresAt.getTime())) {
-    return { error: 'Invalid expiry date.' };
+  if (expiresAt && expiresAt.getTime() < Date.now()) {
+    return { error: 'The expiry date is in the past.' };
   }
 
   const slug = await publishPage(parsed.data.pageId, randomBytes(4).toString('hex'), {
@@ -98,11 +101,16 @@ export async function unlockPublicAction(
   _prev: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
-  const limit = await rateLimitByIp('public-unlock', 10, 60_000);
-  if (!limit.ok) return { error: 'Too many attempts. Please wait a minute.' };
+  const parsed = publicUnlockSchema.safeParse({
+    slug: formData.get('slug'),
+    password: formData.get('password'),
+  });
+  if (!parsed.success) return { error: 'Enter the password.' };
+  const { slug, password } = parsed.data;
 
-  const slug = String(formData.get('slug'));
-  const password = String(formData.get('password') ?? '');
+  const perIp = await rateLimitByIp('public-unlock', 10, 60_000);
+  const perPage = rateLimit(`public-unlock-page:${slug}`, 60, 60_000);
+  if (!perIp.ok || !perPage.ok) return { error: 'Too many attempts. Please wait a minute.' };
 
   const page = await getPublicPageBySlug(slug);
   if (!page || !page.published || page.visibility !== 'public' || isExpired(page)) {
@@ -114,8 +122,9 @@ export async function unlockPublicAction(
   if (!ok) return { error: 'Incorrect password.' };
 
   const jar = await cookies();
-  jar.set(unlockCookieName(slug), unlockCookieValue(slug), {
+  jar.set(unlockCookieName(slug), unlockCookieValue(slug, page.publicPasswordHash), {
     httpOnly: true,
+    secure: (process.env.APP_URL ?? '').startsWith('https://'),
     sameSite: 'lax',
     path: `/p/${slug}`,
     maxAge: 60 * 60 * 8,

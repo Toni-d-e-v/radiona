@@ -45,6 +45,19 @@ export interface TaskResource extends ProjectScoped {
   clientVisible: boolean;
 }
 
+/** An uploaded file. Guests may only download it when `clientVisible`. */
+export interface AttachmentResource extends ProjectScoped {
+  type: 'attachment';
+  clientVisible: boolean;
+}
+
+/** A project's member list. */
+export interface MembersResource {
+  type: 'members';
+  orgId: string;
+  membership: MemberRole | null;
+}
+
 /** A comment; access follows the parent entity it hangs off of. */
 export interface CommentResource extends ProjectScoped {
   type: 'comment';
@@ -89,6 +102,8 @@ export interface BillingResource {
 export type Resource =
   | PageResource
   | TaskResource
+  | AttachmentResource
+  | MembersResource
   | CommentResource
   | ProjectResource
   | ClientResource

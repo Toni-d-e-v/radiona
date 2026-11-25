@@ -1,5 +1,6 @@
-import { hashPassword } from '@radiona/shared/auth';
-import { and, eq } from 'drizzle-orm';
+import { isUuid } from '@radiona/shared';
+import { hashPassword, verifyPassword } from '@radiona/shared/auth';
+import { and, desc, eq, gt, isNull } from 'drizzle-orm';
 import { db } from '../client';
 import { invitations, projectMembers, users } from '../schema';
 import type { UserRow } from './users';
@@ -46,7 +47,8 @@ export interface AcceptInvitationInput {
 }
 
 export type AcceptInvitationResult =
-  { ok: true; user: UserRow } | { ok: false; reason: 'invalid' | 'expired' | 'accepted' };
+  | { ok: true; user: UserRow }
+  | { ok: false; reason: 'invalid' | 'expired' | 'accepted' | 'wrong_password' | 'kind' };
 
 /**
  * Accept an invitation: create-or-activate the invited user, set their password
@@ -68,7 +70,7 @@ export async function acceptInvitation(
 
     const isClientGuest = inv.memberRole === 'client_guest';
     const kind = isClientGuest ? 'client' : 'staff';
-    const orgRole = isClientGuest ? null : (inv.orgRole ?? (inv.projectId ? 'member' : 'member'));
+    const orgRole = isClientGuest ? null : (inv.orgRole ?? 'member');
 
     const existing = await tx.query.users.findFirst({
       where: and(eq(users.orgId, inv.orgId), eq(users.email, inv.email)),
@@ -76,20 +78,28 @@ export async function acceptInvitation(
 
     let user: UserRow;
     if (existing) {
-      const [updated] = await tx
-        .update(users)
-        .set({
-          name: input.name,
-          passwordHash,
-          // Never downgrade an existing staff user to client via an invite.
-          kind: existing.kind === 'client' ? kind : existing.kind,
-          orgRole: existing.orgRole ?? orgRole,
-          updatedAt: new Date(),
-        })
-        .where(eq(users.id, existing.id))
-        .returning();
-      if (!updated) throw new Error('failed to update invited user');
-      user = updated;
+      // A client never becomes staff (or the reverse) through an invite.
+      if (existing.kind !== kind) return { ok: false, reason: 'kind' };
+      if (existing.passwordHash) {
+        // The account is already in use: prove ownership, never overwrite it.
+        if (!(await verifyPassword(input.password, existing.passwordHash))) {
+          return { ok: false, reason: 'wrong_password' };
+        }
+        user = existing;
+      } else {
+        const [updated] = await tx
+          .update(users)
+          .set({
+            name: input.name,
+            passwordHash,
+            orgRole: existing.orgRole ?? orgRole,
+            updatedAt: new Date(),
+          })
+          .where(eq(users.id, existing.id))
+          .returning();
+        if (!updated) throw new Error('failed to update invited user');
+        user = updated;
+      }
     } else {
       const [created] = await tx
         .insert(users)
@@ -120,4 +130,46 @@ export async function acceptInvitation(
 
     return { ok: true, user };
   });
+}
+
+export interface PendingInvitation {
+  id: string;
+  email: string;
+  orgRole: InvitationRow['orgRole'];
+  memberRole: InvitationRow['memberRole'];
+  expiresAt: Date;
+}
+
+/** Unaccepted, unexpired invitations — org-wide, or for one project. */
+export async function listPendingInvitations(
+  orgId: string,
+  projectId?: string,
+): Promise<PendingInvitation[]> {
+  return db
+    .select({
+      id: invitations.id,
+      email: invitations.email,
+      orgRole: invitations.orgRole,
+      memberRole: invitations.memberRole,
+      expiresAt: invitations.expiresAt,
+    })
+    .from(invitations)
+    .where(
+      and(
+        eq(invitations.orgId, orgId),
+        isNull(invitations.acceptedAt),
+        gt(invitations.expiresAt, new Date()),
+        projectId ? eq(invitations.projectId, projectId) : undefined,
+      ),
+    )
+    .orderBy(desc(invitations.createdAt));
+}
+
+export async function getInvitationById(id: string): Promise<InvitationRow | undefined> {
+  if (!isUuid(id)) return undefined;
+  return db.query.invitations.findFirst({ where: eq(invitations.id, id) });
+}
+
+export async function deleteInvitation(id: string): Promise<void> {
+  await db.delete(invitations).where(eq(invitations.id, id));
 }

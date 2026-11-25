@@ -1,7 +1,7 @@
-import { and, asc, desc, eq, inArray } from 'drizzle-orm';
-import type { Actor } from '@radiona/shared';
+import { and, asc, desc, eq, inArray, isNull, lt, max, ne, or } from 'drizzle-orm';
+import { isUuid, type Actor } from '@radiona/shared';
 import { db } from '../client';
-import { clients, projectMembers, projects, tasks, users } from '../schema';
+import { clients, comments, projectMembers, projects, tasks, users } from '../schema';
 
 export type TaskRow = typeof tasks.$inferSelect;
 export type TaskStatus = TaskRow['status'];
@@ -55,6 +55,8 @@ export interface GlobalTaskFilters {
   status?: TaskStatus;
   assigneeId?: string;
   projectId?: string;
+  /** Not done, and due before this yyyy-mm-dd. */
+  overdueOn?: string;
 }
 
 /**
@@ -66,10 +68,18 @@ export async function listTasksForActor(
   actor: Actor,
   filters: GlobalTaskFilters = {},
 ): Promise<TaskListItem[]> {
-  const conditions = [eq(clients.orgId, actor.orgId)];
+  // A malformed id from the URL matches nothing.
+  if (filters.assigneeId && !isUuid(filters.assigneeId)) return [];
+  if (filters.projectId && !isUuid(filters.projectId)) return [];
+
+  const conditions = [eq(clients.orgId, actor.orgId), isNull(clients.archivedAt)];
   if (filters.status) conditions.push(eq(tasks.status, filters.status));
   if (filters.assigneeId) conditions.push(eq(tasks.assigneeId, filters.assigneeId));
   if (filters.projectId) conditions.push(eq(tasks.projectId, filters.projectId));
+
+  if (filters.overdueOn) {
+    conditions.push(lt(tasks.dueDate, filters.overdueOn), ne(tasks.status, 'done'));
+  }
 
   const base = db
     .select(cols)
@@ -87,11 +97,21 @@ export async function listTasksForActor(
       projectMembers,
       and(eq(projectMembers.projectId, tasks.projectId), eq(projectMembers.userId, actor.id)),
     )
-    .where(and(...conditions))
+    .where(
+      and(
+        ...conditions,
+        // Guests — including staff added to a project as one — see shared tasks only.
+        or(
+          actor.kind === 'staff' ? ne(projectMembers.role, 'client_guest') : undefined,
+          eq(tasks.clientVisible, true),
+        ),
+      ),
+    )
     .orderBy(desc(tasks.updatedAt));
 }
 
 export async function getTaskById(id: string): Promise<TaskRow | undefined> {
+  if (!isUuid(id)) return undefined;
   return db.query.tasks.findFirst({ where: eq(tasks.id, id) });
 }
 
@@ -103,6 +123,7 @@ export interface TaskAuthContext {
 }
 
 export async function getTaskAuthContext(taskId: string): Promise<TaskAuthContext | undefined> {
+  if (!isUuid(taskId)) return undefined;
   const [row] = await db
     .select({
       taskId: tasks.id,
@@ -125,9 +146,19 @@ export interface CreateTaskInput {
 }
 
 export async function createTask(input: CreateTaskInput): Promise<TaskRow> {
+  // New tasks go last, so a typed-in backlog keeps the order it was typed in.
+  const [last] = await db
+    .select({ value: max(tasks.sortOrder) })
+    .from(tasks)
+    .where(eq(tasks.projectId, input.projectId));
   const [row] = await db
     .insert(tasks)
-    .values({ projectId: input.projectId, title: input.title, createdBy: input.createdBy })
+    .values({
+      projectId: input.projectId,
+      title: input.title,
+      createdBy: input.createdBy,
+      sortOrder: (last?.value ?? 0) + 1,
+    })
     .returning();
   if (!row) throw new Error('failed to create task');
   return row;
@@ -151,7 +182,13 @@ export async function updateTask(id: string, patch: UpdateTaskPatch): Promise<vo
 }
 
 export async function deleteTask(id: string): Promise<void> {
-  await db.delete(tasks).where(eq(tasks.id, id));
+  // Comments are polymorphic (no FK), so they must be removed explicitly.
+  await db.transaction(async (tx) => {
+    await tx
+      .delete(comments)
+      .where(and(eq(comments.entityType, 'task'), eq(comments.entityId, id)));
+    await tx.delete(tasks).where(eq(tasks.id, id));
+  });
 }
 
 /**
@@ -202,6 +239,35 @@ export async function listProjectAssignees(
     .select({ id: users.id, name: users.name, kind: users.kind })
     .from(projectMembers)
     .innerJoin(users, eq(users.id, projectMembers.userId))
-    .where(and(eq(projectMembers.projectId, projectId), inArray(users.kind, ['staff'])));
+    .where(
+      and(
+        eq(projectMembers.projectId, projectId),
+        eq(users.kind, 'staff'),
+        ne(projectMembers.role, 'client_guest'),
+      ),
+    )
+    .orderBy(asc(users.name));
   return rows.map((r) => ({ id: r.id, name: r.name }));
+}
+
+/** Assignable staff per project, for lists that span projects. */
+export async function listAssigneesByProject(
+  projectIds: string[],
+): Promise<Record<string, { id: string; name: string }[]>> {
+  if (projectIds.length === 0) return {};
+  const rows = await db
+    .select({ projectId: projectMembers.projectId, id: users.id, name: users.name })
+    .from(projectMembers)
+    .innerJoin(users, eq(users.id, projectMembers.userId))
+    .where(
+      and(
+        inArray(projectMembers.projectId, projectIds),
+        eq(users.kind, 'staff'),
+        ne(projectMembers.role, 'client_guest'),
+      ),
+    )
+    .orderBy(asc(users.name));
+  const result: Record<string, { id: string; name: string }[]> = {};
+  for (const row of rows) (result[row.projectId] ??= []).push({ id: row.id, name: row.name });
+  return result;
 }

@@ -36,3 +36,31 @@ export function formatMoney(cents: number, currency = 'USD'): string {
 export function formatInvoiceNumber(sequence: number): string {
   return `INV-${String(sequence).padStart(4, '0')}`;
 }
+
+export type InvoiceStatusName = 'draft' | 'sent' | 'paid' | 'void';
+
+/**
+ * Legal status moves. Void is terminal: voiding returns the billed time to the
+ * unbilled pool, so un-voiding could bill the same hours twice. Duplicate it
+ * instead.
+ */
+export const INVOICE_TRANSITIONS: Record<InvoiceStatusName, readonly InvoiceStatusName[]> = {
+  draft: ['sent', 'void'],
+  sent: ['paid', 'draft', 'void'],
+  paid: ['sent'],
+  void: [],
+};
+
+export function canTransitionInvoice(from: InvoiceStatusName, to: InvoiceStatusName): boolean {
+  return INVOICE_TRANSITIONS[from].includes(to);
+}
+
+/** The next number after the highest one in use — never a count, which collides after a delete. */
+export function nextInvoiceSequence(existing: readonly string[]): number {
+  let highest = 0;
+  for (const number of existing) {
+    const match = /^INV-(\d+)$/.exec(number);
+    if (match?.[1]) highest = Math.max(highest, Number.parseInt(match[1], 10));
+  }
+  return highest + 1;
+}

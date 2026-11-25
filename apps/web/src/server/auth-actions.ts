@@ -1,11 +1,11 @@
 'use server';
 
 import { randomBytes } from 'node:crypto';
+import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { AuthError } from 'next-auth';
 import {
   acceptInvitation,
-  createInvitation,
   createOrgWithOwner,
   createResetToken,
   consumeResetToken,
@@ -27,13 +27,12 @@ import { signIn, signOut } from '@/auth';
 import { getActor } from '@/lib/session';
 import type { ActionState } from '@/lib/action-state';
 
-export type { ActionState };
 import { sendEmail } from '@/lib/email';
-import { rateLimitByIp } from '@/lib/rate-limit';
+import { issueInvitation } from '@/lib/invitations';
+import { rateLimit, rateLimitByIp } from '@/lib/rate-limit';
+import { appUrl } from '@/lib/urls';
 
-function baseUrl(): string {
-  return process.env.APP_URL ?? process.env.PUBLIC_BASE_URL ?? 'http://localhost:3000';
-}
+export type { ActionState };
 
 function firstError(issues: { message: string }[]): string {
   return issues[0]?.message ?? 'Invalid input';
@@ -52,7 +51,9 @@ export async function signupAction(_prev: ActionState, formData: FormData): Prom
   });
   if (!parsed.success) return { error: firstError(parsed.error.issues) };
 
-  await createOrgWithOwner(parsed.data);
+  if (!(await createOrgWithOwner(parsed.data))) {
+    return { error: 'Signup is closed. Ask an admin for an invitation.' };
+  }
   await signIn('credentials', {
     email: parsed.data.email,
     password: parsed.data.password,
@@ -71,6 +72,11 @@ export async function loginAction(_prev: ActionState, formData: FormData): Promi
     password: formData.get('password'),
   });
   if (!parsed.success) return { error: firstError(parsed.error.issues) };
+
+  // Per account as well: the IP comes from a header a client may control.
+  if (!rateLimit(`login-account:${parsed.data.email}`, 10, 5 * 60_000).ok) {
+    return { error: 'Too many attempts for this account. Please wait a few minutes.' };
+  }
 
   try {
     await signIn('credentials', {
@@ -97,12 +103,15 @@ export async function forgotAction(_prev: ActionState, formData: FormData): Prom
   const parsed = forgotSchema.safeParse({ email: formData.get('email') });
   if (!parsed.success) return { error: firstError(parsed.error.issues) };
 
+  const sent = { ok: true, message: 'If that email exists, a reset link is on its way.' };
+  if (!rateLimit(`forgot-account:${parsed.data.email}`, 3, 15 * 60_000).ok) return sent;
+
   const user = await getUserByEmail(parsed.data.email);
   if (user) {
     const token = randomBytes(32).toString('hex');
     const expires = new Date(Date.now() + 60 * 60 * 1000); // 1 hour
     await createResetToken(parsed.data.email, token, expires);
-    const link = `${baseUrl()}/reset/${token}`;
+    const link = `${appUrl()}/reset/${token}`;
     await sendEmail({
       to: parsed.data.email,
       subject: 'Reset your radiona password',
@@ -115,6 +124,9 @@ export async function forgotAction(_prev: ActionState, formData: FormData): Prom
 
 /** Set a new password from a reset token, then send the user to log in. */
 export async function resetAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  if (!(await rateLimitByIp('reset', 10, 60_000)).ok) {
+    return { error: 'Too many attempts. Please wait a minute and try again.' };
+  }
   const parsed = resetSchema.safeParse({
     token: formData.get('token'),
     password: formData.get('password'),
@@ -136,6 +148,9 @@ export async function acceptInviteAction(
   _prev: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
+  if (!(await rateLimitByIp('accept-invite', 10, 60_000)).ok) {
+    return { error: 'Too many attempts. Please wait a minute and try again.' };
+  }
   const parsed = acceptInviteSchema.safeParse({
     token: formData.get('token'),
     name: formData.get('name'),
@@ -150,7 +165,11 @@ export async function acceptInviteAction(
         ? 'This invitation has expired.'
         : result.reason === 'accepted'
           ? 'This invitation has already been used.'
-          : 'This invitation is invalid.';
+          : result.reason === 'wrong_password'
+            ? 'You already have an account. Enter its current password to accept.'
+            : result.reason === 'kind'
+              ? 'This email already has a different kind of account here.'
+              : 'This invitation is invalid.';
     return { error: reason };
   }
 
@@ -173,38 +192,24 @@ export async function createInviteAction(
   const actor = await getActor();
   if (!actor) return { error: 'You must be signed in.' };
 
-  const parsed = inviteSchema.safeParse({
-    email: formData.get('email'),
-    orgRole: formData.get('orgRole') || undefined,
-    projectId: formData.get('projectId') || undefined,
-    memberRole: formData.get('memberRole') || undefined,
-  });
-  if (!parsed.success) return { error: firstError(parsed.error.issues) };
-
-  // For now this UI issues org-level staff invitations; project invites arrive
-  // with the members UI in a later phase.
   if (!canAccess(actor, { type: 'org', orgId: actor.orgId }, 'write')) {
     return { error: 'You do not have permission to invite users.' };
   }
+  const parsed = inviteSchema.safeParse({
+    email: formData.get('email'),
+    orgRole: formData.get('orgRole') || undefined,
+  });
+  if (!parsed.success) return { error: firstError(parsed.error.issues) };
 
-  const token = randomBytes(32).toString('hex');
-  const expires = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000); // 7 days
-  await createInvitation({
+  if (await getUserByEmail(parsed.data.email)) {
+    return { error: 'That person already has an account.' };
+  }
+  const message = await issueInvitation({
     orgId: actor.orgId,
     email: parsed.data.email,
-    token,
-    expiresAt: expires,
     invitedBy: actor.id,
     orgRole: parsed.data.orgRole ?? 'member',
   });
-
-  const link = `${baseUrl()}/invite/${token}`;
-  await sendEmail({
-    to: parsed.data.email,
-    subject: 'You have been invited to radiona',
-    text: `You have been invited. Accept here: ${link}`,
-    html: `<p>You have been invited to a radiona workspace.</p><p><a href="${link}">${link}</a></p>`,
-  });
-
-  return { ok: true, message: `Invitation sent to ${parsed.data.email}.` };
+  revalidatePath('/settings/members');
+  return { ok: true, message };
 }

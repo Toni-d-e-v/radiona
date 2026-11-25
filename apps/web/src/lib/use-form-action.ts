@@ -1,31 +1,60 @@
 'use client';
 
-import { useActionState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import type { ActionState } from './action-state';
+import { isRedirect } from './use-action';
+
+export interface FormProps {
+  /** Lets React replay a submit made before hydration. */
+  action: (formData: FormData) => void;
+  onSubmit: (event: React.FormEvent<HTMLFormElement>) => void;
+}
 
 /**
- * `useActionState` for `<form action={…}>` submissions. Use this instead of
- * calling `useActionState` directly with a server action.
+ * Form submissions: `const [state, form, pending] = useFormAction(action)`, then
+ * `<form {...form}>`.
  *
- * React bails out of the re-render when an action returns a state equal to the
- * one already held, and these actions legitimately return the same shape every
- * time (`{ ok: true }`). On the second identical result the bail-out means
- * `pending` never flips back to false: the mutation lands in the database, the
- * button stays on its busy label ("Posting…"), and the form can never be
- * submitted again.
- *
- * Stamping a monotonic `nonce` on each result keeps every state distinct, so the
- * re-render always happens and `pending` always clears.
- *
- * Not to be confused with `useAction` in `./use-action`, which is the imperative
- * path for non-form interactions (drag, toggle, select).
+ * Deliberately not `useActionState`. That ties the form's `pending` to the router
+ * transition a server action starts, and when the action redirects or revalidates
+ * the two can wait on each other: the write lands, but the button stays busy and
+ * the redirect is never followed. Plain state can't deadlock, and because React
+ * doesn't auto-reset the form, a rejected submit keeps what was typed.
  */
 export function useFormAction(
   action: (prev: ActionState, formData: FormData) => Promise<ActionState>,
-  initial: ActionState = {},
-): [ActionState, (formData: FormData) => void, boolean] {
-  return useActionState(async (prev: ActionState, formData: FormData) => {
-    const result = await action(prev, formData);
-    return { ...result, nonce: (prev.nonce ?? 0) + 1 };
-  }, initial);
+): [ActionState, FormProps, boolean] {
+  const [state, setState] = useState<ActionState>({});
+  const [pending, setPending] = useState(false);
+  const busy = useRef(false);
+
+  const submit = useCallback(
+    async (formData: FormData) => {
+      if (busy.current) return;
+      busy.current = true;
+      setPending(true);
+      try {
+        setState(await action({}, formData));
+      } catch (error) {
+        setState(
+          isRedirect(error)
+            ? { ok: true, redirected: true }
+            : { error: 'That didn’t save — check your connection and try again.' },
+        );
+      } finally {
+        busy.current = false;
+        setPending(false);
+      }
+    },
+    [action],
+  );
+
+  const form: FormProps = {
+    action: (formData) => void submit(formData),
+    onSubmit: (event) => {
+      event.preventDefault();
+      const { submitter } = event.nativeEvent as SubmitEvent;
+      void submit(new FormData(event.currentTarget, submitter));
+    },
+  };
+  return [state, form, pending];
 }

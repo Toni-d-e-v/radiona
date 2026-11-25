@@ -1,5 +1,5 @@
-import { and, desc, eq } from 'drizzle-orm';
-import type { Actor, MemberRole } from '@radiona/shared';
+import { and, desc, eq, isNull } from 'drizzle-orm';
+import { isUuid, type Actor, type MemberRole } from '@radiona/shared';
 import { db } from '../client';
 import { clients, projectMembers, projects } from '../schema';
 
@@ -42,7 +42,7 @@ export async function listProjectsForActor(actor: Actor): Promise<ProjectListIte
       .select(listColumns)
       .from(projects)
       .innerJoin(clients, eq(clients.id, projects.clientId))
-      .where(eq(clients.orgId, actor.orgId))
+      .where(and(eq(clients.orgId, actor.orgId), isNull(clients.archivedAt)))
       .orderBy(desc(projects.updatedAt));
   }
 
@@ -54,7 +54,7 @@ export async function listProjectsForActor(actor: Actor): Promise<ProjectListIte
       projectMembers,
       and(eq(projectMembers.projectId, projects.id), eq(projectMembers.userId, actor.id)),
     )
-    .where(eq(clients.orgId, actor.orgId))
+    .where(and(eq(clients.orgId, actor.orgId), isNull(clients.archivedAt)))
     .orderBy(desc(projects.updatedAt));
 }
 
@@ -68,11 +68,13 @@ export async function listProjectsForClient(clientId: string): Promise<ProjectRo
 }
 
 export async function getProjectById(id: string): Promise<ProjectRow | undefined> {
+  if (!isUuid(id)) return undefined;
   return db.query.projects.findFirst({ where: eq(projects.id, id) });
 }
 
 /** The owning org id for a project (via its client). */
 export async function getProjectOrg(projectId: string): Promise<{ orgId: string } | undefined> {
+  if (!isUuid(projectId)) return undefined;
   const [row] = await db
     .select({ orgId: clients.orgId })
     .from(projects)
@@ -87,6 +89,7 @@ export async function getMembershipRole(
   projectId: string,
   userId: string,
 ): Promise<MemberRole | null> {
+  if (!isUuid(projectId) || !isUuid(userId)) return null;
   const row = await db.query.projectMembers.findFirst({
     where: and(eq(projectMembers.projectId, projectId), eq(projectMembers.userId, userId)),
   });
@@ -143,7 +146,7 @@ export async function createProject(input: CreateProjectInput): Promise<ProjectR
 
 export async function updateProject(
   id: string,
-  patch: { name?: string; description?: string; status?: ProjectRow['status'] },
+  patch: { name?: string; description?: string | null; status?: ProjectRow['status'] },
 ): Promise<void> {
   await db
     .update(projects)

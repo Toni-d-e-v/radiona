@@ -27,6 +27,10 @@ const FLAT_LABELS: Record<string, string> = {
   '/notifications': 'Inbox',
   '/search': 'Search',
   '/settings/templates': 'Templates',
+  '/settings/organization': 'Organization',
+  '/settings/branding': 'Branding',
+  '/settings/smtp': 'Email',
+  '/settings/members': 'Members',
 };
 
 /**

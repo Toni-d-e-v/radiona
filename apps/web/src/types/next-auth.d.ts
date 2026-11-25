@@ -12,6 +12,7 @@ declare module 'next-auth' {
       orgId: string;
       kind: UserKind;
       orgRole: OrgRole | null;
+      sessionVersion: number;
     } & DefaultSession['user'];
   }
 
@@ -19,5 +20,6 @@ declare module 'next-auth' {
     orgId: string;
     kind: UserKind;
     orgRole: OrgRole | null;
+    sessionVersion: number;
   }
 }

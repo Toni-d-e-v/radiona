@@ -1,10 +1,11 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { FileText } from 'lucide-react';
+import { Download, FileText } from 'lucide-react';
 import {
   getClientById,
   getMembershipRole,
   getProjectById,
+  listAttachments,
   listPagesForProject,
   listTasksForProject,
 } from '@radiona/db';
@@ -22,15 +23,16 @@ export default async function PortalProjectPage({ params }: { params: Promise<{ 
   const project = await getProjectById(id);
   if (!project) notFound();
   const client = await getClientById(project.clientId);
-  if (!client || client.orgId !== actor.orgId) notFound();
+  if (!client || client.orgId !== actor.orgId || client.archivedAt) notFound();
 
   // Must be a client guest OF THIS project — blocks other clients' projects.
   const membership = await getMembershipRole(project.id, actor.id);
   if (membership !== 'client_guest') notFound();
 
-  const [allPages, allTasks] = await Promise.all([
+  const [allPages, allTasks, allFiles] = await Promise.all([
     listPagesForProject(project.id),
     listTasksForProject(project.id),
+    listAttachments(project.id),
   ]);
 
   // Only client/public pages and client-visible tasks survive canAccess.
@@ -58,6 +60,20 @@ export default async function PortalProjectPage({ params }: { params: Promise<{ 
         projectId: project.id,
         membership,
         clientVisible: task.clientVisible,
+      },
+      'read',
+    ),
+  );
+
+  const files = allFiles.filter((file) =>
+    canAccess(
+      actor,
+      {
+        type: 'attachment',
+        orgId: actor.orgId,
+        projectId: project.id,
+        membership,
+        clientVisible: file.clientVisible,
       },
       'read',
     ),
@@ -104,17 +120,40 @@ export default async function PortalProjectPage({ params }: { params: Promise<{ 
         ) : (
           <ul className="flex flex-col divide-y divide-line overflow-hidden rounded-lg border border-line bg-surface">
             {tasks.map((task) => (
-              <li
-                key={task.id}
-                className="flex items-center justify-between gap-4 px-5 py-3.5 text-sm"
-              >
-                <span className="min-w-0 truncate text-ink">{task.title}</span>
-                <Badge tone={taskStatusTone(task.status)}>{taskStatusLabel(task.status)}</Badge>
+              <li key={task.id}>
+                <Link
+                  href={`/portal/tasks/${task.id}`}
+                  className="flex items-center justify-between gap-4 px-5 py-3.5 text-sm transition-colors hover:bg-surface-sunken"
+                >
+                  <span className="min-w-0 truncate text-ink">{task.title}</span>
+                  <Badge tone={taskStatusTone(task.status)}>{taskStatusLabel(task.status)}</Badge>
+                </Link>
               </li>
             ))}
           </ul>
         )}
       </section>
+
+      {files.length > 0 ? (
+        <section className="flex flex-col gap-3">
+          <h2 className="text-xs font-semibold uppercase tracking-[0.08em] text-ink-subtle">
+            Files
+          </h2>
+          <ul className="flex flex-col divide-y divide-line overflow-hidden rounded-lg border border-line bg-surface">
+            {files.map((file) => (
+              <li key={file.id}>
+                <a
+                  href={`/api/files/${file.id}`}
+                  className="flex items-center gap-3 px-5 py-3.5 text-sm transition-colors hover:bg-surface-sunken"
+                >
+                  <Download className="size-4 shrink-0 text-ink-subtle" />
+                  <span className="truncate text-ink">{file.filename}</span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
     </div>
   );
 }

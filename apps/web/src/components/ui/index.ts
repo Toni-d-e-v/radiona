@@ -11,6 +11,7 @@ export { Menu, MenuItem, MenuSeparator, MenuLabel } from './Menu';
 export { Dialog } from './Dialog';
 export { ToastProvider, useToast, type ToastOptions } from './Toast';
 export { ConfirmDialog, type ConfirmSpec } from './ConfirmDialog';
+export { ActionMenuItem } from './ActionMenuItem';
 export { ActionForm } from './ActionForm';
 export { AppPage } from './AppPage';
 export { Metric } from './Metric';

@@ -1,6 +1,7 @@
 'use client';
 
-import { useActionState, useEffect } from 'react';
+import { useFormAction } from '@/lib/use-form-action';
+import { useEffect, useRef } from 'react';
 import { Pencil, Play, Plus, Square, Trash2 } from 'lucide-react';
 import {
   createManualEntryAction,
@@ -19,12 +20,13 @@ function useDialogForm(
   action: (p: ActionState, f: FormData) => Promise<ActionState>,
   onDone?: () => void,
 ) {
-  const [state, dispatch, pending] = useActionState(action, {} as ActionState);
+  const [state, form, pending] = useFormAction(action);
   useRefreshOnSuccess(state);
+  const done = useRef(onDone);
   useEffect(() => {
-    if (state.ok) onDone?.();
-  }, [state.ok, onDone]);
-  return { state, dispatch, pending };
+    if (state.ok) done.current?.();
+  }, [state]);
+  return { state, form, pending };
 }
 
 /** Start / stop the running timer. Kept to a single obvious control. */
@@ -32,7 +34,6 @@ export function TimerControl({ projectId, running }: { projectId: string; runnin
   if (running) {
     return (
       <ActionForm action={stopTimerAction}>
-        <input type="hidden" name="back" value={`/projects/${projectId}/time`} />
         <Button type="submit" variant="danger" size="md">
           <Square />
           Stop timer
@@ -48,15 +49,22 @@ export function TimerControl({ projectId, running }: { projectId: string; runnin
 }
 
 function StartTimerForm({ projectId, onDone }: { projectId: string; onDone?: () => void }) {
-  const { state, dispatch, pending } = useDialogForm(startTimerAction, onDone);
+  const { state, form, pending } = useDialogForm(startTimerAction, onDone);
   return (
-    <form action={dispatch} className="flex flex-col gap-3">
+    <form {...form} className="flex flex-col gap-3">
       <input type="hidden" name="projectId" value={projectId} />
       <Field label="What are you working on?">
         <Input name="description" autoFocus placeholder="Optional" />
       </Field>
       <Field label="Rate per hour" hint="Optional. Used when this time is invoiced.">
-        <Input name="rate" type="number" step="0.01" placeholder="0.00" className="tabular" />
+        <Input
+          name="rate"
+          type="number"
+          min="0"
+          step="0.01"
+          placeholder="0.00"
+          className="tabular"
+        />
       </Field>
       <FormMessage error={state.error} />
       <div className="flex justify-end">
@@ -69,9 +77,9 @@ function StartTimerForm({ projectId, onDone }: { projectId: string; onDone?: () 
 }
 
 function ManualEntryForm({ projectId, onDone }: { projectId: string; onDone?: () => void }) {
-  const { state, dispatch, pending } = useDialogForm(createManualEntryAction, onDone);
+  const { state, form, pending } = useDialogForm(createManualEntryAction, onDone);
   return (
-    <form action={dispatch} className="flex flex-col gap-3">
+    <form {...form} className="flex flex-col gap-3">
       <input type="hidden" name="projectId" value={projectId} />
       <Field label="Description">
         <Input name="description" autoFocus placeholder="Optional" />
@@ -80,8 +88,18 @@ function ManualEntryForm({ projectId, onDone }: { projectId: string; onDone?: ()
         <Field label="Minutes">
           <Input name="minutes" type="number" min="1" required className="tabular" />
         </Field>
+        <Field label="Date" hint="Blank means today">
+          <Input name="date" type="date" />
+        </Field>
         <Field label="Rate per hour" hint="Optional">
-          <Input name="rate" type="number" step="0.01" placeholder="0.00" className="tabular" />
+          <Input
+            name="rate"
+            type="number"
+            min="0"
+            step="0.01"
+            placeholder="0.00"
+            className="tabular"
+          />
         </Field>
       </div>
       <label className="flex items-center gap-2 text-sm text-ink-muted">
@@ -115,65 +133,76 @@ export interface EditableEntry {
 }
 
 function EditEntryForm({ entry, onDone }: { entry: EditableEntry; onDone?: () => void }) {
-  const { state, dispatch, pending } = useDialogForm(updateTimeEntryAction, onDone);
+  const { state, form, pending } = useDialogForm(updateTimeEntryAction, onDone);
   return (
-    <form action={dispatch} className="flex flex-col gap-3">
-      <input type="hidden" name="entryId" value={entry.id} />
-      <Field label="Description">
-        <Input name="description" defaultValue={entry.description ?? ''} autoFocus />
-      </Field>
-      <div className="grid grid-cols-2 gap-3">
-        <Field label="Minutes">
-          <Input
-            name="minutes"
-            type="number"
-            min="1"
-            required
-            defaultValue={entry.minutes}
-            className="tabular"
-          />
+    <div className="flex flex-col gap-4">
+      <form {...form} className="flex flex-col gap-3">
+        <input type="hidden" name="entryId" value={entry.id} />
+        <Field label="Description">
+          <Input name="description" defaultValue={entry.description ?? ''} autoFocus />
         </Field>
-        <Field label="Rate per hour">
-          <Input
-            name="rate"
-            type="number"
-            step="0.01"
-            defaultValue={entry.rateCents ? (entry.rateCents / 100).toFixed(2) : ''}
-            className="tabular"
-          />
-        </Field>
-      </div>
-      <label className="flex items-center gap-2 text-sm text-ink-muted">
-        <Checkbox name="billable" defaultChecked={entry.billable} />
-        Billable
-      </label>
-      <FormMessage error={state.error} />
-      <div className="flex items-center justify-between">
-        <ActionForm
-          action={deleteTimeEntryAction}
-          confirm={{
-            title: 'Delete this time entry?',
-            body: 'The tracked minutes are removed permanently.',
-            confirmLabel: 'Delete entry',
-          }}
-        >
-          <input type="hidden" name="entryId" value={entry.id} />
-          <Button type="submit" variant="danger" size="sm">
-            <Trash2 />
-            Delete
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="Minutes">
+            <Input
+              name="minutes"
+              type="number"
+              min="1"
+              required
+              defaultValue={entry.minutes}
+              className="tabular"
+            />
+          </Field>
+          <Field label="Rate per hour">
+            <Input
+              name="rate"
+              type="number"
+              step="0.01"
+              defaultValue={entry.rateCents ? (entry.rateCents / 100).toFixed(2) : ''}
+              className="tabular"
+            />
+          </Field>
+        </div>
+        <label className="flex items-center gap-2 text-sm text-ink-muted">
+          <Checkbox name="billable" defaultChecked={entry.billable} />
+          Billable
+        </label>
+        <FormMessage error={state.error} />
+        <div className="flex justify-end">
+          <Button type="submit" variant="primary" disabled={pending}>
+            {pending ? 'Saving…' : 'Save entry'}
           </Button>
-        </ActionForm>
-        <Button type="submit" variant="primary" disabled={pending}>
-          {pending ? 'Saving…' : 'Save entry'}
+        </div>
+      </form>
+      {/* Beside the form, never inside it: nested forms are invalid and the outer one wins. */}
+      <ActionForm
+        action={deleteTimeEntryAction}
+        className="border-t border-line pt-3"
+        confirm={{
+          title: 'Delete this time entry?',
+          body: 'The tracked minutes are removed permanently.',
+          confirmLabel: 'Delete entry',
+        }}
+      >
+        <input type="hidden" name="entryId" value={entry.id} />
+        <Button type="submit" variant="danger" size="sm">
+          <Trash2 />
+          Delete
         </Button>
-      </div>
-    </form>
+      </ActionForm>
+    </div>
   );
 }
 
 export function EditEntryButton({ entry }: { entry: EditableEntry }) {
   return (
-    <FormDialog label="" icon={<Pencil />} variant="ghost" size="sm" title="Edit time entry">
+    <FormDialog
+      label=""
+      ariaLabel="Edit time entry"
+      icon={<Pencil />}
+      variant="ghost"
+      size="sm"
+      title="Edit time entry"
+    >
       {(close) => <EditEntryForm entry={entry} onDone={close} />}
     </FormDialog>
   );

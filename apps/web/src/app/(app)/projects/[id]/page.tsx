@@ -1,9 +1,6 @@
 import Link from 'next/link';
-import { notFound } from 'next/navigation';
 import { CheckSquare, Clock, FileText, Users } from 'lucide-react';
 import {
-  getMembershipRole,
-  getProjectById,
   listPagesForProject,
   listProjectActivity,
   listProjectMembers,
@@ -11,7 +8,9 @@ import {
   listTimeEntries,
 } from '@radiona/db';
 import { canAccess } from '@radiona/shared';
-import { requireStaff, isOwnerAdmin } from '@/lib/guards';
+import { isOwnerAdmin } from '@/lib/guards';
+import { requireProject } from '@/lib/project-access';
+import { EditProjectButton } from '@/components/workspace/forms';
 import { SaveTemplateButton } from '@/components/templates/forms';
 import {
   AppPage,
@@ -29,21 +28,31 @@ import { taskStatusLabel, taskStatusTone } from '@/lib/status';
 export const dynamic = 'force-dynamic';
 
 export default async function ProjectOverviewPage({ params }: { params: Promise<{ id: string }> }) {
-  const actor = await requireStaff();
   const { id } = await params;
+  const { actor, project, membership, canWrite } = await requireProject(id);
 
-  const project = await getProjectById(id);
-  if (!project) notFound();
-  const membership = await getMembershipRole(project.id, actor.id);
-
-  const [members, tasks, pages, entries, activity] = await Promise.all([
+  const [members, allTasks, pages, entries, activity] = await Promise.all([
     listProjectMembers(project.id),
     listTasksForProject(project.id),
     listPagesForProject(project.id),
-    listTimeEntries(project.id),
-    listProjectActivity(project.id),
+    // Guests of a project see neither its time nor its internal activity.
+    canWrite ? listTimeEntries(project.id) : [],
+    canWrite ? listProjectActivity(project.id) : [],
   ]);
 
+  const tasks = allTasks.filter((task) =>
+    canAccess(
+      actor,
+      {
+        type: 'task',
+        orgId: actor.orgId,
+        projectId: project.id,
+        membership,
+        clientVisible: task.clientVisible,
+      },
+      'read',
+    ),
+  );
   const readablePages = pages.filter((page) =>
     canAccess(
       actor,
@@ -59,6 +68,10 @@ export default async function ProjectOverviewPage({ params }: { params: Promise<
       'read',
     ),
   );
+
+  const latestPage = [...readablePages].sort(
+    (a, b) => b.updatedAt.getTime() - a.updatedAt.getTime(),
+  )[0];
 
   const open = tasks.filter((task) => task.status !== 'done');
   const done = tasks.length - open.length;
@@ -76,7 +89,21 @@ export default async function ProjectOverviewPage({ params }: { params: Promise<
         meta={
           <span className="text-ink-muted">{project.description || 'No description yet.'}</span>
         }
-        actions={isOwnerAdmin(actor) ? <SaveTemplateButton projectId={project.id} /> : null}
+        actions={
+          <>
+            {canWrite ? (
+              <EditProjectButton
+                project={{
+                  id: project.id,
+                  name: project.name,
+                  description: project.description,
+                  status: project.status,
+                }}
+              />
+            ) : null}
+            {isOwnerAdmin(actor) ? <SaveTemplateButton projectId={project.id} /> : null}
+          </>
+        }
       />
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -88,14 +115,11 @@ export default async function ProjectOverviewPage({ params }: { params: Promise<
           detail={tasks.length > 0 ? `${done} of ${tasks.length} done` : 'No tasks yet'}
         />
         <Metric
-          // Documents live in the rail, and the first one is the closest thing to
-          // a "documents" destination. Previously this linked to the page you
-          // were already on.
-          href={readablePages[0] ? `${base}/pages/${readablePages[0].id}` : base}
+          href={`${base}/pages`}
           icon={FileText}
           label="Documents"
           value={String(readablePages.length)}
-          detail={readablePages[0] ? `Latest: ${readablePages[0].title}` : 'None yet'}
+          detail={latestPage ? `Latest: ${latestPage.title}` : 'None yet'}
         />
         <Metric
           href={`${base}/time`}

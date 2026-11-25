@@ -1,3 +1,4 @@
+import { sql } from 'drizzle-orm';
 import { hashPassword } from '@radiona/shared/auth';
 import { db } from '../client';
 import { organizations, orgSettings, users } from '../schema';
@@ -13,12 +14,17 @@ export interface FirstRunInput {
 /**
  * First-run bootstrap: creates the single organization and its first user as
  * `owner`. Wrapped in a transaction so a half-created instance can never exist.
- * Callers MUST verify `instanceHasNoUsers()` first (server action enforces it).
+ * Returns null when the instance already has a user.
  */
-export async function createOrgWithOwner(input: FirstRunInput): Promise<UserRow> {
+export async function createOrgWithOwner(input: FirstRunInput): Promise<UserRow | null> {
   const passwordHash = await hashPassword(input.password);
 
   return db.transaction(async (tx) => {
+    // Two simultaneous first-run signups must not both become owner.
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext('radiona:first-run'))`);
+    const existing = await tx.query.users.findFirst({ columns: { id: true } });
+    if (existing) return null;
+
     const [org] = await tx.insert(organizations).values({ name: input.orgName }).returning();
     if (!org) throw new Error('failed to create organization');
 

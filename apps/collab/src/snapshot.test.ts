@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ServerBlockNoteEditor } from '@blocknote/server-util';
 import { COLLAB_FRAGMENT } from '@radiona/shared';
-import { blocksToPlainText, deriveSnapshot } from './snapshot';
+import { docFromSnapshot, blocksToPlainText, deriveSnapshot } from './snapshot';
 
 const editor = ServerBlockNoteEditor.create();
 
@@ -43,5 +43,19 @@ describe('Yjs ↔ snapshot serialization', () => {
     ];
     const text = blocksToPlainText(blocks);
     expect(text).toBe('parent\nchild');
+  });
+});
+
+describe('docFromSnapshot', () => {
+  it('round-trips a stored snapshot', () => {
+    const doc = docFromSnapshot([
+      { type: 'paragraph', content: [{ type: 'text', text: 'From a template', styles: {} }] },
+    ]);
+    expect(doc).not.toBeNull();
+    if (doc) expect(deriveSnapshot(doc).text).toBe('From a template');
+  });
+  it('is null when there is nothing to rebuild', () => {
+    expect(docFromSnapshot(null)).toBeNull();
+    expect(docFromSnapshot([])).toBeNull();
   });
 });

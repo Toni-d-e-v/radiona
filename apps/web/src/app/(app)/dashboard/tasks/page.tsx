@@ -1,4 +1,9 @@
-import { listTasksForActor, listOrgStaff, type TaskStatus } from '@radiona/db';
+import {
+  listAssigneesByProject,
+  listTasksForActor,
+  listOrgStaff,
+  type TaskStatus,
+} from '@radiona/db';
 import { requireStaff } from '@/lib/guards';
 import { TaskGrid } from '@/components/tasks/TaskGrid';
 import { TaskDetailPanel } from '@/components/tasks/TaskDetailPanel';
@@ -27,6 +32,7 @@ export default async function MyWorkPage({
     project?: string;
     assignee?: string;
     task?: string;
+    due?: string;
   }>;
 }) {
   const actor = await requireStaff();
@@ -39,10 +45,12 @@ export default async function MyWorkPage({
 
   const status = STATUSES.find((candidate) => candidate === sp.status);
 
+  const overdueOn = sp.due === 'overdue' ? new Date().toISOString().slice(0, 10) : undefined;
+
   // Filtering happens in SQL — the previous version loaded every accessible task
   // and filtered the array in memory.
   const [tasks, allForOptions, staff] = await Promise.all([
-    listTasksForActor(actor, { status, assigneeId, projectId: sp.project }),
+    listTasksForActor(actor, { status, assigneeId, projectId: sp.project, overdueOn }),
     listTasksForActor(actor),
     listOrgStaff(actor.orgId),
   ]);
@@ -55,6 +63,8 @@ export default async function MyWorkPage({
       ]),
     ).values(),
   ];
+
+  const assignees = await listAssigneesByProject([...new Set(tasks.map((task) => task.projectId))]);
 
   return (
     <AppPage width="full">
@@ -70,7 +80,7 @@ export default async function MyWorkPage({
       />
 
       <FilterBar
-        params={['status', 'project', 'assignee']}
+        params={['status', 'project', 'assignee', 'due']}
         resultCount={tasks.length}
         totalCount={allForOptions.length}
       >
@@ -88,12 +98,13 @@ export default async function MyWorkPage({
           param="status"
           options={STATUSES.map((value) => ({ value, label: taskStatusLabel(value) }))}
         />
+        <FilterSelect label="Due" param="due" options={[{ value: 'overdue', label: 'Overdue' }]} />
         <FilterSelect label="Project" param="project" options={projectOptions} />
       </FilterBar>
 
       <TaskGrid
         tasks={tasks}
-        assignees={staff}
+        assignees={assignees}
         canWrite
         showProject
         emptyTitle={allForOptions.length === 0 ? 'No tasks yet' : 'Nothing matches those filters'}

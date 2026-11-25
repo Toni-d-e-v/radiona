@@ -11,6 +11,7 @@ export const organizations = pgTable('organizations', {
   brandDomain: text('brand_domain'),
   logoUrl: text('logo_url'),
   primaryColor: text('primary_color'),
+  defaultCurrency: text('default_currency').notNull().default('USD'),
   ...timestamps,
 });
 

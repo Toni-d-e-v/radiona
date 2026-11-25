@@ -1,5 +1,5 @@
-import { and, desc, eq, isNull, sql } from 'drizzle-orm';
-import type { Actor } from '@radiona/shared';
+import { and, desc, eq, isNotNull, isNull, sql } from 'drizzle-orm';
+import { isUuid, type Actor } from '@radiona/shared';
 import { db } from '../client';
 import { clients, projectMembers, projects } from '../schema';
 
@@ -17,7 +17,11 @@ function isOwnerAdmin(actor: Actor): boolean {
  * staff `member` sees only clients they have a project membership under. (Client
  * guests use the portal, not this listing.)
  */
-export async function listClientsForActor(actor: Actor): Promise<ClientListItem[]> {
+export async function listClientsForActor(
+  actor: Actor,
+  { archived = false }: { archived?: boolean } = {},
+): Promise<ClientListItem[]> {
+  const archivedFilter = archived ? isNotNull(clients.archivedAt) : isNull(clients.archivedAt);
   const projectCount = sql<number>`count(distinct ${projects.id})::int`;
 
   if (isOwnerAdmin(actor)) {
@@ -25,7 +29,7 @@ export async function listClientsForActor(actor: Actor): Promise<ClientListItem[
       .select({ client: clients, projectCount })
       .from(clients)
       .leftJoin(projects, eq(projects.clientId, clients.id))
-      .where(and(eq(clients.orgId, actor.orgId), isNull(clients.archivedAt)))
+      .where(and(eq(clients.orgId, actor.orgId), archivedFilter))
       .groupBy(clients.id)
       .orderBy(desc(clients.createdAt));
     return rows.map((r) => ({ ...r.client, projectCount: r.projectCount }));
@@ -39,13 +43,14 @@ export async function listClientsForActor(actor: Actor): Promise<ClientListItem[
       projectMembers,
       and(eq(projectMembers.projectId, projects.id), eq(projectMembers.userId, actor.id)),
     )
-    .where(and(eq(clients.orgId, actor.orgId), isNull(clients.archivedAt)))
+    .where(and(eq(clients.orgId, actor.orgId), archivedFilter))
     .groupBy(clients.id)
     .orderBy(desc(clients.createdAt));
   return rows.map((r) => ({ ...r.client, projectCount: r.projectCount }));
 }
 
 export async function getClientById(id: string): Promise<ClientRow | undefined> {
+  if (!isUuid(id)) return undefined;
   return db.query.clients.findFirst({ where: eq(clients.id, id) });
 }
 
@@ -86,19 +91,25 @@ export async function createClient(input: CreateClientInput): Promise<ClientRow>
   return row;
 }
 
-export async function updateClient(id: string, patch: Partial<CreateClientInput>): Promise<void> {
+export async function updateClient(
+  id: string,
+  patch: Omit<CreateClientInput, 'orgId'>,
+): Promise<void> {
   await db
     .update(clients)
     .set({
       name: patch.name,
-      contactName: patch.contactName,
-      contactEmail: patch.contactEmail,
-      notes: patch.notes,
+      contactName: patch.contactName || null,
+      contactEmail: patch.contactEmail || null,
+      notes: patch.notes || null,
       updatedAt: new Date(),
     })
     .where(eq(clients.id, id));
 }
 
-export async function archiveClient(id: string): Promise<void> {
-  await db.update(clients).set({ archivedAt: new Date() }).where(eq(clients.id, id));
+export async function setClientArchived(id: string, archived: boolean): Promise<void> {
+  await db
+    .update(clients)
+    .set({ archivedAt: archived ? new Date() : null, updatedAt: new Date() })
+    .where(eq(clients.id, id));
 }

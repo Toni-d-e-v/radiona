@@ -1,16 +1,11 @@
 import Link from 'next/link';
 import { Building2, CheckSquare, Clock, FolderOpen } from 'lucide-react';
 import { listClientsForActor, listProjectsForActor, listTasksForActor } from '@radiona/db';
-import { canAccess } from '@radiona/shared';
 import { requireStaff, isOwnerAdmin } from '@/lib/guards';
-import { InviteUserForm } from '@/components/auth/forms';
 import {
   AppPage,
   Badge,
   Card,
-  CardBody,
-  CardHeader,
-  CardTitle,
   EmptyState,
   Metric,
   PageHeader,
@@ -67,7 +62,7 @@ export default async function HomePage() {
           detail={open.length === 0 ? 'Nothing open' : 'Open tasks'}
         />
         <Metric
-          href="/dashboard/tasks?status=todo"
+          href="/dashboard/tasks?due=overdue"
           icon={Clock}
           label="Overdue"
           value={String(overdue.length)}
@@ -166,18 +161,6 @@ export default async function HomePage() {
           </ul>
         )}
       </Section>
-
-      {/* TODO(wave 5): moves to Settings → Members, which does not exist yet. */}
-      {canAccess(actor, { type: 'org', orgId: actor.orgId }, 'write') ? (
-        <Card>
-          <CardHeader>
-            <CardTitle>Invite a teammate</CardTitle>
-          </CardHeader>
-          <CardBody>
-            <InviteUserForm />
-          </CardBody>
-        </Card>
-      ) : null}
     </AppPage>
   );
 }

@@ -1,12 +1,15 @@
-import { and, desc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNotNull, isNull } from 'drizzle-orm';
 import {
   computeTotals,
+  canTransitionInvoice,
   formatInvoiceNumber,
+  isUuid,
+  nextInvoiceSequence,
   timeLineAmountCents,
   lineAmountCents,
 } from '@radiona/shared';
 import { db } from '../client';
-import { clients, invoiceLineItems, invoices, timeEntries } from '../schema';
+import { clients, invoiceLineItems, invoices, organizations, timeEntries } from '../schema';
 
 export type InvoiceRow = typeof invoices.$inferSelect;
 export type InvoiceStatus = InvoiceRow['status'];
@@ -25,6 +28,7 @@ export async function listInvoices(
   const conditions = [eq(invoices.orgId, orgId)];
   conditions.push(filters.archived ? isNotNull(invoices.archivedAt) : isNull(invoices.archivedAt));
   if (filters.status) conditions.push(eq(invoices.status, filters.status));
+  if (filters.clientId && !isUuid(filters.clientId)) return [];
   if (filters.clientId) conditions.push(eq(invoices.clientId, filters.clientId));
 
   return db
@@ -58,6 +62,7 @@ export async function getInvoiceWithItems(
 ): Promise<
   { invoice: InvoiceRow & { clientName: string }; items: InvoiceLineItemRow[] } | undefined
 > {
+  if (!isUuid(id)) return undefined;
   const [invoice] = await db
     .select({
       id: invoices.id,
@@ -90,11 +95,17 @@ export async function getInvoiceWithItems(
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 async function nextInvoiceNumber(orgId: string, tx: Tx): Promise<string> {
-  const [row] = await tx
-    .select({ count: sql<number>`count(*)::int` })
+  // The row lock serializes numbering, so two invoices created at once can't collide.
+  await tx
+    .select({ id: organizations.id })
+    .from(organizations)
+    .where(eq(organizations.id, orgId))
+    .for('update');
+  const rows = await tx
+    .select({ number: invoices.number })
     .from(invoices)
     .where(eq(invoices.orgId, orgId));
-  return formatInvoiceNumber((row?.count ?? 0) + 1);
+  return formatInvoiceNumber(nextInvoiceSequence(rows.map((row) => row.number)));
 }
 
 export interface CreateInvoiceFromEntriesInput {
@@ -123,7 +134,15 @@ export async function createInvoiceFromEntries(
           eq(timeEntries.billable, true),
           eq(timeEntries.invoiced, false),
         ),
-      );
+      )
+      // Locked so a concurrent invoice can't bill the same hours.
+      .for('update');
+    const unrated = entries.filter((e) => !e.rateCents).length;
+    if (unrated > 0) {
+      return {
+        error: `${unrated} billable ${unrated === 1 ? 'entry has' : 'entries have'} no hourly rate. Set a rate or mark ${unrated === 1 ? 'it' : 'them'} non-billable first.`,
+      };
+    }
     if (entries.length === 0) return { error: 'No billable, uninvoiced entries selected.' };
 
     const lines = entries.map((e) => {
@@ -246,12 +265,40 @@ export async function createManualInvoice(input: {
   });
 }
 
-export async function updateInvoiceStatus(id: string, status: InvoiceStatus): Promise<void> {
-  await db.update(invoices).set({ status, updatedAt: new Date() }).where(eq(invoices.id, id));
+/** Return an invoice's time entries to the unbilled pool. */
+async function releaseEntries(tx: Tx, invoiceId: string): Promise<void> {
+  const items = await tx
+    .select({ ids: invoiceLineItems.sourceTimeEntryIds })
+    .from(invoiceLineItems)
+    .where(eq(invoiceLineItems.invoiceId, invoiceId));
+  const ids = items
+    .flatMap((item): unknown[] => (Array.isArray(item.ids) ? item.ids : []))
+    .filter((id): id is string => typeof id === 'string');
+  if (ids.length === 0) return;
+  await tx
+    .update(timeEntries)
+    .set({ invoiced: false, updatedAt: new Date() })
+    .where(inArray(timeEntries.id, ids));
+}
+
+/** Apply a legal status change; voiding releases the billed time. False if not allowed. */
+export async function updateInvoiceStatus(id: string, status: InvoiceStatus): Promise<boolean> {
+  return db.transaction(async (tx) => {
+    const [invoice] = await tx
+      .select({ status: invoices.status })
+      .from(invoices)
+      .where(eq(invoices.id, id))
+      .for('update');
+    if (!invoice || !canTransitionInvoice(invoice.status, status)) return false;
+    if (status === 'void') await releaseEntries(tx, id);
+    await tx.update(invoices).set({ status, updatedAt: new Date() }).where(eq(invoices.id, id));
+    return true;
+  });
 }
 
 /** Owning org id for an invoice (access checks). */
 export async function getInvoiceOrg(id: string): Promise<{ orgId: string } | undefined> {
+  if (!isUuid(id)) return undefined;
   const [row] = await db
     .select({ orgId: invoices.orgId })
     .from(invoices)
@@ -269,7 +316,10 @@ export async function setInvoiceArchived(id: string, archived: boolean): Promise
 
 /** Hard delete. Only offered for drafts — sent/paid invoices are records. */
 export async function deleteInvoice(id: string): Promise<void> {
-  await db.delete(invoices).where(eq(invoices.id, id));
+  await db.transaction(async (tx) => {
+    await releaseEntries(tx, id);
+    await tx.delete(invoices).where(eq(invoices.id, id));
+  });
 }
 
 /** Copy an invoice and its lines into a fresh draft with the next number. */
@@ -288,8 +338,11 @@ export async function duplicateInvoice(id: string): Promise<{ id: string } | nul
         number,
         status: 'draft',
         currency: source.currency,
-        issueDate: source.issueDate,
-        dueDate: source.dueDate,
+        // Same payment term, counted from today.
+        issueDate: new Date().toISOString().slice(0, 10),
+        dueDate: new Date(Date.now() + (Date.parse(source.dueDate) - Date.parse(source.issueDate)))
+          .toISOString()
+          .slice(0, 10),
         subtotalCents: source.subtotalCents,
         taxCents: source.taxCents,
         totalCents: source.totalCents,

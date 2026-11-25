@@ -2,24 +2,19 @@
 
 import { revalidatePath } from 'next/cache';
 import {
+  canUserAccessProject,
   canUserAccessTask,
   createTask,
   deleteTask,
-  getMembershipRole,
+  getUserById,
   getTaskAuthContext,
   getTaskById,
   recordActivity,
   reorderTask,
   updateTask,
 } from '@radiona/db';
-import {
-  canAccess,
-  createTaskSchema,
-  patchTaskSchema,
-  reorderTaskSchema,
-  setTaskStatusSchema,
-  updateTaskSchema,
-} from '@radiona/shared';
+import { createTaskSchema, patchTaskSchema, reorderTaskSchema } from '@radiona/shared';
+import { notifyUser } from '@/lib/notify';
 import { getActor } from '@/lib/session';
 import type { ActionState } from '@/lib/action-state';
 
@@ -38,19 +33,9 @@ export async function createTaskAction(
   });
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? 'Invalid input' };
 
-  const membership = await getMembershipRole(parsed.data.projectId, actor.id);
-  const allowed = canAccess(
-    actor,
-    {
-      type: 'task',
-      orgId: actor.orgId,
-      projectId: parsed.data.projectId,
-      membership,
-      clientVisible: false,
-    },
-    'write',
-  );
-  if (!allowed) return { error: 'You cannot add tasks to this project.' };
+  if (!(await canUserAccessProject(actor.id, parsed.data.projectId, 'write'))) {
+    return { error: 'You cannot add tasks to this project.' };
+  }
 
   const task = await createTask({
     projectId: parsed.data.projectId,
@@ -66,26 +51,6 @@ export async function createTaskAction(
     entityId: task.id,
   });
   revalidatePath(`/projects/${parsed.data.projectId}/tasks`);
-  return { ok: true };
-}
-
-/** Board drag-and-drop status change. Quiet on success, loud on failure. */
-export async function setTaskStatusAction(formData: FormData): Promise<ActionState> {
-  const actor = await getActor();
-  if (!actor) return { error: 'You’re signed out. Sign in and try again.' };
-
-  const parsed = setTaskStatusSchema.safeParse({
-    taskId: formData.get('taskId'),
-    status: formData.get('status'),
-  });
-  if (!parsed.success) return { error: 'That status isn’t valid.' };
-  if (!(await canUserAccessTask(actor.id, parsed.data.taskId, 'write'))) {
-    return { error: 'You can’t change this task.' };
-  }
-
-  await updateTask(parsed.data.taskId, { status: parsed.data.status });
-  const ctx = await getTaskAuthContext(parsed.data.taskId);
-  if (ctx) revalidatePath(`/projects/${ctx.projectId}/tasks`);
   return { ok: true };
 }
 
@@ -139,6 +104,17 @@ export async function patchTaskAction(formData: FormData): Promise<ActionState> 
   }
 
   const { taskId, ...patch } = parsed.data;
+  const before = await getTaskById(taskId);
+  if (!before) return { error: 'That task no longer exists.' };
+
+  // An assignee has to be staff who can actually open the task.
+  if (patch.assigneeId) {
+    const assignee = await getUserById(patch.assigneeId);
+    if (assignee?.kind !== 'staff' || !(await canUserAccessTask(assignee.id, taskId, 'write'))) {
+      return { error: 'That person isn’t on this project. Add them to the team first.' };
+    }
+  }
+
   await updateTask(taskId, {
     ...(patch.title !== undefined ? { title: patch.title } : {}),
     ...(patch.description !== undefined ? { description: patch.description || null } : {}),
@@ -151,59 +127,32 @@ export async function patchTaskAction(formData: FormData): Promise<ActionState> 
 
   const ctx = await getTaskAuthContext(taskId);
   if (ctx) {
+    const log = (action: string) =>
+      recordActivity({
+        orgId: ctx.orgId,
+        projectId: ctx.projectId,
+        actorId: actor.id,
+        action,
+        entityType: 'task',
+        entityId: taskId,
+      });
+    if (patch.status !== undefined && patch.status !== before.status) {
+      await log(patch.status === 'done' ? 'completed' : 'updated');
+    }
+    if (patch.assigneeId && patch.assigneeId !== before.assigneeId) {
+      await log('assigned');
+      if (patch.assigneeId !== actor.id) {
+        await notifyUser(patch.assigneeId, {
+          type: 'assignment',
+          title: `You were assigned “${patch.title ?? before.title}”`,
+          staffLink: `/projects/${ctx.projectId}/tasks?task=${taskId}`,
+        });
+      }
+    }
     revalidatePath(`/projects/${ctx.projectId}/tasks`);
     revalidatePath('/dashboard/tasks');
   }
   return { ok: true };
-}
-
-/** Read a task's current field values, for optimistic rollback and undo. */
-export async function getTaskSnapshotAction(
-  taskId: string,
-): Promise<{ status?: string; priority?: string } | null> {
-  const actor = await getActor();
-  if (!actor) return null;
-  if (!(await canUserAccessTask(actor.id, taskId, 'read'))) return null;
-  const task = await getTaskById(taskId);
-  return task ? { status: task.status, priority: task.priority } : null;
-}
-
-/** Inline row edit from the task table. */
-export async function updateTaskAction(
-  _prev: ActionState,
-  formData: FormData,
-): Promise<ActionState> {
-  const actor = await getActor();
-  if (!actor) return { error: 'You’re signed out. Sign in and try again.' };
-
-  const parsed = updateTaskSchema.safeParse({
-    taskId: formData.get('taskId'),
-    title: formData.get('title') ?? undefined,
-    description: formData.get('description') ?? undefined,
-    status: formData.get('status') ?? undefined,
-    priority: formData.get('priority') ?? undefined,
-    assigneeId: formData.get('assigneeId') ?? undefined,
-    dueDate: formData.get('dueDate') ?? undefined,
-    clientVisible: formData.get('clientVisible') === 'on',
-  });
-  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? 'Invalid input' };
-
-  if (!(await canUserAccessTask(actor.id, parsed.data.taskId, 'write'))) {
-    return { error: 'You can’t edit this task.' };
-  }
-
-  await updateTask(parsed.data.taskId, {
-    title: parsed.data.title,
-    description: parsed.data.description || null,
-    status: parsed.data.status,
-    priority: parsed.data.priority,
-    assigneeId: parsed.data.assigneeId ? parsed.data.assigneeId : null,
-    dueDate: parsed.data.dueDate ? parsed.data.dueDate : null,
-    clientVisible: parsed.data.clientVisible,
-  });
-  const ctx = await getTaskAuthContext(parsed.data.taskId);
-  if (ctx) revalidatePath(`/projects/${ctx.projectId}/tasks`);
-  return { ok: true, message: 'Task saved.' };
 }
 
 export async function deleteTaskAction(
@@ -214,11 +163,20 @@ export async function deleteTaskAction(
   if (!actor) return { error: 'You’re signed out. Sign in and try again.' };
 
   const taskId = String(formData.get('taskId'));
-  if (!(await canUserAccessTask(actor.id, taskId, 'write'))) {
+  if (!(await canUserAccessTask(actor.id, taskId, 'delete'))) {
     return { error: 'You can’t delete this task.' };
   }
   const ctx = await getTaskAuthContext(taskId);
   await deleteTask(taskId);
-  if (ctx) revalidatePath(`/projects/${ctx.projectId}/tasks`);
+  if (ctx) {
+    await recordActivity({
+      orgId: ctx.orgId,
+      projectId: ctx.projectId,
+      actorId: actor.id,
+      action: 'deleted',
+      entityType: 'task',
+    });
+    revalidatePath(`/projects/${ctx.projectId}/tasks`);
+  }
   return { ok: true, message: 'Task deleted.' };
 }

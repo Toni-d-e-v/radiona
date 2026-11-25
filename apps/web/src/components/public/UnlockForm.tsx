@@ -1,21 +1,22 @@
 'use client';
 
-import { useActionState, useEffect } from 'react';
+import { useFormAction } from '@/lib/use-form-action';
+import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { Lock } from 'lucide-react';
-import { unlockPublicAction, type ActionState } from '@/server/publish-actions';
+import { unlockPublicAction } from '@/server/publish-actions';
 import { Button, Field, FormMessage, Input } from '@/components/ui';
 
 export function UnlockForm({ slug }: { slug: string }) {
-  const [state, action, pending] = useActionState(unlockPublicAction, {} as ActionState);
+  const [state, form, pending] = useFormAction(unlockPublicAction);
   const router = useRouter();
 
   useEffect(() => {
     if (state.ok) router.refresh();
-  }, [state.ok, router]);
+  }, [state, router]);
 
   return (
-    <form action={action} className="flex flex-col gap-4">
+    <form {...form} className="flex flex-col gap-4">
       <input type="hidden" name="slug" value={slug} />
       <div className="flex items-center gap-2 text-sm text-ink-muted">
         <Lock className="size-4" />

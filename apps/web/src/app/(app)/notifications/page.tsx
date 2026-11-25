@@ -1,85 +1,11 @@
-import Link from 'next/link';
-import { Bell } from 'lucide-react';
 import { listNotifications } from '@radiona/db';
-import { requireActorOrLogin } from '@/lib/guards';
-import { markAllReadAction, markReadAction } from '@/server/notification-actions';
-import { AppPage, Button, Card, EmptyState, PageHeader, RelativeDate } from '@/components/ui';
-import { cn } from '@/lib/cn';
-import { ActionForm } from '@/components/ui/ActionForm';
+import { NotificationList } from '@/components/notifications/NotificationList';
+import { requireStaff } from '@/lib/guards';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Notifications' };
 
 export default async function NotificationsPage() {
-  const actor = await requireActorOrLogin();
-  const items = await listNotifications(actor.id);
-  const unread = items.filter((n) => !n.readAt).length;
-
-  return (
-    <AppPage width="prose">
-      <PageHeader
-        title="Inbox"
-        meta={
-          <span className="text-ink-muted">
-            {unread > 0 ? `${unread} unread` : 'All caught up'}
-          </span>
-        }
-        actions={
-          unread > 0 ? (
-            <ActionForm action={markAllReadAction}>
-              <Button type="submit" size="sm">
-                Mark all as read
-              </Button>
-            </ActionForm>
-          ) : null
-        }
-      />
-
-      {items.length === 0 ? (
-        <EmptyState
-          icon={Bell}
-          title="Nothing here yet"
-          description="Mentions, assignments, and invites will show up here."
-        />
-      ) : (
-        <Card>
-          <ul className="divide-y divide-line">
-            {items.map((item) => (
-              <li
-                key={item.id}
-                className={cn(
-                  'flex items-start justify-between gap-3 px-4 py-3',
-                  !item.readAt && 'bg-accent-weak/40',
-                )}
-              >
-                <div className="min-w-0">
-                  <p className="text-ui font-medium text-ink">
-                    {item.link ? (
-                      <Link href={item.link} className="hover:underline">
-                        {item.title}
-                      </Link>
-                    ) : (
-                      item.title
-                    )}
-                  </p>
-                  {item.body ? (
-                    <p className="mt-0.5 line-clamp-2 text-meta text-ink-muted">{item.body}</p>
-                  ) : null}
-                  <RelativeDate date={item.createdAt} className="mt-1 block text-meta" />
-                </div>
-                {!item.readAt ? (
-                  <ActionForm action={markReadAction}>
-                    <input type="hidden" name="id" value={item.id} />
-                    <Button type="submit" variant="ghost" size="sm">
-                      Mark read
-                    </Button>
-                  </ActionForm>
-                ) : null}
-              </li>
-            ))}
-          </ul>
-        </Card>
-      )}
-    </AppPage>
-  );
+  const actor = await requireStaff();
+  return <NotificationList title="Inbox" items={await listNotifications(actor.id)} />;
 }

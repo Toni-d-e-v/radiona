@@ -1,12 +1,13 @@
 import { desc, eq } from 'drizzle-orm';
 import {
+  isUuid,
   templateStructureSchema,
   type TemplatePage,
   type TemplateStructure,
 } from '@radiona/shared';
 import { db } from '../client';
 import { projectTemplates } from '../schema';
-import { listPagesForProject } from './pages';
+import { listPageContents, listPagesForProject } from './pages';
 import { listTasksForProject } from './tasks';
 import { createProject } from './projects';
 import { createPage } from './pages';
@@ -24,6 +25,7 @@ export async function listTemplates(orgId: string): Promise<TemplateRow[]> {
 }
 
 export async function getTemplateById(id: string): Promise<TemplateRow | undefined> {
+  if (!isUuid(id)) return undefined;
   return db.query.projectTemplates.findFirst({ where: eq(projectTemplates.id, id) });
 }
 
@@ -35,8 +37,9 @@ export async function saveProjectAsTemplate(input: {
   description?: string;
   createdBy: string;
 }): Promise<TemplateRow> {
-  const [flatPages, tasks] = await Promise.all([
+  const [flatPages, contents, tasks] = await Promise.all([
     listPagesForProject(input.projectId),
+    listPageContents(input.projectId),
     listTasksForProject(input.projectId),
   ]);
 
@@ -52,6 +55,8 @@ export async function saveProjectAsTemplate(input: {
       title: p.title,
       icon: p.icon,
       visibility: p.visibility,
+      content: contents.get(p.id)?.content ?? null,
+      contentText: contents.get(p.id)?.contentText ?? null,
       children: buildPages(p.id),
     }));
 
@@ -105,6 +110,9 @@ export async function createProjectFromTemplate(input: {
         title: page.title,
         parentId,
         visibility: page.visibility,
+        icon: page.icon,
+        content: page.content,
+        contentText: page.contentText,
         createdBy: input.createdBy,
       });
       await clonePages(page.children, created.id);
@@ -126,4 +134,8 @@ export async function createProjectFromTemplate(input: {
   }
 
   return { projectId: project.id };
+}
+
+export async function deleteTemplate(id: string): Promise<void> {
+  await db.delete(projectTemplates).where(eq(projectTemplates.id, id));
 }

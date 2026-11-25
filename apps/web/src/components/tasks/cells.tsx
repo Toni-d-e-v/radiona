@@ -1,6 +1,6 @@
 'use client';
 
-import { useOptimistic, useState } from 'react';
+import { useState } from 'react';
 import { Check, ChevronDown } from 'lucide-react';
 import type { TaskListItem, TaskPriority, TaskStatus } from '@radiona/db';
 import { patchTaskAction } from '@/server/task-actions';
@@ -86,23 +86,28 @@ function Option({
 }
 
 /** Optimistic single-field write shared by every cell below. */
-function useFieldPatch<T>(taskId: string, initial: T) {
+function useFieldPatch<T extends string | boolean>(taskId: string, initial: T) {
   const { run } = useAction();
   const [value, setValue] = useState<T>(initial);
-  const [optimistic, setOptimistic] = useOptimistic(value, (_current, next: T) => next);
+  // The same task is on screen more than once (grid row, card, panel). When the
+  // server value changes under this copy, follow it.
+  const [seen, setSeen] = useState<T>(initial);
+  if (seen !== initial) {
+    setSeen(initial);
+    setValue(initial);
+  }
 
   async function commit(next: T, field: string): Promise<void> {
-    if (next === optimistic) return;
-    const previous = optimistic;
-    setValue(next);
-    await run(() => patchTaskAction(formDataOf({ taskId, [field]: next as never })), {
+    if (next === value) return;
+    const previous = value;
+    await run(() => patchTaskAction(formDataOf({ taskId, [field]: next })), {
       successMessage: null,
-      optimistic: () => setOptimistic(next),
+      optimistic: () => setValue(next),
       rollback: () => setValue(previous),
     });
   }
 
-  return { value: optimistic, commit };
+  return { value, commit };
 }
 
 export function StatusCell({ task, editable }: { task: TaskListItem; editable: boolean }) {
@@ -208,7 +213,11 @@ export function DueDateCell({ task, editable }: { task: TaskListItem; editable: 
         <input
           type="date"
           defaultValue={field.value}
-          onChange={(event) => void field.commit(event.target.value, 'dueDate')}
+          // On blur, not change: a half-typed year fires change with a wrong date.
+          onBlur={(event) => void field.commit(event.target.value, 'dueDate')}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter') event.currentTarget.blur();
+          }}
           className="h-8 rounded border border-line bg-surface px-2 text-ui text-ink"
           aria-label="Due date"
         />

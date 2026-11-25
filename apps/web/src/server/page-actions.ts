@@ -4,21 +4,16 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import {
   archivePage,
+  canUserAccessProject,
+  recordActivity,
+  restorePage,
   canUserAccessPage,
   createPage,
-  getMembershipRole,
   getPageAuthContext,
-  getProjectById,
-  movePage,
   reorderPage,
   updatePageMeta,
 } from '@radiona/db';
-import {
-  canAccess,
-  reorderPageSchema,
-  type ReorderPageInput,
-  type Visibility,
-} from '@radiona/shared';
+import { reorderPageSchema, type ReorderPageInput, type Visibility } from '@radiona/shared';
 import { getActor } from '@/lib/session';
 import type { ActionState } from '@/lib/action-state';
 
@@ -39,16 +34,43 @@ export async function createPageAction(
   const projectId = String(formData.get('projectId'));
   const parentId = formData.get('parentId') ? String(formData.get('parentId')) : null;
 
-  const project = await getProjectById(projectId);
-  if (!project) return { error: 'Project not found.' };
-  const membership = await getMembershipRole(projectId, actor.id);
-  if (!canAccess(actor, { type: 'project', orgId: actor.orgId, membership }, 'write')) {
+  if (!(await canUserAccessProject(actor.id, projectId, 'write'))) {
     return { error: 'You can’t add pages to this project.' };
+  }
+  if (parentId) {
+    const parent = await getPageAuthContext(parentId);
+    if (
+      parent?.projectId !== projectId ||
+      !(await canUserAccessPage(actor.id, parentId, 'write'))
+    ) {
+      return { error: 'You can’t add pages there.' };
+    }
   }
 
   const page = await createPage({ projectId, parentId, createdBy: actor.id });
+  await recordActivity({
+    orgId: actor.orgId,
+    projectId,
+    actorId: actor.id,
+    action: 'created',
+    entityType: 'page',
+    entityId: page.id,
+  });
   revalidatePath(`/projects/${projectId}`);
   redirect(`/projects/${projectId}/pages/${page.id}`);
+}
+
+async function logPage(pageId: string, action: string): Promise<void> {
+  const [actor, ctx] = await Promise.all([getActor(), getPageAuthContext(pageId)]);
+  if (!actor || !ctx) return;
+  await recordActivity({
+    orgId: ctx.orgId,
+    projectId: ctx.projectId,
+    actorId: actor.id,
+    action,
+    entityType: 'page',
+    entityId: pageId,
+  });
 }
 
 async function assertPageWrite(pageId: string): Promise<string | null> {
@@ -70,6 +92,7 @@ export async function renamePageAction(
 
   const title = String(formData.get('title') ?? '').trim();
   if (!title) return { error: 'Give the page a title.' };
+  if (title.length > 200) return { error: 'Titles can be up to 200 characters.' };
 
   await updatePageMeta(pageId, { title });
   const ctx = await getPageAuthContext(pageId);
@@ -108,24 +131,12 @@ export async function archivePageAction(
 
   const ctx = await getPageAuthContext(pageId);
   await archivePage(pageId);
+  await logPage(pageId, 'archived');
   if (ctx) {
     revalidatePath(`/projects/${ctx.projectId}`);
     redirect(`/projects/${ctx.projectId}`);
   }
   return { ok: true, message: 'Page archived.' };
-}
-
-/** Reordering is high-frequency — succeeds quietly, still reports failures. */
-export async function movePageAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
-  const pageId = String(formData.get('pageId'));
-  const denied = await assertPageWrite(pageId);
-  if (denied) return { error: denied };
-
-  const direction = String(formData.get('direction')) === 'up' ? 'up' : 'down';
-  await movePage(pageId, direction);
-  const ctx = await getPageAuthContext(pageId);
-  if (ctx) revalidatePath(`/projects/${ctx.projectId}`);
-  return { ok: true };
 }
 
 /**
@@ -150,4 +161,22 @@ export async function reorderPageAction(input: ReorderPageInput): Promise<Action
   const ctx = await getPageAuthContext(parsed.data.pageId);
   if (ctx) revalidatePath(`/projects/${ctx.projectId}`);
   return { ok: true };
+}
+
+/** Bring an archived page back, with everything that was archived alongside it. */
+export async function restorePageAction(
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const actor = await getActor();
+  if (!actor) return { error: SIGNED_OUT };
+  const pageId = String(formData.get('pageId'));
+  if (!(await canUserAccessPage(actor.id, pageId, 'write', { allowArchived: true }))) {
+    return { error: 'You don’t have permission to restore this page.' };
+  }
+  await restorePage(pageId);
+  await logPage(pageId, 'restored');
+  const ctx = await getPageAuthContext(pageId);
+  if (ctx) revalidatePath(`/projects/${ctx.projectId}`, 'layout');
+  return { ok: true, message: 'Document restored.' };
 }

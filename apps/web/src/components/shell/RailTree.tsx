@@ -84,10 +84,13 @@ interface DocNode extends PageTreeItem {
 
 function flattenDocs(items: PageTreeItem[]): DocNode[] {
   const byParent = new Map<string | null, PageTreeItem[]>();
+  // A parent this user can't see must not take its readable children with it.
+  const known = new Set(items.map((item) => item.id));
   for (const item of items) {
-    const list = byParent.get(item.parentId) ?? [];
+    const parentId = item.parentId && known.has(item.parentId) ? item.parentId : null;
+    const list = byParent.get(parentId) ?? [];
     list.push(item);
-    byParent.set(item.parentId, list);
+    byParent.set(parentId, list);
   }
   const out: DocNode[] = [];
   const walk = (parentId: string | null, depth: number): void => {

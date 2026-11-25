@@ -1,15 +1,9 @@
 import { notFound } from 'next/navigation';
-import {
-  canUserAccessComment,
-  getMembershipRole,
-  getOrganizationById,
-  getPageById,
-  getProjectById,
-  listComments,
-} from '@radiona/db';
+import { canUserAccessComment, getOrganizationById, getPageById, listComments } from '@radiona/db';
 import { canAccess } from '@radiona/shared';
-import { auth } from '@/auth';
-import { requireStaff } from '@/lib/guards';
+import { isOwnerAdmin } from '@/lib/guards';
+import { requireProject } from '@/lib/project-access';
+import { getSignedInUser } from '@/lib/session';
 import { PageEditorLoader } from '@/components/editor/PageEditorLoader';
 import { PageTitle } from '@/components/editor/PageTitle';
 import { PageActions } from '@/components/editor/PageActions';
@@ -24,15 +18,12 @@ export default async function PageEditorPage({
 }: {
   params: Promise<{ id: string; pageId: string }>;
 }) {
-  const actor = await requireStaff();
   const { id, pageId } = await params;
+  const { actor, project, membership } = await requireProject(id);
 
   const page = await getPageById(pageId);
-  if (!page || page.projectId !== id) notFound();
-  const project = await getProjectById(page.projectId);
-  if (!project) notFound();
+  if (!page || page.projectId !== project.id || page.archivedAt) notFound();
 
-  const membership = await getMembershipRole(project.id, actor.id);
   const pageResource = {
     type: 'page' as const,
     orgId: actor.orgId,
@@ -45,8 +36,8 @@ export default async function PageEditorPage({
   if (!canAccess(actor, pageResource, 'read')) notFound();
   const canWrite = canAccess(actor, pageResource, 'write');
 
-  const [session, org, comments, canComment] = await Promise.all([
-    auth(),
+  const [user, org, comments, canComment] = await Promise.all([
+    getSignedInUser(),
     getOrganizationById(actor.orgId),
     listComments('page', page.id),
     canUserAccessComment(actor.id, 'page', page.id, 'write'),
@@ -84,7 +75,7 @@ export default async function PageEditorPage({
           <PageEditorLoader
             pageId={page.id}
             canWrite={canWrite}
-            userName={session?.user?.name ?? 'Anonymous'}
+            userName={user?.name ?? 'Anonymous'}
           />
         </div>
 
@@ -92,10 +83,10 @@ export default async function PageEditorPage({
           <Comments
             entityType="page"
             entityId={page.id}
-            projectId={project.id}
             comments={comments}
             currentUserId={actor.id}
             canComment={canComment}
+            canModerate={isOwnerAdmin(actor)}
           />
         </div>
       </div>

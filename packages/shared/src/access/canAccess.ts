@@ -1,6 +1,7 @@
 import type {
   Action,
   Actor,
+  AttachmentResource,
   CommentResource,
   MemberRole,
   PageResource,
@@ -35,6 +36,10 @@ export function canAccess(subject: Subject, resource: Resource, action: Action):
       return canAccessPage(subject, resource, action);
     case 'task':
       return canAccessTask(subject, resource, action);
+    case 'attachment':
+      return canAccessAttachment(subject, resource, action);
+    case 'members':
+      return canManageMembers(subject, resource.membership, action);
     case 'comment':
       return canAccessComment(subject, resource, action);
     case 'project':
@@ -58,9 +63,12 @@ export function canAccess(subject: Subject, resource: Resource, action: Action):
 
 // --- role helpers ---------------------------------------------------------
 
-const isOwner = (a: Actor): boolean => a.orgRole === 'owner';
-const isOwnerAdmin = (a: Actor): boolean => a.orgRole === 'owner' || a.orgRole === 'admin';
-const isStaffMember = (m: MemberRole | null): boolean => m === 'lead' || m === 'member';
+const isOwner = (a: Actor): boolean => a.kind === 'staff' && a.orgRole === 'owner';
+const isOwnerAdmin = (a: Actor): boolean =>
+  isOwner(a) || (a.kind === 'staff' && a.orgRole === 'admin');
+/** A client-kind user never gains staff access, whatever their membership row says. */
+const isStaffMember = (a: Actor, m: MemberRole | null): boolean =>
+  a.kind === 'staff' && (m === 'lead' || m === 'member');
 const isClientGuest = (m: MemberRole | null): boolean => m === 'client_guest';
 
 // --- pages ----------------------------------------------------------------
@@ -76,7 +84,7 @@ function publicPageReadableAnon(page: PageResource): boolean {
 
 function canReadPageAs(subject: Actor, page: PageResource): boolean {
   if (isOwnerAdmin(subject)) return true;
-  const staffMember = isStaffMember(page.membership);
+  const staffMember = isStaffMember(subject, page.membership);
   const guest = isClientGuest(page.membership);
   const isAuthor = page.authorId !== null && subject.id === page.authorId;
 
@@ -95,7 +103,7 @@ function canReadPageAs(subject: Actor, page: PageResource): boolean {
 
 function canWritePageAs(subject: Actor, page: PageResource): boolean {
   if (isOwnerAdmin(subject)) return true;
-  if (!isStaffMember(page.membership)) return false; // guests never write pages
+  if (!isStaffMember(subject, page.membership)) return false; // guests never write pages
   if (page.visibility === 'private') {
     return page.authorId !== null && subject.id === page.authorId;
   }
@@ -110,7 +118,7 @@ function canAccessPage(subject: Actor, page: PageResource, action: Action): bool
 
 function canAccessTask(subject: Actor, task: TaskResource, action: Action): boolean {
   if (isOwnerAdmin(subject)) return true;
-  const staffMember = isStaffMember(task.membership);
+  const staffMember = isStaffMember(subject, task.membership);
   const guest = isClientGuest(task.membership);
   if (action === 'read') {
     return staffMember || (guest && task.clientVisible);
@@ -160,19 +168,36 @@ function canAccessComment(subject: Actor, resource: CommentResource, action: Act
   // parents, so parentReadable already constrains them correctly).
   if (!parentReadable) return false;
   if (isOwnerAdmin(subject)) return true;
-  return isStaffMember(resource.membership) || isClientGuest(resource.membership);
+  return isStaffMember(subject, resource.membership) || isClientGuest(resource.membership);
 }
 
 // --- projects & clients ---------------------------------------------------
 
+// --- attachments ----------------------------------------------------------
+
+function canAccessAttachment(subject: Actor, file: AttachmentResource, action: Action): boolean {
+  if (isOwnerAdmin(subject)) return true;
+  if (isStaffMember(subject, file.membership)) return true;
+  return action === 'read' && isClientGuest(file.membership) && file.clientVisible;
+}
+
+// --- project membership ---------------------------------------------------
+
+/** Members list: staff on the project may read it; owner/admin and leads change it. */
+function canManageMembers(subject: Actor, membership: MemberRole | null, action: Action): boolean {
+  if (isOwnerAdmin(subject)) return true;
+  if (!isStaffMember(subject, membership)) return false;
+  return action === 'read' || membership === 'lead';
+}
+
 function canAccessProject(subject: Actor, membership: MemberRole | null, action: Action): boolean {
   if (isOwnerAdmin(subject)) return true;
   if (action === 'read') {
-    return isStaffMember(membership) || isClientGuest(membership);
+    return isStaffMember(subject, membership) || isClientGuest(membership);
   }
   if (action === 'delete') return false; // only owner/admin, handled above
   // write: staff project members (leads and members) may edit their project.
-  return isStaffMember(membership);
+  return isStaffMember(subject, membership);
 }
 
 function canAccessClient(subject: Actor, hasProjectInClient: boolean, action: Action): boolean {

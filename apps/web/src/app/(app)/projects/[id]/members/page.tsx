@@ -1,12 +1,13 @@
 import { notFound } from 'next/navigation';
+import { listAddableUsers, listPendingInvitations, listProjectMembers } from '@radiona/db';
+import { canAccess } from '@radiona/shared';
+import { requireProject } from '@/lib/project-access';
 import {
-  getMembershipRole,
-  getProjectById,
-  listAddableUsers,
-  listProjectMembers,
-} from '@radiona/db';
-import { requireStaff, isOwnerAdmin } from '@/lib/guards';
-import { AddMemberButton } from '@/components/workspace/forms';
+  AddMemberButton,
+  InviteToProjectButton,
+  MemberRoleSelect,
+} from '@/components/workspace/forms';
+import { PendingInvitations } from '@/components/workspace/PendingInvitations';
 import { removeMemberAction } from '@/server/workspace-actions';
 import { ActionForm } from '@/components/ui/ActionForm';
 import { AppPage, Avatar, Badge, Button, Card, PageHeader } from '@/components/ui';
@@ -14,17 +15,15 @@ import { AppPage, Avatar, Badge, Button, Card, PageHeader } from '@/components/u
 export const dynamic = 'force-dynamic';
 
 export default async function MembersPage({ params }: { params: Promise<{ id: string }> }) {
-  const actor = await requireStaff();
   const { id } = await params;
-
-  const project = await getProjectById(id);
-  if (!project) notFound();
-
-  const membership = await getMembershipRole(project.id, actor.id);
-  const canManage = isOwnerAdmin(actor) || membership === 'lead';
-  const [members, candidates] = await Promise.all([
+  const { actor, project, membership } = await requireProject(id);
+  const resource = { type: 'members' as const, orgId: actor.orgId, membership };
+  if (!canAccess(actor, resource, 'read')) notFound();
+  const canManage = canAccess(actor, resource, 'write');
+  const [members, candidates, invitations] = await Promise.all([
     listProjectMembers(project.id),
-    canManage ? listAddableUsers(actor.orgId, project.id) : Promise.resolve([]),
+    canManage ? listAddableUsers(actor.orgId, project.id) : [],
+    canManage ? listPendingInvitations(actor.orgId, project.id) : [],
   ]);
 
   return (
@@ -37,7 +36,12 @@ export default async function MembersPage({ params }: { params: Promise<{ id: st
           </span>
         }
         actions={
-          canManage ? <AddMemberButton projectId={project.id} candidates={candidates} /> : null
+          canManage ? (
+            <>
+              <InviteToProjectButton projectId={project.id} />
+              <AddMemberButton projectId={project.id} candidates={candidates} />
+            </>
+          ) : null
         }
       />
 
@@ -53,9 +57,18 @@ export default async function MembersPage({ params }: { params: Promise<{ id: st
                 </div>
               </div>
               <div className="flex shrink-0 items-center gap-3">
-                <Badge tone={member.role === 'client_guest' ? 'accent' : 'neutral'}>
-                  {member.role.replace('_', ' ')}
-                </Badge>
+                {canManage && member.kind === 'staff' ? (
+                  <MemberRoleSelect
+                    projectId={project.id}
+                    userId={member.userId}
+                    name={member.name}
+                    role={member.role}
+                  />
+                ) : (
+                  <Badge tone={member.role === 'client_guest' ? 'accent' : 'neutral'}>
+                    {member.role.replace('_', ' ')}
+                  </Badge>
+                )}
                 {canManage && member.userId !== actor.id ? (
                   <ActionForm
                     action={removeMemberAction}
@@ -82,6 +95,8 @@ export default async function MembersPage({ params }: { params: Promise<{ id: st
           ))}
         </ul>
       </Card>
+
+      {canManage ? <PendingInvitations invitations={invitations} /> : null}
 
       {!canManage ? (
         <p className="text-meta text-ink-muted">

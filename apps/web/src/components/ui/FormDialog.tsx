@@ -18,6 +18,7 @@ export function FormDialog({
   variant = 'primary',
   size = 'md',
   className,
+  ariaLabel,
   children,
 }: {
   label: React.ReactNode;
@@ -27,6 +28,8 @@ export function FormDialog({
   variant?: 'primary' | 'secondary' | 'ghost' | 'danger';
   size?: 'sm' | 'md' | 'lg';
   className?: string;
+  /** Accessible name for an icon-only trigger. */
+  ariaLabel?: string;
   children: (close: () => void) => React.ReactNode;
 }) {
   const dialog = Ariakit.useDialogStore();
@@ -36,7 +39,7 @@ export function FormDialog({
       <Ariakit.DialogDisclosure
         store={dialog}
         render={
-          <Button type="button" variant={variant} size={size}>
+          <Button type="button" variant={variant} size={size} aria-label={ariaLabel}>
             {icon}
             {label}
           </Button>
@@ -44,6 +47,8 @@ export function FormDialog({
       />
       <Ariakit.Dialog
         store={dialog}
+        // A reopened dialog starts clean instead of showing the last submit's state.
+        unmountOnHide
         backdrop={
           <div className="fixed inset-0 z-40 animate-fade-in bg-ink/25 backdrop-blur-[1px]" />
         }

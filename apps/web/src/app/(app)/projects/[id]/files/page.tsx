@@ -1,21 +1,16 @@
-import { notFound } from 'next/navigation';
-import { getMembershipRole, getProjectById, listAttachments } from '@radiona/db';
-import { canAccess } from '@radiona/shared';
-import { requireStaff } from '@/lib/guards';
+import { listAttachments } from '@radiona/db';
+import { requireProject } from '@/lib/project-access';
 import { Attachments } from '@/components/files/Attachments';
 import { AppPage } from '@/components/ui';
 
 export const dynamic = 'force-dynamic';
 
 export default async function ProjectFilesPage({ params }: { params: Promise<{ id: string }> }) {
-  const actor = await requireStaff();
   const { id } = await params;
+  const { project, canWrite } = await requireProject(id);
 
-  const project = await getProjectById(id);
-  if (!project) notFound();
-  const membership = await getMembershipRole(project.id, actor.id);
-  const canWrite = canAccess(actor, { type: 'project', orgId: actor.orgId, membership }, 'write');
-  const files = await listAttachments(project.id);
+  const all = await listAttachments(project.id);
+  const files = canWrite ? all : all.filter((file) => file.clientVisible);
 
   return (
     <AppPage width="prose">

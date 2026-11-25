@@ -9,6 +9,9 @@ export type { Visibility } from './constants';
 
 export * from './schemas/auth';
 export * from './schemas/workspace';
+export * from './schemas/settings';
+export * from './schemas/billing';
+export * from './text';
 export { extractMentionEmails } from './mentions';
 export {
   timeLineAmountCents,
@@ -16,8 +19,11 @@ export {
   computeTotals,
   formatMoney,
   formatInvoiceNumber,
+  INVOICE_TRANSITIONS,
+  canTransitionInvoice,
+  nextInvoiceSequence,
 } from './invoicing';
-export type { InvoiceTotals } from './invoicing';
+export type { InvoiceTotals, InvoiceStatusName } from './invoicing';
 
 export { canAccess } from './access';
 export type {
@@ -30,6 +36,8 @@ export type {
   UserKind,
   PageResource,
   TaskResource,
+  AttachmentResource,
+  MembersResource,
   CommentResource,
   ProjectResource,
   ClientResource,

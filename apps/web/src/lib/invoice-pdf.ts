@@ -1,7 +1,10 @@
 import 'server-only';
+import { join } from 'node:path';
 import PDFDocument from 'pdfkit';
 import { formatMoney } from '@radiona/shared';
 import type { InvoiceLineItemRow, InvoiceRow } from '@radiona/db';
+
+const FONT_PATH = join(process.cwd(), 'assets/DejaVuSans.ttf');
 
 /** Render an invoice to a PDF buffer with pdfkit (no browser needed). */
 export function generateInvoicePdf(
@@ -16,6 +19,8 @@ export function generateInvoicePdf(
     doc.on('end', () => resolve(Buffer.concat(chunks)));
     doc.on('error', reject);
 
+    // pdfkit's built-in fonts are Latin-1 only, which mangles č, š, ž and €.
+    doc.font(FONT_PATH);
     const money = (cents: number) => formatMoney(cents, invoice.currency);
 
     doc.fontSize(20).text(orgName);
@@ -28,23 +33,42 @@ export function generateInvoicePdf(
     doc.fillColor('#000');
     doc.moveDown();
 
-    // Table header
-    doc.fontSize(10).text('Description', 50, doc.y, { continued: true, width: 280 });
-    doc.text('Qty', 330, undefined, { continued: true, width: 60 });
-    doc.text('Unit', 390, undefined, { continued: true, width: 70 });
-    doc.text('Amount', 460, undefined, { width: 90 });
-    doc
-      .moveTo(50, doc.y + 2)
-      .lineTo(550, doc.y + 2)
-      .stroke();
-    doc.moveDown(0.5);
+    const { left } = doc.page.margins;
+    const width = doc.page.width - left - doc.page.margins.right;
+    const widths = [width - 250, 50, 100, 100] as const;
 
-    for (const item of items) {
+    // Explicit coordinates per cell: pdfkit's `continued` flows text and ignores the
+    // column it was asked for, which pushed amounts off the page.
+    const row = (cells: readonly [string, string, string, string]): void => {
+      const height = Math.max(
+        ...cells.map((cell, i) => doc.heightOfString(cell, { width: (widths[i] ?? 0) - 8 })),
+      );
+      if (doc.y + height > doc.page.height - doc.page.margins.bottom) doc.addPage();
       const y = doc.y;
-      doc.text(item.description, 50, y, { continued: true, width: 280 });
-      doc.text(String(item.quantity), 330, undefined, { continued: true, width: 60 });
-      doc.text(money(item.unitAmountCents), 390, undefined, { continued: true, width: 70 });
-      doc.text(money(item.amountCents), 460, undefined, { width: 90 });
+      let x = left;
+      cells.forEach((cell, i) => {
+        const cellWidth = widths[i] ?? 0;
+        doc.text(cell, x, y, { width: cellWidth - 8, align: i === 0 ? 'left' : 'right' });
+        x += cellWidth;
+      });
+      doc.x = left;
+      doc.y = y + height + 5;
+    };
+
+    doc.fontSize(10);
+    row(['Description', 'Qty', 'Unit', 'Amount']);
+    doc
+      .moveTo(left, doc.y)
+      .lineTo(left + width, doc.y)
+      .stroke();
+    doc.y += 6;
+    for (const item of items) {
+      row([
+        item.description,
+        String(item.quantity),
+        money(item.unitAmountCents),
+        money(item.amountCents),
+      ]);
     }
 
     doc.moveDown();
@@ -53,7 +77,7 @@ export function generateInvoicePdf(
     doc.fontSize(12).text(`Total: ${money(invoice.totalCents)}`, { align: 'right' });
 
     if (invoice.notes) {
-      doc.moveDown().fontSize(10).fillColor('#555').text(invoice.notes);
+      doc.moveDown().fontSize(10).fillColor('#555').text(invoice.notes, left, undefined, { width });
     }
 
     doc.end();

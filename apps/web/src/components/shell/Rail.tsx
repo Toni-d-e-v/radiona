@@ -4,7 +4,9 @@ import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
+  Activity,
   CircleDot,
+  Clock,
   Inbox,
   Landmark,
   LibraryBig,
@@ -255,18 +257,36 @@ function RailBody({
               href="/invoices"
               icon={Landmark}
               label="Finance"
-              active={pathname.startsWith('/invoices') || pathname === '/dashboard/time'}
+              active={pathname.startsWith('/invoices')}
+              onNavigate={onNavigate}
+            />
+          ) : null}
+          {data.showFinance ? (
+            <NavRow
+              href="/dashboard/time"
+              icon={Clock}
+              label="Time report"
+              active={pathname === '/dashboard/time'}
               onNavigate={onNavigate}
             />
           ) : null}
           {data.showSettings ? (
-            <NavRow
-              href="/settings/templates"
-              icon={LibraryBig}
-              label="Templates"
-              active={pathname.startsWith('/settings')}
-              onNavigate={onNavigate}
-            />
+            <>
+              <NavRow
+                href="/dashboard/activity"
+                icon={Activity}
+                label="Activity"
+                active={pathname === '/dashboard/activity'}
+                onNavigate={onNavigate}
+              />
+              <NavRow
+                href="/settings/templates"
+                icon={LibraryBig}
+                label="Templates"
+                active={pathname === '/settings/templates'}
+                onNavigate={onNavigate}
+              />
+            </>
           ) : null}
         </nav>
 
@@ -297,7 +317,7 @@ function RailBody({
           <div className="min-w-0 flex-1">{userSlot}</div>
           {data.showSettings ? (
             <Link
-              href="/settings/templates"
+              href="/settings/organization"
               onClick={onNavigate}
               aria-label="Settings"
               className="rounded p-1.5 text-ink-subtle transition-colors hover:bg-surface-sunken hover:text-ink"

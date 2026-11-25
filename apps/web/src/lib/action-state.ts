@@ -10,11 +10,6 @@ export interface ActionState {
   error?: string;
   ok?: boolean;
   message?: string;
-  /**
-   * Set by `useAction`, never by an action itself. Two consecutive results that
-   * are structurally identical (`{ ok: true }` twice) make `useActionState` bail
-   * out of the re-render, which leaves `pending` stuck true and the button dead.
-   * This counter guarantees every result is a distinct value.
-   */
-  nonce?: number;
+  /** Set by the client hooks when the action ended in a redirect, never by an action. */
+  redirected?: boolean;
 }

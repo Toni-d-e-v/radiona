@@ -4,12 +4,13 @@ services:
     restart: unless-stopped
     environment:
       POSTGRES_USER: app
-      POSTGRES_PASSWORD: app
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-app}
       POSTGRES_DB: app
     volumes:
       - pgdata:/var/lib/postgresql/data
     ports:
-      - '5432:5432'
+      # Loopback only: the database must never be reachable from the network.
+      - '127.0.0.1:5432:5432'
     healthcheck:
       test: ['CMD-SHELL', 'pg_isready -U app -d app']
       interval: 5s
@@ -29,9 +30,12 @@ services:
       - ../.env
     environment:
       # Inside the compose network, reach postgres by service name.
-      DATABASE_URL: postgres://app:app@postgres:5432/app
+      DATABASE_URL: postgres://app:${POSTGRES_PASSWORD:-app}@postgres:5432/app
       HOSTNAME: 0.0.0.0
       PORT: '3000'
+      LOCAL_STORAGE_PATH: /data/uploads
+    volumes:
+      - uploads:/data/uploads
     depends_on:
       postgres:
         condition: service_healthy
@@ -58,7 +62,7 @@ services:
     env_file:
       - ../.env
     environment:
-      DATABASE_URL: postgres://app:app@postgres:5432/app
+      DATABASE_URL: postgres://app:${POSTGRES_PASSWORD:-app}@postgres:5432/app
     depends_on:
       postgres:
         condition: service_healthy
@@ -82,4 +86,5 @@ services:
 
 volumes:
   pgdata:
+  uploads:
   miniodata:

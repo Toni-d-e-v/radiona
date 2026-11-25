@@ -1,4 +1,5 @@
-import { and, asc, eq, sql } from 'drizzle-orm';
+import { isUuid } from '@radiona/shared';
+import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import { db } from '../client';
 import { users } from '../schema';
 
@@ -22,6 +23,7 @@ export async function getUserByEmail(email: string): Promise<UserRow | undefined
 }
 
 export async function getUserById(id: string): Promise<UserRow | undefined> {
+  if (!isUuid(id)) return undefined;
   return db.query.users.findFirst({ where: eq(users.id, id) });
 }
 
@@ -31,10 +33,55 @@ export async function instanceHasNoUsers(): Promise<boolean> {
   return (row?.count ?? 0) === 0;
 }
 
+/** Changing a password also signs out every existing session. */
 export async function setUserPassword(userId: string, passwordHash: string): Promise<void> {
-  await db.update(users).set({ passwordHash, updatedAt: new Date() }).where(eq(users.id, userId));
+  await db
+    .update(users)
+    .set({
+      passwordHash,
+      sessionVersion: sql`${users.sessionVersion} + 1`,
+      updatedAt: new Date(),
+    })
+    .where(eq(users.id, userId));
 }
 
 export async function touchLastLogin(userId: string): Promise<void> {
   await db.update(users).set({ lastLoginAt: new Date() }).where(eq(users.id, userId));
+}
+
+export interface OrgUserItem {
+  id: string;
+  name: string;
+  email: string;
+  kind: UserRow['kind'];
+  orgRole: UserRow['orgRole'];
+  lastLoginAt: Date | null;
+}
+
+export async function listOrgUsers(orgId: string): Promise<OrgUserItem[]> {
+  return db
+    .select({
+      id: users.id,
+      name: users.name,
+      email: users.email,
+      kind: users.kind,
+      orgRole: users.orgRole,
+      lastLoginAt: users.lastLoginAt,
+    })
+    .from(users)
+    .where(eq(users.orgId, orgId))
+    .orderBy(asc(users.kind), asc(users.name));
+}
+
+export async function listOrgAdmins(
+  orgId: string,
+): Promise<{ id: string; name: string; email: string }[]> {
+  return db
+    .select({ id: users.id, name: users.name, email: users.email })
+    .from(users)
+    .where(and(eq(users.orgId, orgId), inArray(users.orgRole, ['owner', 'admin'])));
+}
+
+export async function setUserOrgRole(userId: string, orgRole: 'admin' | 'member'): Promise<void> {
+  await db.update(users).set({ orgRole, updatedAt: new Date() }).where(eq(users.id, userId));
 }

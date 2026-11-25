@@ -1,10 +1,12 @@
 'use client';
 
-import { useActionState, useEffect, useRef } from 'react';
+import { useFormAction } from '@/lib/use-form-action';
+import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import * as Ariakit from '@ariakit/react';
 import { AlertTriangle } from 'lucide-react';
 import { Button } from './Button';
+import { Input } from './Field';
 import { useToast } from './Toast';
 import type { ConfirmSpec } from './ConfirmDialog';
 import type { ActionState } from '@/lib/action-state';
@@ -33,7 +35,7 @@ export function ActionForm({
   confirm?: ConfirmSpec;
   quiet?: boolean;
 }) {
-  const [state, formAction] = useActionState(action, {} as ActionState);
+  const [state, form] = useFormAction(action);
   const router = useRouter();
   const toast = useToast();
   const reported = useRef<ActionState | null>(null);
@@ -41,6 +43,16 @@ export function ActionForm({
   const dialog = Ariakit.useDialogStore();
   // Set for exactly one submit so the gate lets the confirmed submission pass.
   const confirmed = useRef(false);
+  const [typed, setTyped] = useState('');
+  const armed = !confirm?.typeToConfirm || typed.trim() === confirm.typeToConfirm;
+
+  function commit(): void {
+    if (!armed) return;
+    confirmed.current = true;
+    setTyped('');
+    dialog.hide();
+    formRef.current?.requestSubmit();
+  }
 
   useEffect(() => {
     if (reported.current === state) return;
@@ -50,18 +62,19 @@ export function ActionForm({
       toast.error(state.error);
       return;
     }
-    if (!state.ok) return;
+    if (!state.ok || state.redirected) return;
 
     if (state.message && !quiet) toast.ok(state.message);
     // Reconcile after the mutation regardless of how revalidatePath matched.
-    router.refresh();
+    // Deferred for the same reason as in `useRefreshOnSuccess`.
+    window.setTimeout(() => router.refresh(), 0);
   }, [state, router, toast, quiet]);
 
   return (
     <>
       <form
         ref={formRef}
-        action={formAction}
+        {...form}
         className={className}
         onSubmitCapture={(event) => {
           if (!confirm) return;
@@ -104,6 +117,25 @@ export function ActionForm({
                 {confirm.title}
               </Ariakit.DialogHeading>
               {confirm.body ? <p className="mt-1 text-ui text-ink-muted">{confirm.body}</p> : null}
+              {confirm.typeToConfirm ? (
+                <label className="mt-3 block">
+                  <span className="text-meta text-ink-muted">
+                    Type <span className="font-semibold text-ink">{confirm.typeToConfirm}</span> to
+                    confirm
+                  </span>
+                  <Input
+                    value={typed}
+                    autoFocus
+                    onChange={(event) => setTyped(event.target.value)}
+                    onKeyDown={(event) => {
+                      if (event.key !== 'Enter') return;
+                      event.preventDefault();
+                      commit();
+                    }}
+                    className="mt-1.5"
+                  />
+                </label>
+              ) : null}
             </div>
           </div>
 
@@ -117,13 +149,10 @@ export function ActionForm({
             />
             <Button
               type="button"
-              autoFocus
+              autoFocus={!confirm.typeToConfirm}
               variant={confirm.tone === 'default' ? 'primary' : 'destructive'}
-              onClick={() => {
-                confirmed.current = true;
-                dialog.hide();
-                formRef.current?.requestSubmit();
-              }}
+              disabled={!armed}
+              onClick={commit}
             >
               {confirm.confirmLabel ?? 'Confirm'}
             </Button>

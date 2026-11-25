@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useOptimistic, useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   DndContext,
   DragOverlay,
@@ -72,7 +72,6 @@ export function TaskBoard({
   const [activeId, setActiveId] = useState<string | null>(null);
   // Moves confirmed locally but not yet reflected in the server props.
   const [pendingMoves, setPendingMoves] = useState<Move[]>([]);
-  const [board, addMove] = useOptimistic(tasks, (current, move: Move) => applyMove(current, move));
 
   // Once the server props catch up, drop the local overlay.
   useEffect(() => {
@@ -80,7 +79,7 @@ export function TaskBoard({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tasks]);
 
-  const view = pendingMoves.reduce(applyMove, board);
+  const view = pendingMoves.reduce(applyMove, tasks);
   const active = view.find((task) => task.id === activeId) ?? null;
 
   const sensors = useSensors(
@@ -119,7 +118,6 @@ export function TaskBoard({
     if (unchanged) return;
 
     setPendingMoves((current) => [...current, move]);
-    addMove(move);
 
     const ok = await run(() => reorderTaskAction(formDataOf(move)), { successMessage: null });
     if (!ok) setPendingMoves((current) => current.filter((item) => item !== move));
@@ -273,7 +271,7 @@ function TaskCard({
           <Badge tone={taskPriorityTone(task.priority)}>{taskPriorityLabel(task.priority)}</Badge>
         ) : null}
         {task.clientVisible ? <VisibilityChip visibility="client" compact /> : null}
-        {task.dueDate ? <RelativeDate date={task.dueDate} due /> : null}
+        {task.dueDate ? <RelativeDate date={task.dueDate} due={task.status !== 'done'} /> : null}
         <span className="ml-auto shrink-0">
           <Avatar name={task.assigneeName} size="sm" />
         </span>

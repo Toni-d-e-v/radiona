@@ -1,14 +1,11 @@
 import 'server-only';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { ServerBlockNoteEditor } from '@blocknote/server-util';
+import { escapeHtml } from '@radiona/shared';
 import type { PublicPage } from '@radiona/db';
 
 /** Render a stored BlockNote snapshot to HTML for unauthenticated SSR. */
 const editor = ServerBlockNoteEditor.create();
-
-function escapeHtml(value: string): string {
-  return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-}
 
 export async function renderSnapshotHtml(
   content: unknown,
@@ -34,20 +31,27 @@ export async function renderSnapshotHtml(
 // --- public-page unlock cookie (signed, per slug) ----------------------------
 
 function secret(): string {
-  return process.env.AUTH_SECRET ?? 'insecure-dev-secret';
+  const value = process.env.AUTH_SECRET;
+  if (!value) throw new Error('AUTH_SECRET is not set.');
+  return value;
 }
 
 export function unlockCookieName(slug: string): string {
   return `pub_unlock_${slug}`;
 }
 
-export function unlockCookieValue(slug: string): string {
-  return createHmac('sha256', secret()).update(`unlock:${slug}`).digest('hex');
+/** Bound to the password hash, so changing the password revokes every unlock. */
+export function unlockCookieValue(slug: string, passwordHash: string): string {
+  return createHmac('sha256', secret()).update(`unlock:${slug}:${passwordHash}`).digest('hex');
 }
 
-export function unlockCookieValid(slug: string, value: string | undefined): boolean {
+export function unlockCookieValid(
+  slug: string,
+  passwordHash: string,
+  value: string | undefined,
+): boolean {
   if (!value) return false;
-  const expected = unlockCookieValue(slug);
+  const expected = unlockCookieValue(slug, passwordHash);
   const a = Buffer.from(value);
   const b = Buffer.from(expected);
   return a.length === b.length && timingSafeEqual(a, b);

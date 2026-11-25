@@ -12,7 +12,8 @@ import { cn } from '@/lib/cn';
 
 export interface TaskGridProps {
   tasks: TaskListItem[];
-  assignees: { id: string; name: string }[];
+  /** Who a task can be assigned to, per project. */
+  assignees: Record<string, { id: string; name: string }[]>;
   canWrite: boolean;
   /** Show which project each task belongs to (cross-project views). */
   showProject?: boolean;
@@ -69,7 +70,7 @@ export function TaskGrid({
         case 'title':
           return task.title.toLowerCase();
         case 'status':
-          return task.status;
+          return String(['todo', 'in_progress', 'blocked', 'done'].indexOf(task.status));
         case 'priority':
           // Rank, not alphabetical — "urgent" must not sort under "low".
           return String(['urgent', 'high', 'medium', 'low'].indexOf(task.priority));
@@ -133,7 +134,9 @@ export function TaskGrid({
       sortable: true,
       mobile: 'meta',
       width: '11rem',
-      cell: (task) => <AssigneeCell task={task} editable={canWrite} assignees={assignees} />,
+      cell: (task) => (
+        <AssigneeCell task={task} editable={canWrite} assignees={assignees[task.projectId] ?? []} />
+      ),
     },
     {
       key: 'due',

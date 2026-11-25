@@ -1,5 +1,5 @@
 import 'server-only';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 
 /**
@@ -10,6 +10,7 @@ import { dirname, join, resolve } from 'node:path';
 export interface Storage {
   put(key: string, data: Buffer, contentType: string): Promise<void>;
   get(key: string): Promise<Buffer>;
+  delete(key: string): Promise<void>;
 }
 
 function localRoot(): string {
@@ -24,6 +25,9 @@ const localStorage: Storage = {
   },
   async get(key) {
     return readFile(join(localRoot(), key));
+  },
+  async delete(key) {
+    await rm(join(localRoot(), key), { force: true });
   },
 };
 
@@ -64,6 +68,17 @@ const s3Storage: Storage = {
     const bytes = await res.Body?.transformToByteArray();
     if (!bytes) throw new Error('empty object');
     return Buffer.from(bytes);
+  },
+  async delete(key) {
+    const { S3Client, DeleteObjectCommand } = await import('@aws-sdk/client-s3');
+    const cfg = s3Config();
+    const client = new S3Client({
+      endpoint: cfg.endpoint,
+      region: cfg.region,
+      forcePathStyle: true,
+      credentials: { accessKeyId: cfg.accessKeyId, secretAccessKey: cfg.secretAccessKey },
+    });
+    await client.send(new DeleteObjectCommand({ Bucket: cfg.bucket, Key: key }));
   },
 };
 
