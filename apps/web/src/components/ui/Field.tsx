@@ -1,8 +1,8 @@
 import { cn } from '@/lib/cn';
 
 const control =
-  'w-full rounded border border-line bg-surface text-ink placeholder:text-ink-subtle ' +
-  'transition-colors hover:border-line-strong focus:border-accent focus:outline-none ' +
+  'w-full rounded border border-line-strong bg-canvas text-ink placeholder:text-ink-subtle ' +
+  'transition-colors hover:border-ink-subtle focus:border-accent focus:outline-none focus-visible:ring-offset-0 ' +
   'disabled:cursor-not-allowed disabled:bg-surface-sunken disabled:text-ink-subtle';
 
 const controlSize = 'h-8 px-2.5 text-ui';
@@ -37,7 +37,7 @@ export function Checkbox({ className, ...props }: React.InputHTMLAttributes<HTML
     <input
       type="checkbox"
       className={cn(
-        'size-3.5 cursor-pointer rounded-sm border-line text-accent accent-accent',
+        'size-3.5 cursor-pointer rounded-sm border-line text-accent-ink accent-accent',
         className,
       )}
       {...props}
@@ -46,12 +46,7 @@ export function Checkbox({ className, ...props }: React.InputHTMLAttributes<HTML
 }
 
 export function Label({ className, ...props }: React.LabelHTMLAttributes<HTMLLabelElement>) {
-  return (
-    <label
-      className={cn('text-xs font-medium tracking-wide text-ink-muted', className)}
-      {...props}
-    />
-  );
+  return <label className={cn('text-xs font-medium text-ink-muted', className)} {...props} />;
 }
 
 /** Label + control + optional hint/error, stacked. */
@@ -70,14 +65,12 @@ export function Field({
 }) {
   return (
     <label className={cn('flex flex-col gap-1.5', className)}>
-      {label ? (
-        <span className="text-xs font-medium tracking-wide text-ink-muted">{label}</span>
-      ) : null}
+      {label ? <span className="text-meta font-medium text-ink-muted">{label}</span> : null}
       {children}
       {error ? (
         <span className="text-xs text-danger">{error}</span>
       ) : hint ? (
-        <span className="text-xs text-ink-subtle">{hint}</span>
+        <span className="text-label font-normal text-ink-subtle">{hint}</span>
       ) : null}
     </label>
   );

@@ -1,5 +1,5 @@
 import { isUuid } from '@radiona/shared';
-import { and, desc, eq, gte, isNull, lt, sql } from 'drizzle-orm';
+import { and, desc, eq, gte, isNotNull, isNull, lt, sql } from 'drizzle-orm';
 import { db } from '../client';
 import { clients, projects, tasks, timeEntries, users } from '../schema';
 
@@ -229,4 +229,42 @@ export async function timeReport(
     .where(and(...conditions))
     .groupBy(key, label)
     .orderBy(label);
+}
+
+export interface UnbilledProject {
+  projectId: string;
+  projectName: string;
+  clientName: string;
+  minutes: number;
+  amountCents: number;
+  /** Entries that can't be invoiced until someone sets their rate. */
+  missingRate: number;
+}
+
+/** Finished billable time that is not on an invoice yet, per project. */
+export async function listUnbilledByProject(orgId: string): Promise<UnbilledProject[]> {
+  const minutes = sql<number>`sum(${timeEntries.minutes})::int`;
+  return db
+    .select({
+      projectId: projects.id,
+      projectName: projects.name,
+      clientName: clients.name,
+      minutes,
+      amountCents: sql<number>`coalesce(sum(round(${timeEntries.minutes} * ${timeEntries.rateCents} / 60.0)), 0)::int`,
+      missingRate: sql<number>`(count(*) filter (where ${timeEntries.rateCents} is null))::int`,
+    })
+    .from(timeEntries)
+    .innerJoin(projects, eq(projects.id, timeEntries.projectId))
+    .innerJoin(clients, eq(clients.id, projects.clientId))
+    .where(
+      and(
+        eq(clients.orgId, orgId),
+        isNull(clients.archivedAt),
+        eq(timeEntries.billable, true),
+        eq(timeEntries.invoiced, false),
+        isNotNull(timeEntries.endedAt),
+      ),
+    )
+    .groupBy(projects.id, projects.name, clients.name)
+    .orderBy(desc(minutes));
 }

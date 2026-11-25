@@ -11,6 +11,7 @@ import { PendingInvitations } from '@/components/workspace/PendingInvitations';
 import { removeMemberAction } from '@/server/workspace-actions';
 import { ActionForm } from '@/components/ui/ActionForm';
 import { AppPage, Avatar, Badge, Button, Card, PageHeader } from '@/components/ui';
+import { roleLabel } from '@/lib/status';
 
 export const dynamic = 'force-dynamic';
 
@@ -27,12 +28,11 @@ export default async function MembersPage({ params }: { params: Promise<{ id: st
   ]);
 
   return (
-    <AppPage width="prose">
+    <AppPage className="max-w-[60rem]">
       <PageHeader
         meta={
           <span className="text-ink-muted">
-            {members.length} on this project · client guests only see client pages and
-            client-visible tasks
+            Client guests only see documents, tasks and files you share with them.
           </span>
         }
         actions={
@@ -48,8 +48,11 @@ export default async function MembersPage({ params }: { params: Promise<{ id: st
       <Card>
         <ul className="divide-y divide-line">
           {members.map((member) => (
-            <li key={member.userId} className="flex items-center justify-between gap-3 px-4 py-3">
-              <div className="flex min-w-0 items-center gap-2.5">
+            <li
+              key={member.userId}
+              className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 py-3"
+            >
+              <div className="flex min-w-0 flex-1 basis-48 items-center gap-2.5">
                 <Avatar name={member.name} size="lg" />
                 <div className="min-w-0">
                   <p className="truncate text-ui text-ink">{member.name}</p>
@@ -66,7 +69,7 @@ export default async function MembersPage({ params }: { params: Promise<{ id: st
                   />
                 ) : (
                   <Badge tone={member.role === 'client_guest' ? 'accent' : 'neutral'}>
-                    {member.role.replace('_', ' ')}
+                    {roleLabel(member.role)}
                   </Badge>
                 )}
                 {canManage && member.userId !== actor.id ? (

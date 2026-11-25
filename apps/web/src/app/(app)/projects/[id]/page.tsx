@@ -23,7 +23,7 @@ import {
   RelativeDate,
   Section,
 } from '@/components/ui';
-import { taskStatusLabel, taskStatusTone } from '@/lib/status';
+import { activityText, roleLabel, taskStatusLabel, taskStatusTone } from '@/lib/status';
 
 export const dynamic = 'force-dynamic';
 
@@ -79,6 +79,7 @@ export default async function ProjectOverviewPage({ params }: { params: Promise<
   const unbilledMinutes = entries
     .filter((entry) => entry.billable && !entry.invoiced)
     .reduce((sum, entry) => sum + entry.minutes, 0);
+  const guests = members.filter((member) => member.role === 'client_guest').length;
   const base = `/projects/${project.id}`;
 
   return (
@@ -106,7 +107,7 @@ export default async function ProjectOverviewPage({ params }: { params: Promise<
         }
       />
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Metric
           href={`${base}/tasks`}
           icon={CheckSquare}
@@ -141,21 +142,21 @@ export default async function ProjectOverviewPage({ params }: { params: Promise<
           icon={Users}
           label="Team"
           value={String(members.length)}
-          detail={`${members.filter((member) => member.role === 'client_guest').length} client guests`}
+          detail={guests === 1 ? '1 client guest' : `${guests} client guests`}
         />
       </div>
 
-      <div className="grid gap-[var(--section-gap)] lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-[var(--section-gap)] lg:grid-cols-2">
         <Section
           title="Open tasks"
           action={
-            <Link href={`${base}/tasks`} className="text-meta text-accent hover:underline">
+            <Link href={`${base}/tasks`} className="text-meta text-accent-ink hover:underline">
               View all
             </Link>
           }
         >
           {open.length === 0 ? (
-            <Card className="px-4 py-3 text-ui text-ink-muted">Nothing open. Nice.</Card>
+            <Card className="px-4 py-3 text-ui text-ink-muted">Nothing open.</Card>
           ) : (
             <Card>
               <ul className="divide-y divide-line">
@@ -165,7 +166,7 @@ export default async function ProjectOverviewPage({ params }: { params: Promise<
                       href={`${base}/tasks?task=${task.id}`}
                       className="flex items-center justify-between gap-3 px-4 py-2 text-ui transition-colors hover:bg-surface-sunken"
                     >
-                      <span className="truncate text-ink">{task.title}</span>
+                      <span className="min-w-0 truncate text-ink">{task.title}</span>
                       <span className="flex shrink-0 items-center gap-2">
                         {task.dueDate ? <RelativeDate date={task.dueDate} due /> : null}
                         <Badge tone={taskStatusTone(task.status)}>
@@ -183,7 +184,7 @@ export default async function ProjectOverviewPage({ params }: { params: Promise<
         <Section
           title="Team"
           action={
-            <Link href={`${base}/members`} className="text-meta text-accent hover:underline">
+            <Link href={`${base}/members`} className="text-meta text-accent-ink hover:underline">
               Manage
             </Link>
           }
@@ -200,7 +201,7 @@ export default async function ProjectOverviewPage({ params }: { params: Promise<
                     <span className="truncate text-ink">{member.name}</span>
                   </span>
                   <Badge tone={member.role === 'client_guest' ? 'accent' : 'neutral'}>
-                    {member.role.replace('_', ' ')}
+                    {roleLabel(member.role)}
                   </Badge>
                 </li>
               ))}
@@ -217,9 +218,7 @@ export default async function ProjectOverviewPage({ params }: { params: Promise<
             {activity.slice(0, 8).map((item) => (
               <li key={item.id} className="flex items-baseline gap-2 text-ui text-ink-muted">
                 <span className="text-ink">{item.actorName ?? 'Someone'}</span>
-                <span>
-                  {item.action} {item.entityType}
-                </span>
+                <span>{activityText(item.action, item.entityType)}</span>
                 <RelativeDate date={item.createdAt} className="ml-auto shrink-0 text-meta" />
               </li>
             ))}

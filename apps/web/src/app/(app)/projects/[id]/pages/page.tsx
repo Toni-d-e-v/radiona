@@ -74,7 +74,7 @@ export default async function ProjectDocsPage({
   ) : null;
 
   return (
-    <AppPage width="prose">
+    <AppPage className="max-w-[60rem]">
       <PageHeader
         meta={
           <span className="text-ink-muted">

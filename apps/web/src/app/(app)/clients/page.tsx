@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { Building2 } from 'lucide-react';
+import { Archive, Building2 } from 'lucide-react';
 import { listClientsForActor } from '@radiona/db';
 import { canAccess } from '@radiona/shared';
 import { requireStaff } from '@/lib/guards';
@@ -20,7 +20,7 @@ export default async function ClientsPage({
   const canCreate = canAccess(actor, { type: 'client', orgId: actor.orgId }, 'write');
 
   return (
-    <AppPage width="prose">
+    <AppPage className="max-w-[60rem]">
       <PageHeader
         title={archived ? 'Archived clients' : 'Clients'}
         meta={
@@ -33,7 +33,8 @@ export default async function ClientsPage({
             <>
               <Button asChild variant="ghost">
                 <Link href={archived ? '/clients' : '/clients?archived=1'}>
-                  {archived ? 'Active clients' : 'Archived'}
+                  <Archive />
+                  {archived ? 'Back to active' : 'Archived'}
                 </Link>
               </Button>
               <NewClientButton />
@@ -51,7 +52,6 @@ export default async function ClientsPage({
               ? 'Add your first client, then create projects under them.'
               : 'You’ll see clients here once you’re added to one of their projects.'
           }
-          action={canCreate && !archived ? <NewClientButton /> : null}
         />
       ) : (
         <Card>
@@ -63,14 +63,16 @@ export default async function ClientsPage({
                   className="flex items-center justify-between gap-4 px-4 py-3 transition-colors hover:bg-surface-sunken"
                 >
                   <span className="min-w-0">
-                    <span className="block truncate font-medium text-ink">{client.name}</span>
-                    {client.contactEmail ? (
-                      <span className="block truncate text-xs text-ink-muted">
-                        {client.contactEmail}
+                    <span className="block truncate text-ui font-medium text-ink">
+                      {client.name}
+                    </span>
+                    {client.contactName || client.contactEmail ? (
+                      <span className="block truncate text-meta text-ink-muted">
+                        {[client.contactName, client.contactEmail].filter(Boolean).join(', ')}
                       </span>
                     ) : null}
                   </span>
-                  <span className="shrink-0 text-xs text-ink-muted">
+                  <span className="shrink-0 text-meta text-ink-muted">
                     {client.projectCount} {client.projectCount === 1 ? 'project' : 'projects'}
                   </span>
                 </Link>

@@ -92,7 +92,7 @@ export function TaskGrid({
       header: 'Task',
       sortable: true,
       mobile: 'primary',
-      cell: (task) => <span className="truncate font-medium">{task.title}</span>,
+      cell: (task) => <span className="block truncate font-medium">{task.title}</span>,
     },
     ...(showProject
       ? [
@@ -150,6 +150,7 @@ export function TaskGrid({
     {
       key: 'client',
       header: 'Client',
+      hideBelow: 'lg',
       width: '4rem',
       cell: (task) => <ClientVisibleCell task={task} editable={canWrite} />,
     },
@@ -177,7 +178,7 @@ export function TaskGrid({
 
       {board ? (
         tasks.length === 0 ? (
-          <div className="rounded-lg border border-line bg-surface">{empty}</div>
+          empty
         ) : (
           <TaskBoard tasks={tasks} canWrite={canWrite} onOpenTask={openTask} />
         )

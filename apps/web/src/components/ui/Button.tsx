@@ -12,10 +12,11 @@ const base =
 const variants: Record<Variant, string> = {
   primary: 'bg-accent text-accent-fg hover:bg-accent/90 active:bg-accent/80',
   secondary:
-    'border border-line bg-surface text-ink hover:bg-surface-sunken active:bg-surface-sunken',
+    'border border-line-strong bg-surface text-ink hover:bg-surface-sunken active:bg-surface-sunken',
   ghost: 'text-ink-muted hover:bg-surface-sunken hover:text-ink',
   // `danger` is the quiet destructive affordance for row actions and menus.
-  danger: 'border border-line bg-surface text-danger hover:bg-danger/10 hover:border-danger/30',
+  danger:
+    'border border-line-strong bg-surface text-danger hover:bg-danger/10 hover:border-danger/30',
   // `destructive` is the committing action inside a confirmation. It must read as
   // the primary button of that dialog, which the bordered `danger` never did.
   destructive: 'bg-danger text-accent-fg hover:bg-danger/90 active:bg-danger/80',

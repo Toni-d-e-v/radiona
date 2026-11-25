@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { FolderOpen } from 'lucide-react';
+import { Archive, FolderOpen, MoreHorizontal } from 'lucide-react';
 import {
   actorHasProjectInClient,
   getClientById,
@@ -14,7 +14,17 @@ import { EditClientButton, NewProjectButton } from '@/components/workspace/forms
 import { NewFromTemplateButton } from '@/components/templates/forms';
 import { archiveClientAction } from '@/server/workspace-actions';
 import { ActionForm } from '@/components/ui/ActionForm';
-import { AppPage, Button, Card, EmptyState, PageHeader, StatusDot } from '@/components/ui';
+import {
+  ActionMenuItem,
+  AppPage,
+  Button,
+  Card,
+  EmptyState,
+  Menu,
+  PageHeader,
+  StatusDot,
+} from '@/components/ui';
+import { SetCrumbs } from '@/components/shell/chrome';
 import { projectStatusLabel, projectStatusTone } from '@/lib/status';
 
 export const dynamic = 'force-dynamic';
@@ -46,15 +56,25 @@ export default async function ClientDetailPage({ params }: { params: Promise<{ i
   const templates = canManage ? await listTemplates(actor.orgId) : [];
 
   return (
-    <AppPage width="prose">
+    <AppPage className="max-w-[60rem]">
+      <SetCrumbs crumbs={[{ label: 'Clients', href: '/clients' }, { label: client.name }]} />
       <PageHeader
-        crumbs={[{ label: 'Clients', href: '/clients' }]}
         title={client.name}
         meta={
           client.contactName || client.contactEmail ? (
-            <span className="text-ink-muted">
-              {[client.contactName, client.contactEmail].filter(Boolean).join(' · ')}
-            </span>
+            <>
+              {client.contactName ? (
+                <span className="text-ink-muted">{client.contactName}</span>
+              ) : null}
+              {client.contactEmail ? (
+                <a
+                  href={`mailto:${client.contactEmail}`}
+                  className="text-accent-ink [overflow-wrap:anywhere] hover:underline"
+                >
+                  {client.contactEmail}
+                </a>
+              ) : null}
+            </>
           ) : null
         }
         actions={
@@ -81,25 +101,37 @@ export default async function ClientDetailPage({ params }: { params: Promise<{ i
                 <>
                   <NewFromTemplateButton clientId={client.id} templates={templates} />
                   <NewProjectButton clientId={client.id} />
-                  <ActionForm
-                    action={archiveClientAction}
-                    confirm={{
-                      title: `Archive ${client.name}?`,
-                      body: 'The client and its projects leave every list, including the portal. Nothing is deleted — restore it from Clients → Archived.',
-                      confirmLabel: 'Archive client',
-                    }}
+                  <Menu
+                    trigger={
+                      <Button type="button" variant="ghost" aria-label="More actions">
+                        <MoreHorizontal />
+                      </Button>
+                    }
                   >
-                    <input type="hidden" name="clientId" value={client.id} />
-                    <Button type="submit" variant="danger" size="md">
+                    <ActionMenuItem
+                      action={archiveClientAction}
+                      fields={{ clientId: client.id }}
+                      className="text-danger"
+                      confirm={{
+                        title: `Archive ${client.name}?`,
+                        body: 'The client and its projects leave every list, including the portal. Nothing is deleted — restore it from Clients → Archived.',
+                        confirmLabel: 'Archive client',
+                      }}
+                    >
+                      <Archive />
                       Archive
-                    </Button>
-                  </ActionForm>
+                    </ActionMenuItem>
+                  </Menu>
                 </>
               )}
             </>
           ) : null
         }
       />
+
+      {client.notes && canManage ? (
+        <p className="max-w-prose whitespace-pre-line text-ui text-ink-muted">{client.notes}</p>
+      ) : null}
 
       {projects.length === 0 ? (
         <EmptyState
@@ -110,7 +142,6 @@ export default async function ClientDetailPage({ params }: { params: Promise<{ i
               ? 'Create a project to start adding documents, tasks, and time.'
               : 'Nothing has been shared with you under this client.'
           }
-          action={canManage ? <NewProjectButton clientId={client.id} /> : null}
         />
       ) : (
         <Card>
@@ -121,8 +152,20 @@ export default async function ClientDetailPage({ params }: { params: Promise<{ i
                   href={`/projects/${project.id}`}
                   className="flex items-center justify-between gap-4 px-4 py-3 transition-colors hover:bg-surface-sunken"
                 >
-                  <span className="truncate font-medium text-ink">{project.name}</span>
-                  <StatusDot tone={projectStatusTone(project.status)} className="shrink-0 text-xs">
+                  <span className="min-w-0">
+                    <span className="block truncate text-ui font-medium text-ink">
+                      {project.name}
+                    </span>
+                    {project.description ? (
+                      <span className="block truncate text-meta text-ink-muted">
+                        {project.description}
+                      </span>
+                    ) : null}
+                  </span>
+                  <StatusDot
+                    tone={projectStatusTone(project.status)}
+                    className="shrink-0 text-meta"
+                  >
                     {projectStatusLabel(project.status)}
                   </StatusDot>
                 </Link>

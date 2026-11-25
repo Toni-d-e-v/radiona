@@ -22,18 +22,19 @@ function requireDatabaseUrl(): string {
 
 /** Low-level postgres.js client. Exported for the migrator; app code uses `db`. */
 export function createConnection(url: string = requireDatabaseUrl()): postgres.Sql {
-  return postgres(url, { max: 10 });
+  return postgres(url, { max: 10, idle_timeout: 60 });
 }
 
 export type Database = ReturnType<typeof drizzle<typeof schema>>;
 
-let instance: Database | null = null;
+// Kept on `globalThis`: a dev server re-evaluates this module on every hot reload,
+// and a module-level variable would leak a pool each time until Postgres refuses
+// new connections.
+const shared = globalThis as typeof globalThis & { __radionaDb?: Database };
 
 function getDb(): Database {
-  if (!instance) {
-    instance = drizzle(createConnection(), { schema });
-  }
-  return instance;
+  shared.__radionaDb ??= drizzle(createConnection(), { schema });
+  return shared.__radionaDb;
 }
 
 /**

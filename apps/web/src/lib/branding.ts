@@ -64,5 +64,7 @@ export function brandAccentStyle(
     '--accent': channels,
     '--accent-fg': foreground,
     '--ring': channels,
+    '--brand-hue': channels.split(' ')[0],
+    '--brand-sat': channels.split(' ')[1],
   } as CSSProperties;
 }

@@ -37,7 +37,7 @@ function ShareForm({ pageId, published, publicUrl, hasPassword, expiresAt }: Sha
             href={publicUrl}
             target="_blank"
             rel="noreferrer"
-            className="break-all font-mono text-xs text-accent hover:underline"
+            className="break-all font-mono text-xs text-accent-ink hover:underline"
           >
             {publicUrl}
           </a>

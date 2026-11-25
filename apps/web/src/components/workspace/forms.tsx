@@ -335,13 +335,7 @@ function EditProjectForm({ project, onDone }: { project: EditableProject; onDone
 
 export function EditProjectButton({ project }: { project: EditableProject }) {
   return (
-    <FormDialog
-      label="Edit project"
-      icon={<Pencil />}
-      variant="secondary"
-      size="sm"
-      title="Edit project"
-    >
+    <FormDialog label="Edit project" icon={<Pencil />} variant="secondary" title="Edit project">
       {(close) => <EditProjectForm project={project} onDone={close} />}
     </FormDialog>
   );

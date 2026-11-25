@@ -3,9 +3,8 @@ export { Input, Textarea, Select, Checkbox, Label, Field, FormMessage } from './
 export { Card, CardHeader, CardTitle, CardBody, Section } from './Card';
 export { TableFrame, Table, THead, TBody, TR, TH, TD } from './Table';
 export { Badge, StatusDot, Mono } from './Badge';
-export { VisibilityGauge, ClientVisibleGauge, VISIBILITY_LABELS } from './VisibilityGauge';
 export { EmptyState } from './EmptyState';
-export { PageHeader, type Crumb } from './PageHeader';
+export { PageHeader } from './PageHeader';
 export { Skeleton, SkeletonRows } from './Skeleton';
 export { Menu, MenuItem, MenuSeparator, MenuLabel } from './Menu';
 export { Dialog } from './Dialog';

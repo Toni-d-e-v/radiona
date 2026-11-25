@@ -69,7 +69,7 @@ export default async function ProjectLayout({
       <div className="flex min-h-full flex-col">
         <div className="mb-[var(--section-gap)] flex flex-col gap-3">
           <div className="flex flex-wrap items-center gap-3">
-            <h1 className="min-w-0 truncate text-h2 text-ink">{project.name}</h1>
+            <h1 className="min-w-0 text-h2 text-ink [overflow-wrap:anywhere]">{project.name}</h1>
             <StatusDot tone={projectStatusTone(project.status)} className="shrink-0 text-meta">
               {projectStatusLabel(project.status)}
             </StatusDot>

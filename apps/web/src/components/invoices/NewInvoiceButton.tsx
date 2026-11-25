@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { Plus, X } from 'lucide-react';
-import { CURRENCIES } from '@radiona/shared';
+import { CURRENCIES, computeTotals, formatMoney, lineAmountCents } from '@radiona/shared';
 import { createManualInvoiceAction } from '@/server/invoice-actions';
 import { Button, Field, FormMessage, Input, Select, Textarea } from '@/components/ui';
 import { FormDialog } from '@/components/ui/FormDialog';
@@ -44,8 +44,16 @@ function NewInvoiceForm({
   const setLine = (key: number, patch: Partial<Line>) =>
     setLines((current) => current.map((line) => (line.key === key ? { ...line, ...patch } : line)));
 
+  // Same math the server uses, so the preview can't disagree with the invoice.
+  const totals = computeTotals(
+    lines.map((line) =>
+      lineAmountCents(Number(line.quantity) || 0, Math.round((Number(line.unit) || 0) * 100)),
+    ),
+    Number(head.tax) || 0,
+  );
+
   return (
-    <form {...form} className="flex max-h-[70vh] flex-col gap-3 overflow-y-auto">
+    <form {...form} className="flex flex-col gap-4">
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label="Client">
           <Select
@@ -92,8 +100,14 @@ function NewInvoiceForm({
       </div>
 
       {lines.map((line, index) => (
-        <div key={line.key} className="grid grid-cols-[1fr_4.5rem_6rem_2rem] items-end gap-2">
-          <Field label={index === 0 ? 'Description' : undefined}>
+        <div
+          key={line.key}
+          className="grid grid-cols-[4.5rem_1fr_2rem] items-end gap-2 sm:grid-cols-[1fr_4.5rem_7rem_2rem]"
+        >
+          <Field
+            label={index === 0 ? 'Description' : undefined}
+            className="col-span-3 sm:col-span-1"
+          >
             <Input
               name="lineDescription"
               aria-label="Line description"
@@ -174,7 +188,13 @@ function NewInvoiceForm({
         />
       </Field>
       <FormMessage error={state.error} />
-      <div className="flex justify-end">
+      <div className="sticky -bottom-4 -mx-4 -mb-4 flex items-center justify-between gap-3 border-t border-line bg-surface-raised px-4 py-3">
+        <p className="text-ui text-ink-muted">
+          Total{' '}
+          <span className="ml-1 tabular text-h3 text-ink">
+            {formatMoney(totals.totalCents, head.currency)}
+          </span>
+        </p>
         <Button type="submit" variant="primary" disabled={pending}>
           {pending ? 'Creating…' : 'Create draft'}
         </Button>
@@ -188,7 +208,12 @@ export function NewInvoiceButton(props: {
   currency: string;
 }) {
   return (
-    <FormDialog label="New invoice" icon={<Plus />} title="New invoice">
+    <FormDialog
+      label="New invoice"
+      icon={<Plus />}
+      title="New invoice"
+      className="w-[min(42rem,calc(100vw-2rem))]"
+    >
       {() => <NewInvoiceForm {...props} />}
     </FormDialog>
   );

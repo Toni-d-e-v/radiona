@@ -43,7 +43,7 @@ export async function saveTemplateAction(
     description: parsed.data.description || undefined,
     createdBy: actor.id,
   });
-  revalidatePath('/settings/templates');
+  revalidatePath('/templates');
   return { ok: true, message: 'Template saved.' };
 }
 
@@ -93,6 +93,6 @@ export async function deleteTemplateAction(
   const template = await getTemplateById(String(formData.get('templateId')));
   if (!template || template.orgId !== actor.orgId) return { error: 'Template not found.' };
   await deleteTemplate(template.id);
-  revalidatePath('/settings/templates');
+  revalidatePath('/templates');
   return { ok: true, message: 'Template deleted.' };
 }

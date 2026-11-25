@@ -18,7 +18,7 @@ export function CardHeader({ className, ...props }: React.HTMLAttributes<HTMLDiv
 }
 
 export function CardTitle({ className, ...props }: React.HTMLAttributes<HTMLHeadingElement>) {
-  return <h2 className={cn('text-[0.8125rem] font-semibold text-ink', className)} {...props} />;
+  return <h2 className={cn('text-ui font-semibold text-ink', className)} {...props} />;
 }
 
 export function CardBody({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
@@ -38,16 +38,10 @@ export function Section({
   className?: string;
 }) {
   return (
-    <section className={cn('flex flex-col gap-3', className)}>
+    <section className={cn('flex min-w-0 flex-col gap-3', className)}>
       {title || action ? (
         <div className="flex items-center justify-between gap-3">
-          {title ? (
-            <h2 className="text-[0.6875rem] font-semibold uppercase tracking-[0.08em] text-ink-subtle">
-              {title}
-            </h2>
-          ) : (
-            <span />
-          )}
+          {title ? <h2 className="text-ui font-semibold text-ink">{title}</h2> : <span />}
           {action}
         </div>
       ) : null}

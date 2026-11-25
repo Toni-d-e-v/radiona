@@ -1,5 +1,6 @@
 'use client';
 
+import { useState } from 'react';
 import { CURRENCIES } from '@radiona/shared';
 import {
   sendTestEmailAction,
@@ -14,11 +15,14 @@ import { formDataOf, useAction } from '@/lib/use-action';
 import { useFormAction } from '@/lib/use-form-action';
 import { useRefreshOnSuccess } from '@/lib/use-refresh-on-success';
 
+/** The shipped accent (`--accent`), as the hex a color input needs. */
+const DEFAULT_ACCENT = '#4f46e5';
+
 function Save({ pending }: { pending: boolean }) {
   return (
     <div>
       <Button type="submit" variant="primary" disabled={pending}>
-        {pending ? 'Saving…' : 'Save'}
+        {pending ? 'Saving…' : 'Save changes'}
       </Button>
     </div>
   );
@@ -55,19 +59,45 @@ export function BrandingForm({
   brandDomain: string;
 }) {
   const [state, form, pending] = useFormAction(updateBrandingAction);
+  const [color, setColor] = useState(primaryColor);
+  const [logo, setLogo] = useState(logoUrl);
   useRefreshOnSuccess(state);
   return (
     <form {...form} className="flex flex-col gap-4">
       <Field label="Logo URL" hint="Shown in the client portal.">
-        <Input name="logoUrl" defaultValue={logoUrl} key={logoUrl} placeholder="https://…" />
-      </Field>
-      <Field label="Accent color" hint="Hex, used in the portal and on public pages.">
         <Input
-          name="primaryColor"
-          defaultValue={primaryColor}
-          key={primaryColor}
-          placeholder="#4f46e5"
+          name="logoUrl"
+          value={logo}
+          onChange={(event) => setLogo(event.target.value)}
+          placeholder="https://…"
         />
+        {/^https?:\/\//.test(logo) ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={logo}
+            alt="Logo preview"
+            className="mt-1 h-8 w-auto self-start object-contain"
+          />
+        ) : null}
+      </Field>
+      <Field label="Accent color" hint="Used in the portal and on public pages.">
+        <span className="flex items-center gap-2">
+          {/* Picker and text edit the same value; only the text field is submitted. */}
+          <input
+            type="color"
+            aria-label="Pick accent color"
+            value={/^#[0-9a-f]{6}$/i.test(color) ? color : DEFAULT_ACCENT}
+            onChange={(event) => setColor(event.target.value)}
+            className="size-8 shrink-0 cursor-pointer rounded border border-line-strong bg-transparent p-0.5"
+          />
+          <Input
+            name="primaryColor"
+            value={color}
+            onChange={(event) => setColor(event.target.value)}
+            placeholder={DEFAULT_ACCENT}
+            className="w-32"
+          />
+        </span>
       </Field>
       <Field
         label="Brand domain"
@@ -105,7 +135,7 @@ export function SmtpForm({
     <div className="flex flex-col gap-6">
       <form {...form} className="flex flex-col gap-4">
         <div className="grid gap-3 sm:grid-cols-[1fr_7rem]">
-          <Field label="Host" hint="Blank uses the server’s SMTP_* environment.">
+          <Field label="Host" hint="Leave blank to use the server’s own mail settings.">
             <Input name="host" defaultValue={host} key={host} placeholder="smtp.example.com" />
           </Field>
           <Field label="Port">
@@ -132,7 +162,11 @@ export function SmtpForm({
         <FormMessage error={state.error} />
         <Save pending={pending} />
       </form>
-      <ActionForm action={sendTestEmailAction}>
+      <ActionForm
+        action={sendTestEmailAction}
+        className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-5"
+      >
+        <p className="text-meta text-ink-muted">Save first, then check that mail arrives.</p>
         <Button type="submit">Send a test email to me</Button>
       </ActionForm>
     </div>

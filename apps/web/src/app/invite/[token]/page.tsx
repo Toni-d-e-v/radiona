@@ -19,7 +19,7 @@ export default async function InvitePage({ params }: { params: Promise<{ token: 
         title="This invitation isn’t usable"
         subtitle="The link is invalid, already used, or past its expiry date. Ask whoever invited you to send a new one."
         footer={
-          <Link className="text-accent hover:underline" href="/login">
+          <Link className="text-accent-ink hover:underline" href="/login">
             Go to sign in
           </Link>
         }

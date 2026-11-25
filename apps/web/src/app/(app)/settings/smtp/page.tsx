@@ -1,7 +1,7 @@
 import { redirect } from 'next/navigation';
 import { getOrgSettings } from '@radiona/db';
 import { SmtpForm } from '@/components/settings/forms';
-import { AppPage, Card, PageHeader } from '@/components/ui';
+import { AppPage, Card } from '@/components/ui';
 import { canAccess } from '@radiona/shared';
 import { requireStaff } from '@/lib/guards';
 
@@ -16,15 +16,10 @@ export default async function SettingsPage() {
 
   return (
     <AppPage width="prose">
-      <PageHeader
-        title="Email"
-        meta={
-          <span className="text-ink-muted">
-            Outgoing mail server for invitations and notifications
-          </span>
-        }
-      />
-      <Card className="p-4">
+      <p className="text-ui text-ink-muted">
+        The mail server that sends invitations and notifications.
+      </p>
+      <Card className="p-5">
         <SmtpForm
           host={settings?.smtpHost ?? ''}
           port={settings?.smtpPort ?? 587}

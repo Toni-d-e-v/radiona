@@ -43,6 +43,7 @@ export function DataGrid<T>({
   rows,
   columns,
   rowKey,
+  rowLabel,
   onRowClick,
   selection,
   onSelectionChange,
@@ -56,6 +57,8 @@ export function DataGrid<T>({
   rows: T[];
   columns: Column<T>[];
   rowKey: (row: T) => string;
+  /** Names a row for its checkbox. */
+  rowLabel?: (row: T) => string;
   onRowClick?: (row: T) => void;
   /** Presence of a Set turns selection on. */
   selection?: Set<string>;
@@ -71,7 +74,6 @@ export function DataGrid<T>({
   const gridId = useId();
   const [focusedRow, setFocusedRow] = useState<string | null>(null);
   const selectable = Boolean(selection && onSelectionChange);
-  const visible = columns.filter((column) => column.mobile !== 'hide' || true);
 
   if (loading) {
     return (
@@ -90,7 +92,7 @@ export function DataGrid<T>({
   }
 
   if (rows.length === 0) {
-    return <div className="rounded-lg border border-line bg-surface">{empty}</div>;
+    return <>{empty}</>;
   }
 
   const allSelected = selectable && rows.every((row) => selection!.has(rowKey(row)));
@@ -169,7 +171,7 @@ export function DataGrid<T>({
                   />
                 </th>
               ) : null}
-              {visible.map((column) => (
+              {columns.map((column) => (
                 <th
                   key={column.key}
                   scope="col"
@@ -184,7 +186,7 @@ export function DataGrid<T>({
                         : undefined
                   }
                   className={cn(
-                    'px-3 py-2 text-label uppercase text-ink-subtle',
+                    'whitespace-nowrap px-3 py-2.5 text-label text-ink-subtle',
                     column.align === 'right' ? 'text-right' : 'text-left',
                     column.hideBelow ? HIDE_BELOW[column.hideBelow] : null,
                   )}
@@ -213,11 +215,11 @@ export function DataGrid<T>({
                       <Checkbox
                         checked={selected}
                         onChange={() => toggleRow(id)}
-                        aria-label={`Select row`}
+                        aria-label={rowLabel ? `Select ${rowLabel(row)}` : 'Select row'}
                       />
                     </td>
                   ) : null}
-                  {visible.map((column, index) => {
+                  {columns.map((column, index) => {
                     const content = column.cell(row);
                     // Only the first column activates the row, so clicking an
                     // inline editor in any other cell can't also open the panel.
@@ -226,7 +228,10 @@ export function DataGrid<T>({
                       <td
                         key={column.key}
                         className={cn(
-                          'px-3 py-1.5 align-middle text-ink',
+                          'px-3 py-2 align-middle text-ink',
+                          // The primary column takes the slack and truncates; the
+                          // rest keep their natural width and never wrap.
+                          index === 0 ? 'w-full max-w-0' : 'whitespace-nowrap',
                           column.align === 'right' ? 'text-right' : 'text-left',
                           column.hideBelow ? HIDE_BELOW[column.hideBelow] : null,
                         )}
@@ -235,7 +240,7 @@ export function DataGrid<T>({
                           <button
                             type="button"
                             onClick={() => onRowClick(row)}
-                            className="block w-full truncate text-left hover:text-accent"
+                            className="block w-full truncate text-left hover:text-accent-ink"
                           >
                             {content}
                           </button>
@@ -264,7 +269,7 @@ export function DataGrid<T>({
                 <button
                   type="button"
                   onClick={() => onRowClick(row)}
-                  className="block w-full text-left text-ui font-medium text-ink"
+                  className="block w-full text-left text-ui font-medium text-ink [overflow-wrap:anywhere] [&_*]:whitespace-normal"
                 >
                   {primary.cell(row)}
                 </button>
@@ -272,7 +277,7 @@ export function DataGrid<T>({
                 <div className="text-ui font-medium text-ink">{primary.cell(row)}</div>
               )}
               {metas.length > 0 ? (
-                <div className="mt-2 flex flex-wrap items-center gap-2">
+                <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
                   {metas.map((column) => (
                     <span key={column.key}>{column.cell(row)}</span>
                   ))}

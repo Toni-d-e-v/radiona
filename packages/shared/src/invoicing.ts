@@ -28,8 +28,17 @@ export function computeTotals(lineAmountsCents: number[], taxRatePercent: number
 
 /** Format cents as a currency string (display only). */
 export function formatMoney(cents: number, currency = 'USD'): string {
-  const value = (cents / 100).toFixed(2);
-  return `${currency} ${value}`;
+  const amount = cents / 100;
+  try {
+    return new Intl.NumberFormat('en', { style: 'currency', currency }).format(amount);
+  } catch {
+    // Not an ISO code. Never let one bad row take down a page of invoices.
+    const value = amount.toLocaleString('en', {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    });
+    return `${currency} ${value}`;
+  }
 }
 
 /** Next per-org invoice number, zero-padded (e.g. INV-0001). */

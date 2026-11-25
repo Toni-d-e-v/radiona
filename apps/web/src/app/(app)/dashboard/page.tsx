@@ -53,7 +53,7 @@ export default async function HomePage() {
       />
 
       {/* What needs me, before what exists. */}
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Metric
           href="/dashboard/tasks"
           icon={CheckSquare}
@@ -99,9 +99,9 @@ export default async function HomePage() {
                   <li key={task.id}>
                     <Link
                       href={`/projects/${task.projectId}/tasks?task=${task.id}`}
-                      className="flex items-center justify-between gap-3 px-4 py-2 text-ui transition-colors hover:bg-surface-sunken"
+                      className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 py-2.5 text-ui transition-colors hover:bg-surface-sunken"
                     >
-                      <span className="min-w-0">
+                      <span className="min-w-0 flex-1 basis-48">
                         <span className="block truncate text-ink">{task.title}</span>
                         <span className="block truncate text-meta text-ink-muted">
                           {task.projectName}
@@ -125,34 +125,29 @@ export default async function HomePage() {
         title="Projects"
         action={
           projects.length > 0 ? (
-            <Link href="/clients" className="text-meta text-accent hover:underline">
+            <Link href="/clients" className="text-meta text-accent-ink hover:underline">
               All clients
             </Link>
           ) : null
         }
       >
         {projects.length === 0 ? (
-          <Card>
-            <EmptyState
-              icon={FolderOpen}
-              title="No projects yet"
-              description="Create a client, then add a project under it — the + beside Clients in the sidebar does both."
-            />
-          </Card>
+          <EmptyState
+            icon={FolderOpen}
+            title="No projects yet"
+            description="Create a client, then add a project under it — the + beside Clients in the sidebar does both."
+          />
         ) : (
-          <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {projects.slice(0, 6).map((project) => (
-              <li key={project.id}>
+              <li key={project.id} className="min-w-0">
                 <Link
                   href={`/projects/${project.id}`}
-                  className="flex h-full flex-col gap-1 rounded-lg border border-line bg-surface p-3 transition-colors hover:border-line-strong hover:bg-surface-sunken"
+                  className="flex h-full flex-col gap-1 rounded-lg border border-line bg-surface p-4 transition-colors hover:border-line-strong hover:bg-surface-sunken"
                 >
-                  <span className="truncate font-medium text-ink">{project.name}</span>
+                  <span className="truncate text-ui font-medium text-ink">{project.name}</span>
                   <span className="truncate text-meta text-ink-muted">{project.clientName}</span>
-                  <StatusDot
-                    tone={projectStatusTone(project.status)}
-                    className="mt-2 text-[0.6875rem]"
-                  >
+                  <StatusDot tone={projectStatusTone(project.status)} className="mt-2 text-meta">
                     {projectStatusLabel(project.status)}
                   </StatusDot>
                 </Link>

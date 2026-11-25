@@ -42,7 +42,7 @@ export default async function PortalHome() {
                     {project.clientName}
                   </span>
                 </span>
-                <ArrowRight className="size-4 shrink-0 text-ink-subtle transition-transform group-hover:translate-x-0.5 group-hover:text-accent" />
+                <ArrowRight className="size-4 shrink-0 text-ink-subtle transition-transform group-hover:translate-x-0.5 group-hover:text-accent-ink" />
               </Link>
             </li>
           ))}

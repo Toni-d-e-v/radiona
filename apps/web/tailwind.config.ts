@@ -30,6 +30,7 @@ const config: Config = {
           DEFAULT: 'hsl(var(--accent) / <alpha-value>)',
           fg: 'hsl(var(--accent-fg) / <alpha-value>)',
           weak: 'hsl(var(--accent-weak) / <alpha-value>)',
+          ink: 'hsl(var(--accent-ink) / <alpha-value>)',
         },
         ok: 'hsl(var(--ok) / <alpha-value>)',
         warn: 'hsl(var(--warn) / <alpha-value>)',
@@ -41,6 +42,8 @@ const config: Config = {
           client: 'hsl(var(--vis-client) / <alpha-value>)',
           public: 'hsl(var(--vis-public) / <alpha-value>)',
         },
+        // Behind modals. Never the ink token: that is near-white in dark mode.
+        scrim: 'hsl(var(--scrim) / <alpha-value>)',
         ring: 'hsl(var(--ring) / <alpha-value>)',
       },
       fontFamily: {
@@ -54,12 +57,12 @@ const config: Config = {
       // Each step bakes in its line-height / weight / tracking (brief's table).
       fontSize: {
         title: ['2.5rem', { lineHeight: '1.15', letterSpacing: '-0.02em', fontWeight: '700' }],
-        h2: ['1.25rem', { lineHeight: '1.3', fontWeight: '600' }],
+        h2: ['1.375rem', { lineHeight: '1.3', letterSpacing: '-0.01em', fontWeight: '600' }],
         h3: ['1rem', { lineHeight: '1.4', fontWeight: '600' }],
         body: ['0.9375rem', { lineHeight: '1.6' }],
         ui: ['0.875rem', { lineHeight: '1.45' }],
-        meta: ['0.75rem', { lineHeight: '1.4', letterSpacing: '0.02em', fontWeight: '500' }],
-        label: ['0.6875rem', { lineHeight: '1.4', letterSpacing: '0.06em', fontWeight: '600' }],
+        meta: ['0.8125rem', { lineHeight: '1.45' }],
+        label: ['0.75rem', { lineHeight: '1.4', fontWeight: '500' }],
       },
       borderRadius: {
         lg: 'calc(var(--radius) + 2px)',

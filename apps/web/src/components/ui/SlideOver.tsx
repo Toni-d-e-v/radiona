@@ -52,10 +52,7 @@ export function SlideOver({
       // the panel, which is the whole point of a slide-over.
       modal={false}
       backdrop={
-        <div
-          onClick={close}
-          className="fixed inset-0 z-40 animate-fade-in bg-ink/20 backdrop-blur-[1px] md:hidden"
-        />
+        <div onClick={close} className="fixed inset-0 z-40 animate-fade-in bg-scrim/60 md:hidden" />
       }
       className={cn(
         'fixed inset-y-0 right-0 z-50 flex w-full flex-col border-l border-line bg-surface shadow-pop',

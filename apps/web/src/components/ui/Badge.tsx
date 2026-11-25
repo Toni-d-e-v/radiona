@@ -4,11 +4,11 @@ type Tone = 'neutral' | 'accent' | 'ok' | 'warn' | 'danger' | 'info';
 
 const tones: Record<Tone, string> = {
   neutral: 'bg-surface-sunken text-ink-muted',
-  accent: 'bg-accent-weak text-accent',
-  ok: 'bg-ok/12 text-ok',
-  warn: 'bg-warn/12 text-warn',
-  danger: 'bg-danger/12 text-danger',
-  info: 'bg-info/12 text-info',
+  accent: 'bg-accent-weak text-accent-ink',
+  ok: 'bg-ok/15 text-ok',
+  warn: 'bg-warn/15 text-warn',
+  danger: 'bg-danger/15 text-danger',
+  info: 'bg-info/15 text-info',
 };
 
 export function Badge({
@@ -19,7 +19,7 @@ export function Badge({
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1 rounded-sm px-2 py-0.5 text-label font-medium tracking-normal',
+        'inline-flex items-center gap-1 whitespace-nowrap rounded-sm px-2 py-0.5 text-label',
         tones[tone],
         className,
       )}

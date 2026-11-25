@@ -7,11 +7,12 @@ import {
   Activity,
   CircleDot,
   Clock,
+  House,
   Inbox,
-  Landmark,
   LibraryBig,
   Menu as MenuIcon,
   PanelLeftClose,
+  Receipt,
   Search,
   Settings,
   X,
@@ -147,7 +148,7 @@ export function Rail({ data, userSlot }: { data: RailData; userSlot: React.React
     <>
       <aside
         className={cn(
-          'hidden shrink-0 border-r border-line bg-surface lg:flex lg:flex-col',
+          'sticky top-0 hidden h-dvh shrink-0 border-r border-line bg-surface lg:flex lg:flex-col',
           collapsed ? 'lg:hidden' : 'w-60',
         )}
       >
@@ -160,7 +161,7 @@ export function Rail({ data, userSlot }: { data: RailData; userSlot: React.React
             type="button"
             aria-label="Close navigation"
             onClick={() => setDrawerOpen(false)}
-            className="absolute inset-0 animate-fade-in bg-ink/25"
+            className="absolute inset-0 animate-fade-in bg-scrim/60"
           />
           <div className="absolute inset-y-0 left-0 flex w-72 animate-fade-in flex-col border-r border-line bg-surface">
             <RailBody
@@ -238,6 +239,13 @@ function RailBody({
           </Link>
 
           <NavRow
+            href="/dashboard"
+            icon={House}
+            label="Home"
+            active={pathname === '/dashboard'}
+            onNavigate={onNavigate}
+          />
+          <NavRow
             href="/notifications"
             icon={Inbox}
             label="Inbox"
@@ -253,25 +261,34 @@ function RailBody({
             onNavigate={onNavigate}
           />
           {data.showFinance ? (
-            <NavRow
-              href="/invoices"
-              icon={Landmark}
-              label="Finance"
-              active={pathname.startsWith('/invoices')}
-              onNavigate={onNavigate}
-            />
-          ) : null}
-          {data.showFinance ? (
-            <NavRow
-              href="/dashboard/time"
-              icon={Clock}
-              label="Time report"
-              active={pathname === '/dashboard/time'}
-              onNavigate={onNavigate}
-            />
+            <>
+              <p className="mt-4 px-2 pb-1 text-label text-ink-subtle">Finance</p>
+              <NavRow
+                href="/invoices"
+                icon={Receipt}
+                label="Invoices"
+                active={pathname.startsWith('/invoices')}
+                onNavigate={onNavigate}
+              />
+              <NavRow
+                href="/dashboard/time"
+                icon={Clock}
+                label="Time report"
+                active={pathname === '/dashboard/time'}
+                onNavigate={onNavigate}
+              />
+            </>
           ) : null}
           {data.showSettings ? (
             <>
+              <p className="mt-4 px-2 pb-1 text-label text-ink-subtle">Workspace</p>
+              <NavRow
+                href="/templates"
+                icon={LibraryBig}
+                label="Templates"
+                active={pathname.startsWith('/templates')}
+                onNavigate={onNavigate}
+              />
               <NavRow
                 href="/dashboard/activity"
                 icon={Activity}
@@ -280,10 +297,10 @@ function RailBody({
                 onNavigate={onNavigate}
               />
               <NavRow
-                href="/settings/templates"
-                icon={LibraryBig}
-                label="Templates"
-                active={pathname === '/settings/templates'}
+                href="/settings/organization"
+                icon={Settings}
+                label="Settings"
+                active={pathname.startsWith('/settings')}
                 onNavigate={onNavigate}
               />
             </>
@@ -296,7 +313,7 @@ function RailBody({
             <Link
               href="/clients"
               onClick={onNavigate}
-              className="text-label uppercase text-ink-subtle transition-colors hover:text-ink"
+              className="text-label text-ink-subtle transition-colors hover:text-ink"
             >
               Clients
             </Link>
@@ -315,16 +332,6 @@ function RailBody({
         <TimerWidget timer={data.timer} />
         <div className={cn('flex items-center gap-1', data.timer && 'mt-2')}>
           <div className="min-w-0 flex-1">{userSlot}</div>
-          {data.showSettings ? (
-            <Link
-              href="/settings/organization"
-              onClick={onNavigate}
-              aria-label="Settings"
-              className="rounded p-1.5 text-ink-subtle transition-colors hover:bg-surface-sunken hover:text-ink"
-            >
-              <Settings className="size-4" aria-hidden />
-            </Link>
-          ) : null}
         </div>
       </div>
     </div>

@@ -115,9 +115,7 @@ function CreateModal({
     <Ariakit.Dialog
       open
       onClose={onClose}
-      backdrop={
-        <div className="fixed inset-0 z-40 animate-fade-in bg-ink/25 backdrop-blur-[1px]" />
-      }
+      backdrop={<div className="fixed inset-0 z-40 animate-fade-in bg-scrim/60" />}
       className={cn(
         'fixed left-1/2 top-1/2 z-50 w-[min(34rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2',
         'animate-pop-in rounded-lg border border-line bg-surface-raised shadow-pop',

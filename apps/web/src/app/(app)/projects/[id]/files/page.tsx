@@ -13,7 +13,7 @@ export default async function ProjectFilesPage({ params }: { params: Promise<{ i
   const files = canWrite ? all : all.filter((file) => file.clientVisible);
 
   return (
-    <AppPage width="prose">
+    <AppPage className="max-w-[60rem]">
       <Attachments projectId={project.id} files={files} canUpload={canWrite} />
     </AppPage>
   );

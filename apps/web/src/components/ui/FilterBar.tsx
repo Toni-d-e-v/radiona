@@ -80,10 +80,10 @@ export function FilterSelect({
         <button
           type="button"
           className={cn(
-            'inline-flex h-7 items-center gap-1.5 rounded border px-2 text-ui transition-colors',
+            'inline-flex h-8 items-center gap-1.5 rounded border px-2.5 text-ui transition-colors',
             selected
               ? 'border-accent/40 bg-accent-weak text-ink'
-              : 'border-line bg-surface text-ink-muted hover:border-line-strong hover:text-ink',
+              : 'border-line-strong bg-surface text-ink-muted hover:border-line-strong hover:text-ink',
           )}
         >
           <span className="text-ink-subtle">{label}</span>
@@ -95,12 +95,14 @@ export function FilterSelect({
       <MenuLabel>{label}</MenuLabel>
       <MenuItem onClick={() => state.set(param, null)}>
         <span className="flex-1">{anyLabel}</span>
-        {!selected ? <Check className="size-3.5 text-accent" aria-hidden /> : null}
+        {!selected ? <Check className="size-3.5 text-accent-ink" aria-hidden /> : null}
       </MenuItem>
       {options.map((option) => (
         <MenuItem key={option.value} onClick={() => state.set(param, option.value)}>
           <span className="flex-1 truncate">{option.label}</span>
-          {option.value === current ? <Check className="size-3.5 text-accent" aria-hidden /> : null}
+          {option.value === current ? (
+            <Check className="size-3.5 text-accent-ink" aria-hidden />
+          ) : null}
         </MenuItem>
       ))}
     </Menu>
@@ -141,7 +143,7 @@ export function FilterBar({
           <button
             type="button"
             onClick={() => state.clear(params)}
-            className="inline-flex h-7 items-center gap-1 rounded px-1.5 text-ui text-ink-muted transition-colors hover:bg-surface-sunken hover:text-ink"
+            className="inline-flex h-8 items-center gap-1 rounded px-1.5 text-ui text-ink-muted transition-colors hover:bg-surface-sunken hover:text-ink"
           >
             <X className="size-3.5" aria-hidden />
             Clear

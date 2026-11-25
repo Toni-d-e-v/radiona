@@ -178,13 +178,13 @@ export function RailTree({
                   <Building2
                     className={cn(
                       'size-3.5 shrink-0',
-                      onClientPage ? 'text-accent' : 'text-ink-subtle',
+                      onClientPage ? 'text-accent-ink' : 'text-ink-subtle',
                     )}
                     aria-hidden
                   />
                   <span className="min-w-0 flex-1 truncate">{client.name}</span>
                   {client.projects.length > 0 ? (
-                    <span className="shrink-0 text-[0.625rem] tabular text-ink-subtle">
+                    <span className="shrink-0 text-label tabular text-ink-subtle">
                       {client.projects.length}
                     </span>
                   ) : null}
@@ -334,7 +334,7 @@ function DocTree({
   return (
     <div className="pl-3">
       <div className="flex items-center justify-between pl-2 pr-1 pt-1">
-        <p className="text-label uppercase text-ink-subtle">Documents</p>
+        <p className="text-label text-ink-subtle">Documents</p>
         {canWrite ? <NewDocButton projectId={projectId} /> : null}
       </div>
 

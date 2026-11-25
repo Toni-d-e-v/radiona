@@ -1,14 +1,14 @@
 import { cn } from '@/lib/cn';
 
 const SIZES = {
-  sm: 'size-5 text-[0.625rem]',
-  md: 'size-6 text-[0.6875rem]',
+  sm: 'size-5 text-label',
+  md: 'size-6 text-label',
   lg: 'size-8 text-meta',
 } as const;
 
 /** Deterministic tint per person, so the same face keeps the same colour. */
 const TINTS = [
-  'bg-accent-weak text-accent',
+  'bg-accent-weak text-accent-ink',
   'bg-ok/15 text-ok',
   'bg-info/15 text-info',
   'bg-warn/15 text-warn',

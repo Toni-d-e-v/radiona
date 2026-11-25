@@ -46,11 +46,11 @@ function EditableCell({
         <button
           type="button"
           aria-label={label}
-          className="group inline-flex max-w-full items-center gap-1 rounded px-1 py-0.5 text-left transition-colors hover:bg-surface-sunken"
+          className="group -ml-1 inline-flex max-w-[12rem] items-center gap-1 rounded px-1 py-0.5 text-left transition-colors hover:bg-surface-sunken"
         >
           {display}
           <ChevronDown
-            className="size-3 shrink-0 text-ink-subtle opacity-0 transition-opacity group-hover:opacity-100"
+            className="size-3 shrink-0 text-ink-subtle opacity-0 transition-opacity group-hover:opacity-100 max-sm:hidden"
             aria-hidden
           />
         </button>
@@ -80,7 +80,7 @@ function Option({
       )}
     >
       <span className="min-w-0 flex-1">{children}</span>
-      {selected ? <Check className="size-3.5 shrink-0 text-accent" aria-hidden /> : null}
+      {selected ? <Check className="size-3.5 shrink-0 text-accent-ink" aria-hidden /> : null}
     </button>
   );
 }

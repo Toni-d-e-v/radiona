@@ -1,7 +1,7 @@
 import { redirect } from 'next/navigation';
 import { getOrganizationById } from '@radiona/db';
 import { BrandingForm } from '@/components/settings/forms';
-import { AppPage, Card, PageHeader } from '@/components/ui';
+import { AppPage, Card } from '@/components/ui';
 import { canAccess } from '@radiona/shared';
 import { requireStaff } from '@/lib/guards';
 
@@ -15,11 +15,8 @@ export default async function SettingsPage() {
 
   return (
     <AppPage width="prose">
-      <PageHeader
-        title="Branding"
-        meta={<span className="text-ink-muted">How clients see you</span>}
-      />
-      <Card className="p-4">
+      <p className="text-ui text-ink-muted">How the client portal and public pages look.</p>
+      <Card className="p-5">
         <BrandingForm
           logoUrl={org?.logoUrl ?? ''}
           primaryColor={org?.primaryColor ?? ''}

@@ -2,6 +2,7 @@ import 'server-only';
 import { join } from 'node:path';
 import PDFDocument from 'pdfkit';
 import { formatMoney } from '@radiona/shared';
+import { formatDay, invoiceStatusLabel } from '@/lib/status';
 import type { InvoiceLineItemRow, InvoiceRow } from '@radiona/db';
 
 const FONT_PATH = join(process.cwd(), 'assets/DejaVuSans.ttf');
@@ -28,8 +29,8 @@ export function generateInvoicePdf(
     doc.fontSize(14).text(`Invoice ${invoice.number}`);
     doc.fontSize(10).fillColor('#555');
     doc.text(`Bill to: ${invoice.clientName}`);
-    doc.text(`Issue date: ${invoice.issueDate}   Due: ${invoice.dueDate}`);
-    doc.text(`Status: ${invoice.status}`);
+    doc.text(`Issue date: ${formatDay(invoice.issueDate)}   Due: ${formatDay(invoice.dueDate)}`);
+    doc.text(`Status: ${invoiceStatusLabel(invoice.status)}`);
     doc.fillColor('#000');
     doc.moveDown();
 
@@ -65,7 +66,7 @@ export function generateInvoicePdf(
     for (const item of items) {
       row([
         item.description,
-        String(item.quantity),
+        String(Number(item.quantity)),
         money(item.unitAmountCents),
         money(item.amountCents),
       ]);

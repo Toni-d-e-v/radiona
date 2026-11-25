@@ -3,7 +3,7 @@
 import { Archive, Check, MoreHorizontal } from 'lucide-react';
 import type { Visibility } from '@radiona/shared';
 import { archivePageAction, setVisibilityAction } from '@/server/page-actions';
-import { ActionMenuItem, Button, Menu, MenuLabel, VisibilityGauge } from '@/components/ui';
+import { ActionMenuItem, Button, Menu, MenuLabel, VisibilityChip } from '@/components/ui';
 
 const LEVELS: Visibility[] = ['private', 'internal', 'client', 'public'];
 
@@ -29,7 +29,7 @@ export function PageActions({
       <Menu
         trigger={
           <Button type="button" variant="ghost" size="sm">
-            <VisibilityGauge visibility={visibility} />
+            <VisibilityChip visibility={visibility} />
           </Button>
         }
       >
@@ -40,12 +40,12 @@ export function PageActions({
             action={setVisibilityAction}
             fields={{ pageId, visibility: level }}
           >
-            <VisibilityGauge visibility={level} showLabel={false} />
+            <VisibilityChip visibility={level} compact />
             <span className="flex-1">
               <span className="block capitalize">{level}</span>
-              <span className="block text-[0.6875rem] text-ink-subtle">{DESCRIPTIONS[level]}</span>
+              <span className="block text-label text-ink-subtle">{DESCRIPTIONS[level]}</span>
             </span>
-            {level === visibility ? <Check className="size-3.5 text-accent" /> : null}
+            {level === visibility ? <Check className="size-3.5 text-accent-ink" /> : null}
           </ActionMenuItem>
         ))}
       </Menu>

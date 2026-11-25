@@ -22,13 +22,26 @@ export function Breadcrumbs({ crumbs, className }: { crumbs: Crumb[]; className?
 
   return (
     <nav aria-label="Breadcrumb" className={cn('min-w-0', className)}>
-      <ol className="flex items-center gap-0.5 text-ui">
+      <ol className="flex min-w-0 items-center gap-0.5 text-ui">
         {crumbs.map((crumb, index) => {
           const last = index === crumbs.length - 1;
           return (
-            <li key={`${crumb.label}-${index}`} className="flex min-w-0 items-center gap-0.5">
+            <li
+              key={`${crumb.label}-${index}`}
+              className={cn(
+                'min-w-0 items-center gap-0.5',
+                // A phone has room for where you are and one step up.
+                index < crumbs.length - 2 ? 'hidden sm:flex' : 'flex',
+              )}
+            >
               {index > 0 ? (
-                <ChevronRight className="size-3 shrink-0 text-ink-subtle" aria-hidden />
+                <ChevronRight
+                  className={cn(
+                    'size-3 shrink-0 text-ink-subtle',
+                    index === crumbs.length - 2 && 'hidden sm:block',
+                  )}
+                  aria-hidden
+                />
               ) : null}
               {crumb.href && !last ? (
                 <Link

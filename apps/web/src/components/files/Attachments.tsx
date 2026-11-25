@@ -3,7 +3,7 @@
 import { useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Download, Paperclip, Trash2, Upload } from 'lucide-react';
-import { Button, Card, Section } from '@/components/ui';
+import { Badge, Button, Card, EmptyState, Section } from '@/components/ui';
 import { ActionForm } from '@/components/ui/ActionForm';
 import { deleteFileAction, setFileVisibilityAction } from '@/server/file-actions';
 
@@ -85,24 +85,26 @@ export function Attachments({
       }
     >
       {files.length === 0 ? (
-        <p className="flex items-center gap-2 text-xs text-ink-muted">
-          <Paperclip className="size-3.5" />
-          No files attached to this project yet.
-        </p>
+        <EmptyState
+          icon={Paperclip}
+          title="No files yet"
+          description="Files are internal until you share them with the client. 25 MB each."
+        />
       ) : (
         <Card>
           <ul className="divide-y divide-line">
             {files.map((file) => (
-              <li key={file.id} className="flex items-center gap-2 pr-3">
+              <li key={file.id} className="flex flex-wrap items-center justify-end gap-x-2 pr-3">
                 <a
                   href={`/api/files/${file.id}`}
-                  className="flex min-w-0 flex-1 items-center justify-between gap-3 px-4 py-2.5 text-[0.8125rem] transition-colors hover:bg-surface-sunken"
+                  className="flex min-w-0 flex-1 basis-56 items-center justify-between gap-3 px-4 py-2.5 text-ui transition-colors hover:bg-surface-sunken"
                 >
                   <span className="flex min-w-0 items-center gap-2">
                     <Download className="size-3.5 shrink-0 text-ink-subtle" />
                     <span className="truncate text-ink">{file.filename}</span>
                   </span>
-                  <span className="shrink-0 tabular text-xs text-ink-muted">
+                  <span className="flex shrink-0 items-center gap-3 tabular text-meta text-ink-muted">
+                    {file.clientVisible ? <Badge tone="accent">Shared</Badge> : null}
                     {humanSize(file.sizeBytes)}
                   </span>
                 </a>
@@ -125,7 +127,7 @@ export function Attachments({
                             : `Share ${file.filename} with the client`
                         }
                       >
-                        {file.clientVisible ? 'Shared' : 'Internal'}
+                        {file.clientVisible ? 'Stop sharing' : 'Share with client'}
                       </Button>
                     </ActionForm>
                     <ActionForm

@@ -55,9 +55,7 @@ export function ConfirmDialog({
         store={dialog}
         // Ariakit restores focus to the trigger on close, which `window.confirm`
         // could never do.
-        backdrop={
-          <div className="fixed inset-0 z-40 animate-fade-in bg-ink/25 backdrop-blur-[1px]" />
-        }
+        backdrop={<div className="fixed inset-0 z-40 animate-fade-in bg-scrim/60" />}
         className={cn(
           'fixed left-1/2 top-1/2 z-50 w-[min(26rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2',
           'animate-pop-in rounded-lg border border-line bg-surface-raised p-4 shadow-pop',
@@ -67,7 +65,7 @@ export function ConfirmDialog({
           <span
             className={cn(
               'mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full',
-              tone === 'danger' ? 'bg-danger/12 text-danger' : 'bg-accent-weak text-accent',
+              tone === 'danger' ? 'bg-danger/15 text-danger' : 'bg-accent-weak text-accent-ink',
             )}
           >
             <AlertTriangle className="size-4" aria-hidden />

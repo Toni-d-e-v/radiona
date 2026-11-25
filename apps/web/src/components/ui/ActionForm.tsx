@@ -35,7 +35,7 @@ export function ActionForm({
   confirm?: ConfirmSpec;
   quiet?: boolean;
 }) {
-  const [state, form] = useFormAction(action);
+  const [state, form, pending] = useFormAction(action);
   const router = useRouter();
   const toast = useToast();
   const reported = useRef<ActionState | null>(null);
@@ -87,15 +87,16 @@ export function ActionForm({
           dialog.show();
         }}
       >
-        {children}
+        {/* No double submits, and the button visibly rests while it works. */}
+        <fieldset disabled={pending} className="contents">
+          {children}
+        </fieldset>
       </form>
 
       {confirm ? (
         <Ariakit.Dialog
           store={dialog}
-          backdrop={
-            <div className="fixed inset-0 z-40 animate-fade-in bg-ink/25 backdrop-blur-[1px]" />
-          }
+          backdrop={<div className="fixed inset-0 z-40 animate-fade-in bg-scrim/60" />}
           className={cn(
             'fixed left-1/2 top-1/2 z-50 w-[min(26rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2',
             'animate-pop-in rounded-lg border border-line bg-surface-raised p-4 shadow-pop',
@@ -106,8 +107,8 @@ export function ActionForm({
               className={cn(
                 'mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full',
                 confirm.tone === 'default'
-                  ? 'bg-accent-weak text-accent'
-                  : 'bg-danger/12 text-danger',
+                  ? 'bg-accent-weak text-accent-ink'
+                  : 'bg-danger/15 text-danger',
               )}
             >
               <AlertTriangle className="size-4" aria-hidden />

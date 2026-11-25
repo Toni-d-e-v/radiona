@@ -50,7 +50,7 @@ const INVOICE_STATUS: Record<string, { label: string; tone: Tone }> = {
   draft: { label: 'Draft', tone: 'neutral' },
   sent: { label: 'Sent', tone: 'info' },
   paid: { label: 'Paid', tone: 'ok' },
-  void: { label: 'Void', tone: 'danger' },
+  void: { label: 'Void', tone: 'neutral' },
 };
 
 /**
@@ -82,4 +82,46 @@ export function formatMinutes(minutes: number): string {
   const m = minutes % 60;
   if (h === 0) return `${m}m`;
   return m === 0 ? `${h}h` : `${h}h ${m}m`;
+}
+
+const DAY_FORMAT = new Intl.DateTimeFormat('en-GB', {
+  day: 'numeric',
+  month: 'short',
+  year: 'numeric',
+  timeZone: 'UTC',
+});
+
+/** A calendar day (`yyyy-mm-dd`) as "7 Sep 2026". */
+export function formatDay(day: string): string {
+  const date = new Date(`${day}T00:00:00Z`);
+  return Number.isNaN(date.getTime()) ? day : DAY_FORMAT.format(date);
+}
+
+const ROLES: Record<string, string> = {
+  owner: 'Owner',
+  admin: 'Admin',
+  member: 'Member',
+  lead: 'Lead',
+  client_guest: 'Client guest',
+  client: 'Client',
+  staff: 'Staff',
+};
+
+export function roleLabel(role: string): string {
+  return ROLES[role] ?? role;
+}
+
+const ACTIVITY_ENTITIES: Record<string, string> = {
+  page: 'a document',
+  task: 'a task',
+  file: 'a file',
+  invoice: 'an invoice',
+  project: 'the project',
+  member: 'someone on the team',
+};
+
+/** "created a task", "uploaded a file" — an activity row as a sentence. */
+export function activityText(action: string, entityType: string): string {
+  if (entityType === 'member' && action === 'added') return 'added someone to the team';
+  return `${action} ${ACTIVITY_ENTITIES[entityType] ?? entityType}`;
 }

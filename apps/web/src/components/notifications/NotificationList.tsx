@@ -10,7 +10,7 @@ export function NotificationList({ items, title }: { items: NotificationRow[]; t
   const unread = items.filter((n) => !n.readAt).length;
 
   return (
-    <AppPage width="prose">
+    <AppPage className="max-w-[60rem]">
       <PageHeader
         title={title}
         meta={
@@ -33,7 +33,7 @@ export function NotificationList({ items, title }: { items: NotificationRow[]; t
         <EmptyState
           icon={Bell}
           title="Nothing here yet"
-          description="Mentions, assignments, and invites will show up here."
+          description="Mentions, replies and assignments show up here."
         />
       ) : (
         <Card>

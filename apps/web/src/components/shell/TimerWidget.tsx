@@ -58,7 +58,7 @@ export function TimerWidget({ timer }: { timer: RunningTimer | null }) {
         title={timer.description ?? `${timer.clientName} · ${timer.projectName}`}
       >
         <span className="block truncate text-meta font-medium text-ink">{timer.projectName}</span>
-        <span className="block truncate text-[0.625rem] text-ink-muted">
+        <span className="block truncate text-label text-ink-muted">
           {timer.description || timer.clientName}
         </span>
       </Link>

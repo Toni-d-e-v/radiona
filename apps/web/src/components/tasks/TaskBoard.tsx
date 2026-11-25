@@ -139,7 +139,7 @@ export function TaskBoard({
       onDragEnd={onDragEnd}
       onDragCancel={() => setActiveId(null)}
     >
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {COLUMNS.map((status) => {
           const items = view.filter((task) => task.status === status);
           return (
@@ -184,11 +184,11 @@ function Column({
       ref={setNodeRef}
       aria-label={taskStatusLabel(status)}
       className={cn(
-        'flex min-h-40 flex-col gap-2 rounded-lg border p-2 transition-colors',
+        'flex min-h-40 min-w-0 flex-col gap-2 rounded-lg border p-2 transition-colors',
         isOver ? 'border-accent bg-accent-weak/40' : 'border-line bg-surface-sunken/50',
       )}
     >
-      <h3 className="flex items-center justify-between px-1 text-label uppercase text-ink-subtle">
+      <h3 className="flex items-center justify-between px-1 text-label text-ink-subtle">
         {taskStatusLabel(status)}
         <span className="tabular">{count}</span>
       </h3>
@@ -258,7 +258,7 @@ function TaskCard({
           // Pointer events are owned by the drag sensor, so the card opens on a
           // deliberate click that never became a drag.
           onClick={() => onOpen(task.id)}
-          className="block w-full truncate text-left text-ui font-medium text-ink hover:text-accent"
+          className="block w-full truncate text-left text-ui font-medium text-ink hover:text-accent-ink"
         >
           {task.title}
         </button>

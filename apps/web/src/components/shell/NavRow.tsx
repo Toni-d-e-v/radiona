@@ -1,6 +1,6 @@
 'use client';
 
-import Link from 'next/link';
+import Link, { useLinkStatus } from 'next/link';
 import { cn } from '@/lib/cn';
 
 /**
@@ -20,6 +20,26 @@ export function navRowClass(active: boolean): string {
     active
       ? 'bg-accent-weak font-medium text-ink'
       : 'text-ink-muted hover:bg-surface-sunken hover:text-ink',
+  );
+}
+
+/** Pages have no loading screen, so the clicked row shows that it heard you. */
+function RowIcon({
+  icon: Icon,
+  active,
+}: {
+  icon: React.ComponentType<{ className?: string }>;
+  active: boolean;
+}) {
+  const { pending } = useLinkStatus();
+  return (
+    <Icon
+      className={cn(
+        'size-4 shrink-0',
+        active ? 'text-accent-ink' : 'text-ink-subtle',
+        pending && 'animate-pulse text-accent-ink',
+      )}
+    />
   );
 }
 
@@ -51,15 +71,13 @@ export function NavRow({
         aria-current={active ? 'page' : undefined}
         className={cn(navRowClass(active), 'min-w-0 flex-1')}
       >
-        {Icon ? (
-          <Icon className={cn('size-4 shrink-0', active ? 'text-accent' : 'text-ink-subtle')} />
-        ) : null}
+        {Icon ? <RowIcon icon={Icon} active={active} /> : null}
         <span className="min-w-0 flex-1 truncate">{label}</span>
         {badge ? (
           <span
             className={cn(
-              'shrink-0 rounded-full px-1.5 text-[0.625rem] font-semibold tabular',
-              active ? 'bg-accent text-accent-fg' : 'bg-accent-weak text-accent',
+              'shrink-0 rounded-full px-1.5 text-label tabular',
+              'bg-accent text-accent-fg',
             )}
           >
             {badge > 99 ? '99+' : badge}

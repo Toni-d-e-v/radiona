@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { cn } from '@/lib/cn';
@@ -25,17 +26,27 @@ export interface Tab {
  */
 export function TabStrip({ tabs, className }: { tabs: Tab[]; className?: string }) {
   const pathname = usePathname();
+  const strip = useRef<HTMLElement>(null);
+
+  // On a phone the current tab can start off-screen.
+  useEffect(() => {
+    const nav = strip.current;
+    const tab = nav?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (!nav || !tab) return;
+    nav.scrollLeft = tab.offsetLeft - (nav.clientWidth - tab.offsetWidth) / 2;
+  }, [pathname]);
 
   return (
     <nav
+      ref={strip}
       aria-label="Sections"
       className={cn(
-        'relative -mx-gutter overflow-x-auto border-b border-line px-gutter',
+        'relative -mx-gutter overflow-x-auto overflow-y-hidden border-b border-line px-gutter',
         '[scrollbar-width:none] [&::-webkit-scrollbar]:hidden',
         className,
       )}
     >
-      <ul className="flex min-w-max items-center gap-1">
+      <ul className="-ml-2.5 flex min-w-max items-center gap-1">
         {tabs.map((tab) => {
           const active = tab.exact ? pathname === tab.href : pathname.startsWith(tab.href);
           return (
@@ -52,7 +63,7 @@ export function TabStrip({ tabs, className }: { tabs: Tab[]; className?: string 
               >
                 {tab.label}
                 {tab.count !== undefined && tab.count > 0 ? (
-                  <span className="rounded-full bg-surface-sunken px-1.5 text-[0.625rem] font-medium tabular text-ink-muted">
+                  <span className="rounded-full bg-surface-sunken px-1.5 text-label font-medium tabular text-ink-muted">
                     {tab.count}
                   </span>
                 ) : null}
@@ -61,7 +72,7 @@ export function TabStrip({ tabs, className }: { tabs: Tab[]; className?: string 
                   // are the same line rather than two stacked hairlines.
                   <span
                     aria-hidden
-                    className="absolute inset-x-0 -bottom-px h-0.5 rounded-full bg-accent"
+                    className="absolute inset-x-0 bottom-0 h-0.5 rounded-full bg-accent"
                   />
                 ) : null}
               </Link>

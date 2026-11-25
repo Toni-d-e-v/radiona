@@ -31,16 +31,18 @@ export function Metric({
     <Link
       href={href}
       className={cn(
-        'flex flex-col gap-1 rounded-lg border border-line bg-surface px-4 py-3',
+        'flex min-w-0 flex-col gap-1 rounded-lg border border-line bg-surface px-4 py-3',
         'transition-colors hover:border-line-strong hover:bg-surface-sunken',
         className,
       )}
     >
-      <span className="flex items-center gap-1.5 text-label uppercase text-ink-subtle">
+      <span className="flex items-center gap-1.5 text-label text-ink-subtle">
         {Icon ? <Icon className="size-3.5" /> : null}
         {label}
       </span>
-      <span className={cn('text-h2 tabular', tone === 'alert' ? 'text-danger' : 'text-ink')}>
+      <span
+        className={cn('break-words text-h2 tabular', tone === 'alert' ? 'text-danger' : 'text-ink')}
+      >
         {value}
       </span>
       {detail ? <span className="truncate text-meta text-ink-muted">{detail}</span> : null}

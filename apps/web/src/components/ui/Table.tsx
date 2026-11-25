@@ -30,7 +30,10 @@ export function TR({ className, ...props }: React.HTMLAttributes<HTMLTableRowEle
 export function TH({ className, ...props }: React.ThHTMLAttributes<HTMLTableCellElement>) {
   return (
     <th
-      className={cn('px-3 py-2 text-left text-label uppercase text-ink-subtle', className)}
+      className={cn(
+        'whitespace-nowrap px-3 py-2.5 text-left text-label text-ink-subtle',
+        className,
+      )}
       {...props}
     />
   );

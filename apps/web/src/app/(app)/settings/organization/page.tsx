@@ -1,7 +1,7 @@
 import { redirect } from 'next/navigation';
 import { getOrganizationById } from '@radiona/db';
 import { OrganizationForm } from '@/components/settings/forms';
-import { AppPage, Card, PageHeader } from '@/components/ui';
+import { AppPage, Card } from '@/components/ui';
 import { canAccess } from '@radiona/shared';
 import { requireStaff } from '@/lib/guards';
 
@@ -15,11 +15,8 @@ export default async function SettingsPage() {
 
   return (
     <AppPage width="prose">
-      <PageHeader
-        title="Organization"
-        meta={<span className="text-ink-muted">Your agency’s details</span>}
-      />
-      <Card className="p-4">
+      <p className="text-ui text-ink-muted">Your agency’s name and the currency you bill in.</p>
+      <Card className="p-5">
         <OrganizationForm name={org?.name ?? ''} currency={org?.defaultCurrency ?? 'USD'} />
       </Card>
     </AppPage>

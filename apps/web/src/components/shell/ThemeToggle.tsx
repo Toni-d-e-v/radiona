@@ -43,7 +43,7 @@ export function ThemeToggle() {
           key={option.value}
           onClick={() => choose(option.value)}
           hideOnClick={false}
-          className={theme === option.value ? 'text-accent' : undefined}
+          className={theme === option.value ? 'text-accent-ink' : undefined}
         >
           <option.icon />
           {option.label}

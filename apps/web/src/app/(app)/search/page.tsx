@@ -8,6 +8,7 @@ import { AppPage, Badge, Button, Card, EmptyState, Input, PageHeader } from '@/c
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Search' };
 
+const KIND = { page: 'Document', task: 'Task', comment: 'Comment' } as const;
 const TONE = { page: 'accent', task: 'info', comment: 'neutral' } as const;
 
 export default async function SearchPage({
@@ -21,7 +22,7 @@ export default async function SearchPage({
   const results = query ? await searchAccessible(actor, query) : [];
 
   return (
-    <AppPage width="prose">
+    <AppPage className="max-w-[60rem]">
       <PageHeader
         title="Search"
         meta={
@@ -30,18 +31,20 @@ export default async function SearchPage({
               {results.length} {results.length === 1 ? 'result' : 'results'} for “{query}”
             </span>
           ) : (
-            <span className="text-ink-muted">Pages, tasks, and comments you have access to</span>
+            <span className="text-ink-muted">Documents, tasks and comments you have access to</span>
           )
         }
       />
 
-      <form className="flex gap-2">
+      <form role="search" className="flex gap-2">
         <Input
           name="q"
+          type="search"
+          aria-label="Search"
           defaultValue={query}
           autoFocus
-          placeholder="Search pages, tasks, comments…"
-          className="h-9 flex-1"
+          placeholder="Search documents, tasks, comments…"
+          className="h-9 min-w-0 flex-1"
         />
         <Button type="submit" variant="primary" size="lg">
           Search
@@ -59,18 +62,23 @@ export default async function SearchPage({
           <ul className="divide-y divide-line">
             {results.map((result) => (
               <li key={`${result.type}-${result.id}`} className="px-4 py-3">
-                <div className="flex items-center gap-2">
-                  <Badge tone={TONE[result.type]}>{result.type}</Badge>
-                  <Link href={result.link} className="font-medium text-ink hover:underline">
+                <div className="flex min-w-0 items-center gap-2">
+                  <Badge tone={TONE[result.type]}>{KIND[result.type]}</Badge>
+                  <Link
+                    href={result.link}
+                    className="min-w-0 truncate text-ui font-medium text-ink hover:underline"
+                  >
                     {result.title}
                   </Link>
-                  <span className="truncate text-xs text-ink-subtle">· {result.projectName}</span>
+                  <span className="min-w-0 truncate text-meta text-ink-muted">
+                    {result.projectName}
+                  </span>
                 </div>
                 {result.snippet ? (
-                  <p className="mt-1 text-xs leading-relaxed text-ink-muted">
+                  <p className="mt-1 text-meta text-ink-muted">
                     {splitSnippet(result.snippet).map((part, index) =>
                       part.match ? (
-                        <mark key={index} className="bg-accent-weak font-semibold text-accent">
+                        <mark key={index} className="bg-accent-weak font-semibold text-accent-ink">
                           {part.text}
                         </mark>
                       ) : (

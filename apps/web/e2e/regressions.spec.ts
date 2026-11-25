@@ -199,6 +199,8 @@ test('visibility can be changed from the keyboard', async () => {
   await gauge.focus();
   await owner.keyboard.press('Enter');
   await expect(owner.getByRole('menuitem', { name: /client/i }).first()).toBeVisible();
+  // Keys pressed before the menu has taken focus go nowhere.
+  await expect(owner.getByRole('menuitem').first()).toBeFocused();
   await owner.keyboard.press('End');
   await owner.keyboard.press('ArrowUp');
   await owner.keyboard.press('Enter');
@@ -281,7 +283,7 @@ test('time entries delete, and deleting a draft invoice frees its time', async (
   await owner.waitForLoadState('networkidle');
   await owner.getByRole('button', { name: 'Invoice billable time' }).click();
   await owner.waitForURL(/\/invoices\//);
-  await expect(owner.getByRole('main')).toContainText('USD 80.00');
+  await expect(owner.getByRole('main')).toContainText('$80.00');
 });
 
 test('a manual invoice can be created', async () => {
@@ -293,7 +295,7 @@ test('a manual invoice can be created', async () => {
   await owner.getByLabel('Tax %').fill('25');
   await owner.getByRole('button', { name: 'Create draft' }).click();
   await owner.waitForURL(/\/invoices\//);
-  await expect(owner.getByRole('main')).toContainText('USD 1250.00');
+  await expect(owner.getByRole('main')).toContainText('$1,250.00');
 });
 
 test('files with non-Latin names download, and guests get only shared ones', async () => {
@@ -398,7 +400,8 @@ test('a project and a client can be edited, archived and restored', async () => 
     .getByRole('link', { name: /Acme Inc/ })
     .click();
   await owner.waitForLoadState('networkidle');
-  await owner.getByRole('button', { name: 'Archive', exact: true }).click();
+  await owner.getByRole('main').getByLabel('More actions').click();
+  await owner.getByRole('menuitem', { name: 'Archive', exact: true }).click();
   await owner.getByRole('button', { name: 'Archive client' }).click();
   await owner.waitForURL(/\/clients$/);
   await guest.goto('/portal');
@@ -413,7 +416,7 @@ test('a project and a client can be edited, archived and restored', async () => 
     .click();
   await owner.waitForLoadState('networkidle');
   await owner.getByRole('button', { name: 'Restore' }).click();
-  await expect(owner.getByRole('button', { name: 'Archive', exact: true })).toBeVisible();
+  await expect(owner.getByRole('button', { name: 'New project' })).toBeVisible();
 });
 
 test('a template keeps document text and task order', async () => {

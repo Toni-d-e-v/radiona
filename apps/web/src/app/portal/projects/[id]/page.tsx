@@ -91,9 +91,7 @@ export default async function PortalProjectPage({ params }: { params: Promise<{ 
       </div>
 
       <section className="flex flex-col gap-3">
-        <h2 className="text-xs font-semibold uppercase tracking-[0.08em] text-ink-subtle">
-          Documents
-        </h2>
+        <h2 className="text-ui font-semibold text-ink">Documents</h2>
         {pages.length === 0 ? (
           <p className="text-sm text-ink-muted">Nothing shared with you yet.</p>
         ) : (
@@ -114,7 +112,7 @@ export default async function PortalProjectPage({ params }: { params: Promise<{ 
       </section>
 
       <section className="flex flex-col gap-3">
-        <h2 className="text-xs font-semibold uppercase tracking-[0.08em] text-ink-subtle">Tasks</h2>
+        <h2 className="text-ui font-semibold text-ink">Tasks</h2>
         {tasks.length === 0 ? (
           <p className="text-sm text-ink-muted">No tasks shared with you.</p>
         ) : (
@@ -136,9 +134,7 @@ export default async function PortalProjectPage({ params }: { params: Promise<{ 
 
       {files.length > 0 ? (
         <section className="flex flex-col gap-3">
-          <h2 className="text-xs font-semibold uppercase tracking-[0.08em] text-ink-subtle">
-            Files
-          </h2>
+          <h2 className="text-ui font-semibold text-ink">Files</h2>
           <ul className="flex flex-col divide-y divide-line overflow-hidden rounded-lg border border-line bg-surface">
             {files.map((file) => (
               <li key={file.id}>

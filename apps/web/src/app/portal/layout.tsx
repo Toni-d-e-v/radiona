@@ -4,6 +4,7 @@ import { requireClient } from '@/lib/guards';
 import { logoutAction } from '@/server/auth-actions';
 import { brandAccentStyle } from '@/lib/branding';
 import { Button } from '@/components/ui';
+import { cn } from '@/lib/cn';
 
 export const dynamic = 'force-dynamic';
 
@@ -19,21 +20,26 @@ export default async function PortalLayout({ children }: { children: React.React
     unreadNotificationCount(actor.id),
   ]);
 
+  const brand = brandAccentStyle(org?.primaryColor);
+
   return (
     <div
-      className="density-comfortable flex min-h-screen flex-col bg-canvas"
-      style={brandAccentStyle(org?.primaryColor)}
+      className={cn(
+        'density-comfortable flex min-h-screen flex-col bg-canvas',
+        brand && 'brand-scope',
+      )}
+      style={brand}
     >
       <header className="border-b border-line bg-surface">
         <div className="mx-auto flex h-16 w-full max-w-3xl items-center justify-between px-6">
-          <Link href="/portal" className="flex items-center gap-2.5">
+          <Link href="/portal" className="flex min-w-0 items-center gap-2.5">
             {org?.logoUrl ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={org.logoUrl} alt="" className="h-7 w-auto object-contain" />
             ) : (
               <span className="size-2.5 rotate-45 rounded-[1px] bg-accent" aria-hidden />
             )}
-            <span className="font-display text-base font-semibold tracking-tight text-ink">
+            <span className="truncate font-display text-base font-semibold tracking-tight text-ink">
               {org?.name ?? 'Portal'}
             </span>
           </Link>

@@ -22,7 +22,7 @@ export async function logout(page: Page): Promise<void> {
   await page.waitForURL('**/login');
 }
 
-/** The rail's global navigation group (Inbox, My work, Finance…). */
+/** The rail's global navigation group (Inbox, My work, Invoices…). */
 export function workspaceNav(page: Page) {
   return page.getByRole('navigation', { name: 'Workspace' });
 }

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   computeTotals,
   formatInvoiceNumber,
+  formatMoney,
   lineAmountCents,
   timeLineAmountCents,
   canTransitionInvoice,
@@ -64,5 +65,16 @@ describe('invoice transitions', () => {
     expect(canTransitionInvoice('draft', 'paid')).toBe(false);
     expect(canTransitionInvoice('paid', 'void')).toBe(false);
     expect(canTransitionInvoice('void', 'draft')).toBe(false);
+  });
+});
+
+describe('formatMoney', () => {
+  it('groups thousands and uses the currency symbol', () => {
+    expect(formatMoney(1206873, 'USD')).toBe('$12,068.73');
+    expect(formatMoney(0, 'EUR')).toBe('€0.00');
+  });
+
+  it('falls back to the raw code when it is not a currency', () => {
+    expect(formatMoney(123456, '??')).toBe('?? 1,234.56');
   });
 });

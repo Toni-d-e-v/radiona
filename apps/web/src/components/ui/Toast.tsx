@@ -127,7 +127,7 @@ function ToastRow({ toast, onDismiss }: { toast: ToastRecord; onDismiss: (id: nu
             toast.action?.onAction();
             onDismiss(toast.id);
           }}
-          className="shrink-0 rounded px-1.5 py-0.5 text-ui font-medium text-accent transition-colors hover:bg-accent-weak"
+          className="shrink-0 rounded px-1.5 py-0.5 text-ui font-medium text-accent-ink transition-colors hover:bg-accent-weak"
         >
           {toast.action.label}
         </button>

@@ -19,7 +19,7 @@ export default async function LoginPage({
       title="Sign in"
       subtitle={reset ? 'Your password is updated — sign in with the new one.' : 'Welcome back.'}
       footer={
-        <Link className="text-accent hover:underline" href="/forgot">
+        <Link className="text-accent-ink hover:underline" href="/forgot">
           Forgot your password?
         </Link>
       }

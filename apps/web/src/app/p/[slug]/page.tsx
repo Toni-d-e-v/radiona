@@ -8,6 +8,7 @@ import {
   unlockCookieName,
   unlockCookieValid,
 } from '@/lib/public-page';
+import { cn } from '@/lib/cn';
 import { brandAccentStyle } from '@/lib/branding';
 import { UnlockForm } from '@/components/public/UnlockForm';
 
@@ -89,7 +90,10 @@ export default async function PublicPage({ params }: { params: Promise<{ slug: s
   if (!worldReadable) {
     return (
       <main
-        className="density-comfortable flex min-h-screen flex-col items-center justify-center bg-canvas px-6"
+        className={cn(
+          'density-comfortable flex min-h-screen flex-col items-center justify-center bg-canvas px-6',
+          brand && 'brand-scope',
+        )}
         style={brand}
       >
         <div className="w-full max-w-sm">
@@ -107,7 +111,10 @@ export default async function PublicPage({ params }: { params: Promise<{ slug: s
   const html = await renderSnapshotHtml(page.content, page.contentText);
 
   return (
-    <div className="density-comfortable min-h-screen bg-canvas" style={brand}>
+    <div
+      className={cn('density-comfortable min-h-screen bg-canvas', brand && 'brand-scope')}
+      style={brand}
+    >
       <header className="border-b border-line bg-surface">
         <div className="mx-auto flex h-16 max-w-2xl items-center px-6">
           <span className="flex items-center gap-2.5">

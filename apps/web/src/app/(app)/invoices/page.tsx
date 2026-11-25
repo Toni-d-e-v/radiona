@@ -1,24 +1,48 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { Receipt } from 'lucide-react';
+import { Archive, ArrowRight, Receipt } from 'lucide-react';
 import {
   getOrganizationById,
   listClientsForActor,
   listInvoiceClients,
   listInvoices,
-  type InvoiceStatus,
+  listUnbilledByProject,
 } from '@radiona/db';
-import { formatMoney } from '@radiona/shared';
-import { requireStaff, isOwnerAdmin } from '@/lib/guards';
+import { canAccess, formatMoney } from '@radiona/shared';
+import { requireStaff } from '@/lib/guards';
 import { NewInvoiceButton } from '@/components/invoices/NewInvoiceButton';
 import { InvoiceTable } from '@/components/invoices/InvoiceTable';
-import { AppPage, Button, EmptyState, PageHeader, Select } from '@/components/ui';
-import { isInvoiceOverdue } from '@/lib/status';
+import { InvoiceStatusTabs, type InvoiceTab } from '@/components/invoices/InvoiceStatusTabs';
+import {
+  AppPage,
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  FilterBar,
+  FilterSelect,
+  Metric,
+  PageHeader,
+  Section,
+} from '@/components/ui';
+import { formatMinutes, isInvoiceOverdue } from '@/lib/status';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Invoices' };
 
-const STATUSES: InvoiceStatus[] = ['draft', 'sent', 'paid', 'void'];
+type Invoices = Awaited<ReturnType<typeof listInvoices>>;
+
+/** One total per currency: adding different currencies together means nothing. */
+function totals(invoices: Invoices, fallback: string): string {
+  const sums = new Map<string, number>();
+  for (const { currency, totalCents } of invoices) {
+    sums.set(currency, (sums.get(currency) ?? 0) + totalCents);
+  }
+  if (sums.size === 0) return formatMoney(0, fallback);
+  return [...sums].map(([code, cents]) => formatMoney(cents, code)).join(' + ');
+}
+
+const plural = (count: number): string => `${count} ${count === 1 ? 'invoice' : 'invoices'}`;
 
 export default async function InvoicesPage({
   searchParams,
@@ -26,124 +50,182 @@ export default async function InvoicesPage({
   searchParams: Promise<{ status?: string; client?: string; archived?: string }>;
 }) {
   const actor = await requireStaff();
-  if (!isOwnerAdmin(actor)) redirect('/dashboard');
+  if (!canAccess(actor, { type: 'billing', orgId: actor.orgId }, 'read')) redirect('/dashboard');
   const sp = await searchParams;
-
-  const status = STATUSES.find((s) => s === sp.status);
   const archived = sp.archived === '1';
 
-  const [invoices, clientOptions, org, clients] = await Promise.all([
-    listInvoices(actor.orgId, { status, clientId: sp.client || undefined, archived }),
+  const [scoped, live, clientOptions, org, clients, unbilled] = await Promise.all([
+    listInvoices(actor.orgId, { clientId: sp.client || undefined, archived }),
+    // The summary describes the business, so it ignores the filters below it.
+    listInvoices(actor.orgId),
     listInvoiceClients(actor.orgId),
     getOrganizationById(actor.orgId),
     listClientsForActor(actor),
+    listUnbilledByProject(actor.orgId),
   ]);
 
-  // Never add different currencies together.
-  const outstanding = new Map<string, number>();
-  for (const invoice of invoices) {
-    if (invoice.status !== 'sent') continue;
-    outstanding.set(
-      invoice.currency,
-      (outstanding.get(invoice.currency) ?? 0) + invoice.totalCents,
-    );
-  }
   const currency = org?.defaultCurrency ?? 'USD';
-  const outstandingText =
-    outstanding.size === 0
-      ? formatMoney(0, currency)
-      : [...outstanding].map(([code, cents]) => formatMoney(cents, code)).join(' + ');
-  const overdue = invoices.filter((i) => isInvoiceOverdue(i.status, i.dueDate)).length;
-  const filtered = Boolean(status || sp.client || archived);
+  const isOverdue = (i: Invoices[number]): boolean => isInvoiceOverdue(i.status, i.dueDate);
+
+  const sent = live.filter((i) => i.status === 'sent');
+  const overdue = live.filter(isOverdue);
+  const drafts = live.filter((i) => i.status === 'draft');
+  const year = String(new Date().getUTCFullYear());
+  const paid = live.filter((i) => i.status === 'paid' && i.issueDate.startsWith(year));
+
+  const groups: Record<string, { label: string; match: (i: Invoices[number]) => boolean }> = {
+    draft: { label: 'Draft', match: (i) => i.status === 'draft' },
+    sent: { label: 'Awaiting payment', match: (i) => i.status === 'sent' },
+    overdue: { label: 'Overdue', match: isOverdue },
+    paid: { label: 'Paid', match: (i) => i.status === 'paid' },
+    void: { label: 'Void', match: (i) => i.status === 'void' },
+  };
+  const group = sp.status ? groups[sp.status] : undefined;
+  const shown = group ? scoped.filter(group.match) : scoped;
+  const tabs: InvoiceTab[] = [
+    { value: null, label: 'All', count: scoped.length },
+    ...Object.entries(groups).map(([value, { label, match }]) => ({
+      value,
+      label,
+      count: scoped.filter(match).length,
+    })),
+  ];
+  const newInvoice =
+    clients.length > 0 ? (
+      <NewInvoiceButton
+        clients={clients.map((client) => ({ id: client.id, name: client.name }))}
+        currency={currency}
+      />
+    ) : null;
 
   return (
     <AppPage>
       <PageHeader
         title={archived ? 'Archived invoices' : 'Invoices'}
-        meta={
-          <>
-            <span className="text-ink-muted">{outstandingText} awaiting payment</span>
-            {overdue > 0 ? <span className="text-danger">{overdue} overdue</span> : null}
-          </>
-        }
         actions={
           <>
-            <Button asChild variant="secondary" size="md">
+            <Button asChild variant="ghost">
               <Link href={archived ? '/invoices' : '/invoices?archived=1'}>
-                {archived ? 'Active invoices' : 'View archived'}
+                <Archive />
+                {archived ? 'Back to active' : 'Archived'}
               </Link>
             </Button>
-            {!archived && clients.length > 0 ? (
-              <NewInvoiceButton
-                clients={clients.map((client) => ({ id: client.id, name: client.name }))}
-                currency={currency}
-              />
-            ) : null}
+            {archived ? null : newInvoice}
           </>
         }
       />
 
-      <form className="flex flex-wrap items-end gap-2 rounded-lg border border-line bg-surface px-3 py-2.5">
-        {archived ? <input type="hidden" name="archived" value="1" /> : null}
-        <label className="flex flex-col gap-1">
-          <span className="text-[0.625rem] font-semibold uppercase tracking-[0.08em] text-ink-subtle">
-            Status
-          </span>
-          <Select name="status" defaultValue={sp.status ?? ''} className="w-36">
-            <option value="">Any</option>
-            {STATUSES.map((s) => (
-              <option key={s} value={s}>
-                {s}
-              </option>
-            ))}
-          </Select>
-        </label>
-        <label className="flex flex-col gap-1">
-          <span className="text-[0.625rem] font-semibold uppercase tracking-[0.08em] text-ink-subtle">
-            Client
-          </span>
-          <Select name="client" defaultValue={sp.client ?? ''} className="w-44">
-            <option value="">Any</option>
-            {clientOptions.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </Select>
-        </label>
-        <Button type="submit" variant="primary">
-          Apply
-        </Button>
-        {filtered ? (
-          <Button asChild variant="ghost">
-            <Link href="/invoices">Clear</Link>
-          </Button>
-        ) : null}
-      </form>
+      {!archived && live.length > 0 ? (
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <Metric
+            href="/invoices?status=sent"
+            label="Awaiting payment"
+            value={totals(sent, currency)}
+            detail={plural(sent.length)}
+          />
+          <Metric
+            href="/invoices?status=overdue"
+            label="Overdue"
+            tone={overdue.length > 0 ? 'alert' : 'default'}
+            value={totals(overdue, currency)}
+            detail={overdue.length > 0 ? plural(overdue.length) : 'Nothing late'}
+          />
+          <Metric
+            href="/invoices?status=draft"
+            label="Drafts"
+            value={totals(drafts, currency)}
+            detail={drafts.length > 0 ? `${plural(drafts.length)} to send` : 'Nothing to send'}
+          />
+          <Metric
+            href="/invoices?status=paid"
+            label={`Paid, issued in ${year}`}
+            value={totals(paid, currency)}
+            detail={plural(paid.length)}
+          />
+        </div>
+      ) : null}
 
-      {invoices.length === 0 ? (
+      {!archived && unbilled.length > 0 ? (
+        <Section title="Ready to invoice">
+          <Card>
+            <ul className="divide-y divide-line">
+              {unbilled.slice(0, 5).map((row) => (
+                <li key={row.projectId}>
+                  <Link
+                    href={`/projects/${row.projectId}/time`}
+                    className="group flex items-center gap-3 px-4 py-2.5 text-ui transition-colors hover:bg-surface-sunken"
+                  >
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-medium text-ink">{row.projectName}</span>
+                      <span className="block truncate text-meta text-ink-muted">
+                        {row.clientName}
+                      </span>
+                    </span>
+                    {row.missingRate > 0 ? (
+                      <Badge tone="warn">{row.missingRate} without a rate</Badge>
+                    ) : null}
+                    <span className="shrink-0 text-right tabular">
+                      <span className="block font-medium text-ink">
+                        {formatMoney(row.amountCents, currency)}
+                      </span>
+                      <span className="block text-meta text-ink-muted">
+                        {formatMinutes(row.minutes)}
+                      </span>
+                    </span>
+                    <ArrowRight
+                      aria-hidden
+                      className="size-4 shrink-0 text-ink-subtle group-hover:text-ink"
+                    />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </Card>
+        </Section>
+      ) : null}
+
+      {scoped.length === 0 && !sp.client ? (
         <EmptyState
           icon={Receipt}
-          title={filtered ? 'Nothing matches those filters' : 'No invoices yet'}
+          title={archived ? 'Nothing archived' : 'No invoices yet'}
           description={
-            filtered
-              ? 'Try widening or clearing the filters.'
-              : 'Track billable time on a project, then generate an invoice from its Time tab.'
+            archived
+              ? 'Invoices you archive are kept here.'
+              : clients.length === 0
+                ? 'Add a client first, then you can invoice them.'
+                : 'Write one from scratch, or track billable time on a project and invoice it from the Time tab.'
+          }
+          action={
+            archived ? null : clients.length === 0 ? (
+              <Button asChild variant="primary">
+                <Link href="/clients">Go to clients</Link>
+              </Button>
+            ) : null
           }
         />
       ) : (
-        <InvoiceTable
-          invoices={invoices.map((i) => ({
-            id: i.id,
-            number: i.number,
-            clientName: i.clientName,
-            status: i.status,
-            currency: i.currency,
-            totalCents: i.totalCents,
-            dueDate: i.dueDate,
-            archived: i.archivedAt !== null,
-          }))}
-        />
+        <div className="flex min-w-0 flex-col gap-3">
+          <InvoiceStatusTabs tabs={tabs} />
+          <FilterBar params={['client']} resultCount={scoped.length}>
+            <FilterSelect
+              label="Client"
+              param="client"
+              options={clientOptions.map((c) => ({ value: c.id, label: c.name }))}
+            />
+          </FilterBar>
+          <InvoiceTable
+            invoices={shown.map((i) => ({
+              id: i.id,
+              number: i.number,
+              clientName: i.clientName,
+              status: i.status,
+              currency: i.currency,
+              totalCents: i.totalCents,
+              issueDate: i.issueDate,
+              dueDate: i.dueDate,
+            }))}
+          />
+        </div>
       )}
     </AppPage>
   );

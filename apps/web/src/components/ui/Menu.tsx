@@ -35,7 +35,7 @@ export function MenuItem({ className, ...props }: React.ComponentProps<typeof Ar
   return (
     <Ariakit.MenuItem
       className={cn(
-        'flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-[0.8125rem] text-ink',
+        'flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-ui text-ink',
         'data-[active-item]:bg-surface-sunken [&_svg]:size-3.5 [&_svg]:text-ink-subtle',
         className,
       )}
@@ -49,9 +49,5 @@ export function MenuSeparator() {
 }
 
 export function MenuLabel({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="px-2 py-1 text-[0.6875rem] font-semibold uppercase tracking-[0.06em] text-ink-subtle">
-      {children}
-    </div>
-  );
+  return <div className="px-2 py-1 text-label text-ink-subtle">{children}</div>;
 }
