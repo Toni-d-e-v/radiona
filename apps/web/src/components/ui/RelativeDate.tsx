@@ -72,17 +72,14 @@ export function RelativeDate({
 }
 
 /** Minutes as "2h 15m", with the numeric value available to assistive tech. */
-export function DurationText({
-  minutes,
-  className,
-}: {
-  minutes: number;
-  className?: string;
-}) {
+export function DurationText({ minutes, className }: { minutes: number; className?: string }) {
   const hours = Math.floor(minutes / 60);
   const rest = minutes % 60;
   const short = hours === 0 ? `${rest}m` : rest === 0 ? `${hours}h` : `${hours}h ${rest}m`;
-  const long = [hours > 0 ? `${hours} hour${hours === 1 ? '' : 's'}` : null, rest > 0 ? `${rest} minute${rest === 1 ? '' : 's'}` : null]
+  const long = [
+    hours > 0 ? `${hours} hour${hours === 1 ? '' : 's'}` : null,
+    rest > 0 ? `${rest} minute${rest === 1 ? '' : 's'}` : null,
+  ]
     .filter(Boolean)
     .join(' ');
 

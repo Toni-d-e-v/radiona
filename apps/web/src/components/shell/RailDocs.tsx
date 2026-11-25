@@ -59,7 +59,13 @@ export function RailDocsSync({
     // `pages` is a fresh array each render; its identity is not the signal —
     // the project and the serialized tree are.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [projectId, canWrite, JSON.stringify(pages.map((page) => [page.id, page.title, page.parentId, page.sortOrder, page.visibility]))]);
+  }, [
+    projectId,
+    canWrite,
+    JSON.stringify(
+      pages.map((page) => [page.id, page.title, page.parentId, page.sortOrder, page.visibility]),
+    ),
+  ]);
 
   return null;
 }

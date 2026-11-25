@@ -49,7 +49,10 @@ export default async function MyWorkPage({
 
   const projectOptions = [
     ...new Map(
-      allForOptions.map((task) => [task.projectId, { value: task.projectId, label: task.projectName }]),
+      allForOptions.map((task) => [
+        task.projectId,
+        { value: task.projectId, label: task.projectName },
+      ]),
     ).values(),
   ];
 
@@ -93,9 +96,7 @@ export default async function MyWorkPage({
         assignees={staff}
         canWrite
         showProject
-        emptyTitle={
-          allForOptions.length === 0 ? 'No tasks yet' : 'Nothing matches those filters'
-        }
+        emptyTitle={allForOptions.length === 0 ? 'No tasks yet' : 'Nothing matches those filters'}
         emptyDescription={
           allForOptions.length === 0
             ? 'Tasks you create on any project show up here.'

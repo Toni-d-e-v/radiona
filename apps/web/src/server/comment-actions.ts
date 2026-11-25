@@ -20,9 +20,9 @@ import { sendEmail } from '@/lib/email';
 function entityLink(entityType: 'page' | 'task', projectId: string, entityId: string): string {
   return entityType === 'page'
     ? `/projects/${projectId}/pages/${entityId}`
-    // Opens the task's detail panel rather than dropping the reader on the list
-    // with no idea which task was commented on.
-    : `/projects/${projectId}/tasks?task=${entityId}`;
+    : // Opens the task's detail panel rather than dropping the reader on the list
+      // with no idea which task was commented on.
+      `/projects/${projectId}/tasks?task=${entityId}`;
 }
 
 function revalidateFor(entityType: 'page' | 'task', projectId: string, entityId: string): void {

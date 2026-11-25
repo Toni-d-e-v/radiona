@@ -57,11 +57,14 @@ export default async function ClientDetailPage({ params }: { params: Promise<{ i
             <>
               <NewFromTemplateButton clientId={client.id} templates={templates} />
               <NewProjectButton clientId={client.id} />
-              <ActionForm action={archiveClientAction} confirm={{
+              <ActionForm
+                action={archiveClientAction}
+                confirm={{
                   title: `Archive ${client.name}?`,
                   body: 'The client and its projects stop appearing in lists. Nothing is deleted — you can restore it later.',
                   confirmLabel: 'Archive client',
-                }}>
+                }}
+              >
                 <Button type="submit" variant="danger" size="md">
                   Archive
                 </Button>

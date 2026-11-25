@@ -76,11 +76,14 @@ export function PageActions({
       >
         <MenuItem
           render={
-            <ActionForm action={archivePageAction} confirm={{
-              title: 'Archive this document?',
-              body: 'It leaves the sidebar and any public link stops working. You can restore it later.',
-              confirmLabel: 'Archive document',
-            }}>
+            <ActionForm
+              action={archivePageAction}
+              confirm={{
+                title: 'Archive this document?',
+                body: 'It leaves the sidebar and any public link stops working. You can restore it later.',
+                confirmLabel: 'Archive document',
+              }}
+            >
               <input type="hidden" name="pageId" value={pageId} />
               <button
                 type="submit"

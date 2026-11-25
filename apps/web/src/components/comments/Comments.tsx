@@ -42,11 +42,14 @@ export function Comments({
           <div className="flex items-center justify-between gap-2">
             <span className="text-ui font-medium text-ink">{comment.authorName ?? 'Unknown'}</span>
             {comment.authorId === currentUserId ? (
-              <ActionForm action={deleteCommentAction} confirm={{
+              <ActionForm
+                action={deleteCommentAction}
+                confirm={{
                   title: 'Delete this comment?',
                   body: 'Replies to it are removed too. This cannot be undone.',
                   confirmLabel: 'Delete comment',
-                }}>
+                }}
+              >
                 <input type="hidden" name="commentId" value={comment.id} />
                 <Button
                   type="submit"

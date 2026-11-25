@@ -100,9 +100,7 @@ export function FilterSelect({
       {options.map((option) => (
         <MenuItem key={option.value} onClick={() => state.set(param, option.value)}>
           <span className="flex-1 truncate">{option.label}</span>
-          {option.value === current ? (
-            <Check className="size-3.5 text-accent" aria-hidden />
-          ) : null}
+          {option.value === current ? <Check className="size-3.5 text-accent" aria-hidden /> : null}
         </MenuItem>
       ))}
     </Menu>
@@ -135,10 +133,7 @@ export function FilterBar({
 
       {filtered ? (
         <>
-          <span
-            aria-live="polite"
-            className="text-meta text-ink-muted"
-          >
+          <span aria-live="polite" className="text-meta text-ink-muted">
             {resultCount !== undefined && totalCount !== undefined
               ? `${resultCount} of ${totalCount}`
               : `${active.length} filter${active.length === 1 ? '' : 's'}`}

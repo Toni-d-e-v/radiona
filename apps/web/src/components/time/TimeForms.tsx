@@ -149,11 +149,14 @@ function EditEntryForm({ entry, onDone }: { entry: EditableEntry; onDone?: () =>
       </label>
       <FormMessage error={state.error} />
       <div className="flex items-center justify-between">
-        <ActionForm action={deleteTimeEntryAction} confirm={{
+        <ActionForm
+          action={deleteTimeEntryAction}
+          confirm={{
             title: 'Delete this time entry?',
             body: 'The tracked minutes are removed permanently.',
             confirmLabel: 'Delete entry',
-          }}>
+          }}
+        >
           <input type="hidden" name="entryId" value={entry.id} />
           <Button type="submit" variant="danger" size="sm">
             <Trash2 />

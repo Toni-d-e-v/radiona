@@ -110,7 +110,11 @@ export function StatusCell({ task, editable }: { task: TaskListItem; editable: b
   const display = <Badge tone={taskStatusTone(field.value)}>{taskStatusLabel(field.value)}</Badge>;
 
   return (
-    <EditableCell editable={editable} label={`Status: ${taskStatusLabel(field.value)}`} display={display}>
+    <EditableCell
+      editable={editable}
+      label={`Status: ${taskStatusLabel(field.value)}`}
+      display={display}
+    >
       {STATUSES.map((status) => (
         <Option
           key={status}
@@ -170,11 +174,7 @@ export function AssigneeCell({
   );
 
   return (
-    <EditableCell
-      editable={editable}
-      label={`Assignee: ${name ?? 'unassigned'}`}
-      display={display}
-    >
+    <EditableCell editable={editable} label={`Assignee: ${name ?? 'unassigned'}`} display={display}>
       <Option selected={!field.value} onSelect={() => void field.commit('', 'assigneeId')}>
         <span className="inline-flex items-center gap-1.5">
           <Avatar name={null} size="sm" />
@@ -226,13 +226,7 @@ export function DueDateCell({ task, editable }: { task: TaskListItem; editable: 
   );
 }
 
-export function ClientVisibleCell({
-  task,
-  editable,
-}: {
-  task: TaskListItem;
-  editable: boolean;
-}) {
+export function ClientVisibleCell({ task, editable }: { task: TaskListItem; editable: boolean }) {
   const field = useFieldPatch<boolean>(task.id, task.clientVisible);
 
   if (!editable) {

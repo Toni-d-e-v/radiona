@@ -5,7 +5,15 @@ import { canAccess, formatMoney } from '@radiona/shared';
 import { requireStaff, isOwnerAdmin } from '@/lib/guards';
 import { CreateInvoiceButton } from '@/components/invoices/CreateInvoiceButton';
 import { AddEntryButton, EditEntryButton, TimerControl } from '@/components/time/TimeForms';
-import { AppPage, Badge, Card, DurationText, EmptyState, PageHeader, RelativeDate } from '@/components/ui';
+import {
+  AppPage,
+  Badge,
+  Card,
+  DurationText,
+  EmptyState,
+  PageHeader,
+  RelativeDate,
+} from '@/components/ui';
 import { formatMinutes } from '@/lib/status';
 
 export const dynamic = 'force-dynamic';

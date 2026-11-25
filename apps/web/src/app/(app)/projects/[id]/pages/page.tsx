@@ -113,7 +113,10 @@ export default async function ProjectDocsPage({ params }: { params: Promise<{ id
                   )}
                   <span className="min-w-0 flex-1 truncate text-ui text-ink">{page.title}</span>
                   <VisibilityChip visibility={page.visibility} className="shrink-0" />
-                  <RelativeDate date={page.updatedAt} className="w-20 shrink-0 text-right text-meta" />
+                  <RelativeDate
+                    date={page.updatedAt}
+                    className="w-20 shrink-0 text-right text-meta"
+                  />
                 </Link>
               </li>
             ))}

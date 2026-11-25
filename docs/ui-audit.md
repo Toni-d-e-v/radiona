@@ -118,6 +118,7 @@ py-1.5 text-[0.8125rem]…`) is duplicated in `SidebarNav` **and**
 **P0 audit** — this file. ✅
 
 **P2 tokens** — ✅ shipped, `pnpm typecheck` + `pnpm lint` green.
+
 - `globals.css`: dark is now the `:root` default (Notion `#191919` base, `#202020`
   surface, `#252525` elevated; hairline borders ≈ white .07/.13; ink .90/.52/.34;
   accent `#6366F1`). Light + system-light are overrides; the per-org white-label
@@ -129,6 +130,7 @@ py-1.5 text-[0.8125rem]…`) is duplicated in `SidebarNav` **and**
   `font-display` sites. Radii already resolve to 4/6/8 via `--radius`; unchanged.
 
 **P4 primitives (foundational slice)** — ✅
+
 - `EmptyState` deboxed (dashed border removed), on tokens.
 - `Button`, `Table` (+ header now hairline, not a shaded bar), `Badge`, `Mono`,
   `PageHeader`, both sidebar nav rows, `Comments` migrated off arbitrary
@@ -139,6 +141,7 @@ py-1.5 text-[0.8125rem]…`) is duplicated in `SidebarNav` **and**
 `overflow-wrap:anywhere` on title, editor body, and comment bodies.
 
 ### Remaining (not yet done)
+
 - ~40 arbitrary `text-[…]` still in page files + `Card`/`Dialog`/`Field`/`Menu`/
   `FormDialog`/`VisibilityGauge`/`PageActions`/`UserMenu`/`TaskBoard`/`TaskTable`/
   `Attachments` — migrate per phase.

@@ -147,65 +147,65 @@ export function RailTree({
     // fully navigable as-is.
     <nav aria-label="Clients and projects">
       <ul className="flex flex-col">
-      {clients.map((client) => {
-        const open = expanded.isOpen(client.id);
-        const onClientPage = pathname === `/clients/${client.id}`;
+        {clients.map((client) => {
+          const open = expanded.isOpen(client.id);
+          const onClientPage = pathname === `/clients/${client.id}`;
 
-        return (
-          <li key={client.id}>
-            <div className="flex items-center">
-              <button
-                type="button"
-                onClick={() => expanded.toggle(client.id)}
-                aria-expanded={open}
-                aria-label={`${open ? 'Collapse' : 'Expand'} ${client.name}`}
-                className="flex size-5 shrink-0 items-center justify-center rounded text-ink-subtle transition-colors hover:bg-surface-sunken hover:text-ink"
-              >
-                <ChevronRight
-                  className={cn('size-3 transition-transform', open && 'rotate-90')}
-                  aria-hidden
-                />
-              </button>
-              <Link
-                href={`/clients/${client.id}`}
-                onClick={onNavigate}
-                aria-current={onClientPage ? 'page' : undefined}
-                className={cn(navRowClass(onClientPage), 'min-w-0 flex-1')}
-              >
-                <Building2
-                  className={cn(
-                    'size-3.5 shrink-0',
-                    onClientPage ? 'text-accent' : 'text-ink-subtle',
-                  )}
-                  aria-hidden
-                />
-                <span className="min-w-0 flex-1 truncate">{client.name}</span>
-                {client.projects.length > 0 ? (
-                  <span className="shrink-0 text-[0.625rem] tabular text-ink-subtle">
-                    {client.projects.length}
-                  </span>
-                ) : null}
-              </Link>
-            </div>
-
-            {open ? (
-              <ul className="flex flex-col">
-                {client.projects.length === 0 ? (
-                  <li className="py-0.5 pl-7 text-meta text-ink-subtle">No projects</li>
-                ) : null}
-                {client.projects.map((project) => (
-                  <ProjectNode
-                    key={project.id}
-                    project={project}
-                    open={expanded.isOpen(project.id)}
-                    onToggle={() => expanded.toggle(project.id)}
-                    onNavigate={onNavigate}
+          return (
+            <li key={client.id}>
+              <div className="flex items-center">
+                <button
+                  type="button"
+                  onClick={() => expanded.toggle(client.id)}
+                  aria-expanded={open}
+                  aria-label={`${open ? 'Collapse' : 'Expand'} ${client.name}`}
+                  className="flex size-5 shrink-0 items-center justify-center rounded text-ink-subtle transition-colors hover:bg-surface-sunken hover:text-ink"
+                >
+                  <ChevronRight
+                    className={cn('size-3 transition-transform', open && 'rotate-90')}
+                    aria-hidden
                   />
-                ))}
-              </ul>
-            ) : null}
-          </li>
-        );
+                </button>
+                <Link
+                  href={`/clients/${client.id}`}
+                  onClick={onNavigate}
+                  aria-current={onClientPage ? 'page' : undefined}
+                  className={cn(navRowClass(onClientPage), 'min-w-0 flex-1')}
+                >
+                  <Building2
+                    className={cn(
+                      'size-3.5 shrink-0',
+                      onClientPage ? 'text-accent' : 'text-ink-subtle',
+                    )}
+                    aria-hidden
+                  />
+                  <span className="min-w-0 flex-1 truncate">{client.name}</span>
+                  {client.projects.length > 0 ? (
+                    <span className="shrink-0 text-[0.625rem] tabular text-ink-subtle">
+                      {client.projects.length}
+                    </span>
+                  ) : null}
+                </Link>
+              </div>
+
+              {open ? (
+                <ul className="flex flex-col">
+                  {client.projects.length === 0 ? (
+                    <li className="py-0.5 pl-7 text-meta text-ink-subtle">No projects</li>
+                  ) : null}
+                  {client.projects.map((project) => (
+                    <ProjectNode
+                      key={project.id}
+                      project={project}
+                      open={expanded.isOpen(project.id)}
+                      onToggle={() => expanded.toggle(project.id)}
+                      onNavigate={onNavigate}
+                    />
+                  ))}
+                </ul>
+              ) : null}
+            </li>
+          );
         })}
       </ul>
     </nav>
@@ -248,11 +248,7 @@ function ProjectNode({
           href={`/projects/${project.id}`}
           onClick={onNavigate}
           aria-current={active ? 'page' : undefined}
-          className={cn(
-            navRowClass(active),
-            'min-w-0 flex-1',
-            !active && inProject && 'text-ink',
-          )}
+          className={cn(navRowClass(active), 'min-w-0 flex-1', !active && inProject && 'text-ink')}
         >
           <span className="min-w-0 flex-1 truncate">{project.name}</span>
         </Link>

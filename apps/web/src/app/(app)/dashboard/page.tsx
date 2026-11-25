@@ -18,7 +18,12 @@ import {
   Section,
   StatusDot,
 } from '@/components/ui';
-import { projectStatusLabel, projectStatusTone, taskStatusLabel, taskStatusTone } from '@/lib/status';
+import {
+  projectStatusLabel,
+  projectStatusTone,
+  taskStatusLabel,
+  taskStatusTone,
+} from '@/lib/status';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Home' };

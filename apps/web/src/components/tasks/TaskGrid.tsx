@@ -194,13 +194,7 @@ export function TaskGrid({
   );
 }
 
-function ViewToggle({
-  board,
-  onChange,
-}: {
-  board: boolean;
-  onChange: (board: boolean) => void;
-}) {
+function ViewToggle({ board, onChange }: { board: boolean; onChange: (board: boolean) => void }) {
   const tab = 'flex items-center gap-1.5 rounded px-2 py-1 text-ui transition-colors';
 
   return (

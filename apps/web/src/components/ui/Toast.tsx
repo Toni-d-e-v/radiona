@@ -67,7 +67,9 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
     const id = nextId.current++;
     setToasts((current) => {
       // Identical back-to-back messages collapse instead of stacking up.
-      const deduped = current.filter((toast) => !(toast.tone === tone && toast.message === message));
+      const deduped = current.filter(
+        (toast) => !(toast.tone === tone && toast.message === message),
+      );
       return [...deduped, { id, tone, message, ...options }].slice(-4);
     });
   }, []);
@@ -98,13 +100,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   );
 }
 
-function ToastRow({
-  toast,
-  onDismiss,
-}: {
-  toast: ToastRecord;
-  onDismiss: (id: number) => void;
-}) {
+function ToastRow({ toast, onDismiss }: { toast: ToastRecord; onDismiss: (id: number) => void }) {
   const { icon: Icon, className } = TONES[toast.tone];
   const duration = toast.duration ?? DEFAULT_DURATION[toast.tone];
 

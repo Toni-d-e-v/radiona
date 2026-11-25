@@ -6,7 +6,16 @@ import { Building2, CheckSquare, FileText, FolderPlus, Plus, X } from 'lucide-re
 import { createClientAction, createProjectAction } from '@/server/workspace-actions';
 import { createTaskAction } from '@/server/task-actions';
 import { createPageAction } from '@/server/page-actions';
-import { Button, Field, FormMessage, Input, Menu, MenuItem, Select, Textarea } from '@/components/ui';
+import {
+  Button,
+  Field,
+  FormMessage,
+  Input,
+  Menu,
+  MenuItem,
+  Select,
+  Textarea,
+} from '@/components/ui';
 import { useRefreshOnSuccess } from '@/lib/use-refresh-on-success';
 import type { ActionState } from '@/lib/action-state';
 import { cn } from '@/lib/cn';
@@ -165,9 +174,7 @@ function NewProjectForm({ clients }: { clients: CreateTarget[] }) {
 
   if (clients.length === 0) {
     return (
-      <p className="text-ui text-ink-muted">
-        Projects live under a client. Create a client first.
-      </p>
+      <p className="text-ui text-ink-muted">Projects live under a client. Create a client first.</p>
     );
   }
 

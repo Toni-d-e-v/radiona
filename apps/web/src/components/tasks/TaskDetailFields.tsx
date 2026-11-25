@@ -101,10 +101,9 @@ export function TaskDetailFields({
             size="sm"
             disabled={pending}
             onClick={() => {
-              void run(
-                () => patchTaskAction(formDataOf({ taskId: task.id, description })),
-                { successMessage: 'Description saved.' },
-              );
+              void run(() => patchTaskAction(formDataOf({ taskId: task.id, description })), {
+                successMessage: 'Description saved.',
+              });
             }}
           >
             Save description
@@ -119,7 +118,6 @@ export function TaskDetailFields({
           </Button>
         </div>
       ) : null}
-
     </div>
   );
 }
