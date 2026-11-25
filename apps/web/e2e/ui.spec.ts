@@ -19,6 +19,7 @@ async function createInvoice(line: string, price: string): Promise<void> {
   await page.waitForLoadState('networkidle');
   await page.getByRole('button', { name: 'New invoice' }).click();
   const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Client').selectOption({ label: 'Acme Inc' });
   await dialog.getByLabel('Line description').fill(line);
   await dialog.getByLabel('Line price').fill(price);
   await dialog.getByRole('button', { name: 'Create draft' }).click();
@@ -31,6 +32,7 @@ test('the new-invoice total follows what is typed', async () => {
   await page.waitForLoadState('networkidle');
   await page.getByRole('button', { name: 'New invoice' }).click();
   const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Client').selectOption({ label: 'Acme Inc' });
   // Other suites change the default currency.
   await dialog.getByLabel('Currency').selectOption('USD');
   await dialog.getByLabel('Line quantity').fill('2');

@@ -11,7 +11,10 @@ export async function getOrganizationById(id: string): Promise<OrganizationRow |
 export async function updateOrganization(
   id: string,
   patch: Partial<
-    Pick<OrganizationRow, 'name' | 'brandDomain' | 'logoUrl' | 'primaryColor' | 'defaultCurrency'>
+    Pick<
+      OrganizationRow,
+      'name' | 'brandDomain' | 'logoUrl' | 'primaryColor' | 'defaultCurrency' | 'defaultRateCents'
+    >
   >,
 ): Promise<void> {
   await db

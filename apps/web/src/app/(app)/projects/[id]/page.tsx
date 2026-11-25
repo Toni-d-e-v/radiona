@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { CheckSquare, Clock, FileText, Users } from 'lucide-react';
 import {
+  getOrganizationById,
   listPagesForProject,
   listProjectActivity,
   listProjectMembers,
@@ -27,17 +28,21 @@ import { activityText, roleLabel, taskStatusLabel, taskStatusTone } from '@/lib/
 
 export const dynamic = 'force-dynamic';
 
+const money = (cents: number | null): string | null => (cents ? (cents / 100).toFixed(2) : null);
+
 export default async function ProjectOverviewPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const { actor, project, membership, canWrite } = await requireProject(id);
 
-  const [members, allTasks, pages, entries, activity] = await Promise.all([
+  const canBill = canAccess(actor, { type: 'billing', orgId: actor.orgId }, 'write');
+  const [members, allTasks, pages, entries, activity, org] = await Promise.all([
     listProjectMembers(project.id),
     listTasksForProject(project.id),
     listPagesForProject(project.id),
     // Guests of a project see neither its time nor its internal activity.
     canWrite ? listTimeEntries(project.id) : [],
     canWrite ? listProjectActivity(project.id) : [],
+    canBill ? getOrganizationById(actor.orgId) : undefined,
   ]);
 
   const tasks = allTasks.filter((task) =>
@@ -99,6 +104,12 @@ export default async function ProjectOverviewPage({ params }: { params: Promise<
                   name: project.name,
                   description: project.description,
                   status: project.status,
+                  rate: canBill
+                    ? {
+                        value: money(project.rateCents) ?? '',
+                        fallback: money(org?.defaultRateCents ?? null),
+                      }
+                    : undefined,
                 }}
               />
             ) : null}

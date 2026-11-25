@@ -146,7 +146,12 @@ export async function createProject(input: CreateProjectInput): Promise<ProjectR
 
 export async function updateProject(
   id: string,
-  patch: { name?: string; description?: string | null; status?: ProjectRow['status'] },
+  patch: {
+    name?: string;
+    description?: string | null;
+    status?: ProjectRow['status'];
+    rateCents?: number | null;
+  },
 ): Promise<void> {
   await db
     .update(projects)
@@ -154,6 +159,7 @@ export async function updateProject(
       name: patch.name,
       description: patch.description,
       status: patch.status,
+      rateCents: patch.rateCents,
       updatedAt: new Date(),
     })
     .where(eq(projects.id, id));

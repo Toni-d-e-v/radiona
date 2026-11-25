@@ -1,12 +1,12 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { Archive, ArrowRight, Receipt } from 'lucide-react';
+import { Archive, Receipt } from 'lucide-react';
 import {
   getOrganizationById,
   listClientsForActor,
   listInvoiceClients,
   listInvoices,
-  listUnbilledByProject,
+  listUnbilledEntries,
 } from '@radiona/db';
 import { canAccess, formatMoney } from '@radiona/shared';
 import { requireStaff } from '@/lib/guards';
@@ -25,6 +25,7 @@ import {
   PageHeader,
   Section,
 } from '@/components/ui';
+import { groupByProject, toBillable } from '@/lib/billable';
 import { formatMinutes, isInvoiceOverdue } from '@/lib/status';
 
 export const dynamic = 'force-dynamic';
@@ -54,14 +55,14 @@ export default async function InvoicesPage({
   const sp = await searchParams;
   const archived = sp.archived === '1';
 
-  const [scoped, live, clientOptions, org, clients, unbilled] = await Promise.all([
+  const [scoped, live, clientOptions, org, clients, unbilledEntries] = await Promise.all([
     listInvoices(actor.orgId, { clientId: sp.client || undefined, archived }),
     // The summary describes the business, so it ignores the filters below it.
     listInvoices(actor.orgId),
     listInvoiceClients(actor.orgId),
     getOrganizationById(actor.orgId),
     listClientsForActor(actor),
-    listUnbilledByProject(actor.orgId),
+    listUnbilledEntries(actor.orgId),
   ]);
 
   const currency = org?.defaultCurrency ?? 'USD';
@@ -90,13 +91,13 @@ export default async function InvoicesPage({
       count: scoped.filter(match).length,
     })),
   ];
-  const newInvoice =
-    clients.length > 0 ? (
-      <NewInvoiceButton
-        clients={clients.map((client) => ({ id: client.id, name: client.name }))}
-        currency={currency}
-      />
-    ) : null;
+  const unbilled = groupByProject(unbilledEntries);
+  const dialog = {
+    clients: clients.map((client) => ({ id: client.id, name: client.name })),
+    currency,
+    entries: toBillable(unbilledEntries),
+  };
+  const newInvoice = clients.length > 0 ? <NewInvoiceButton {...dialog} /> : null;
 
   return (
     <AppPage>
@@ -151,12 +152,14 @@ export default async function InvoicesPage({
             <ul className="divide-y divide-line">
               {unbilled.slice(0, 5).map((row) => (
                 <li key={row.projectId}>
-                  <Link
-                    href={`/projects/${row.projectId}/time`}
-                    className="group flex items-center gap-3 px-4 py-2.5 text-ui transition-colors hover:bg-surface-sunken"
-                  >
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate font-medium text-ink">{row.projectName}</span>
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2.5 text-ui">
+                    <span className="min-w-0 flex-1 basis-40">
+                      <Link
+                        href={`/projects/${row.projectId}/time`}
+                        className="block truncate font-medium text-ink hover:underline"
+                      >
+                        {row.projectName}
+                      </Link>
                       <span className="block truncate text-meta text-ink-muted">
                         {row.clientName}
                       </span>
@@ -172,11 +175,16 @@ export default async function InvoicesPage({
                         {formatMinutes(row.minutes)}
                       </span>
                     </span>
-                    <ArrowRight
-                      aria-hidden
-                      className="size-4 shrink-0 text-ink-subtle group-hover:text-ink"
+                    <NewInvoiceButton
+                      {...dialog}
+                      clientId={row.clientId}
+                      projectId={row.projectId}
+                      label="Invoice"
+                      ariaLabel={`Invoice ${row.projectName}`}
+                      variant="secondary"
+                      size="sm"
                     />
-                  </Link>
+                  </div>
                 </li>
               ))}
             </ul>

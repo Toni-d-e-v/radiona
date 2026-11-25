@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { emailSchema } from './auth';
+import { moneyInputSchema } from './money';
 
 const optionalText = (max: number) => z.string().trim().max(max).optional().or(z.literal(''));
 
@@ -10,6 +11,7 @@ export const currencySchema = z.enum(CURRENCIES);
 export const organizationSchema = z.object({
   name: z.string().trim().min(1, 'Organization name is required').max(120),
   defaultCurrency: currencySchema,
+  defaultRate: moneyInputSchema,
 });
 
 export const brandingSchema = z.object({

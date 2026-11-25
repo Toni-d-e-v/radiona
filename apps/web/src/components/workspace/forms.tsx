@@ -299,6 +299,8 @@ interface EditableProject {
   name: string;
   description: string | null;
   status: string;
+  /** Present only for people who may set it. */
+  rate?: { value: string; fallback: string | null };
 }
 
 function EditProjectForm({ project, onDone }: { project: EditableProject; onDone: () => void }) {
@@ -323,6 +325,25 @@ function EditProjectForm({ project, onDone }: { project: EditableProject; onDone
           ))}
         </Select>
       </Field>
+      {project.rate ? (
+        <Field
+          label="Hourly rate"
+          hint={
+            project.rate.fallback
+              ? `Leave blank to use the workspace rate, ${project.rate.fallback}.`
+              : 'Used for all time logged on this project.'
+          }
+        >
+          <Input
+            name="rate"
+            inputMode="decimal"
+            autoComplete="off"
+            placeholder={project.rate.fallback ?? '0.00'}
+            defaultValue={project.rate.value}
+            className="tabular"
+          />
+        </Field>
+      ) : null}
       <FormMessage error={state.error} />
       <div className="flex justify-end">
         <Button type="submit" variant="primary" disabled={pending}>

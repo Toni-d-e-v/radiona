@@ -5,6 +5,7 @@ import {
   canUserAccessProject,
   createManualEntry,
   deleteTimeEntry,
+  getDefaultRate,
   getRunningTimer,
   getTaskById,
   getTimeEntryById,
@@ -13,6 +14,7 @@ import {
   updateTimeEntry,
 } from '@radiona/db';
 import { manualEntrySchema, startTimerSchema, updateEntrySchema } from '@radiona/shared';
+import { formatMinutes } from '@/lib/status';
 import { getActor } from '@/lib/session';
 import type { ActionState } from '@/lib/action-state';
 
@@ -53,7 +55,8 @@ export async function startTimerAction(
     taskId: taskId || null,
     userId: actor.id,
     description: description || undefined,
-    rateCents: rate,
+    // Stored now, so a later change of the default never rewrites logged work.
+    rateCents: rate ?? (await getDefaultRate(projectId)),
   });
   revalidatePath(`/projects/${projectId}/time`);
   return { ok: true, message: 'Timer started.' };
@@ -88,7 +91,7 @@ export async function createManualEntryAction(
     taskId: formData.get('taskId') ?? '',
     description: formData.get('description') ?? '',
     rate: formData.get('rate') ?? '',
-    minutes: formData.get('minutes'),
+    minutes: formData.get('hours') ?? '',
     billable: formData.get('billable') === 'on',
     date: formData.get('date') ?? '',
   });
@@ -106,11 +109,12 @@ export async function createManualEntryAction(
     description: description || undefined,
     minutes,
     billable,
-    rateCents: rate,
+    // Stored now, so a later change of the default never rewrites logged work.
+    rateCents: rate ?? (await getDefaultRate(projectId)),
     startedAt: date ? new Date(`${date}T12:00:00Z`) : undefined,
   });
   revalidatePath(`/projects/${projectId}/time`);
-  return { ok: true, message: `Logged ${minutes} minutes.` };
+  return { ok: true, message: `Logged ${formatMinutes(minutes)}.` };
 }
 
 export async function updateTimeEntryAction(
@@ -124,7 +128,7 @@ export async function updateTimeEntryAction(
     entryId: formData.get('entryId'),
     description: formData.get('description') ?? '',
     rate: formData.get('rate') ?? '',
-    minutes: formData.get('minutes'),
+    minutes: formData.get('hours') ?? '',
     billable: formData.get('billable') === 'on',
   });
   if (!parsed.success) return { error: firstError(parsed.error.issues) };
@@ -140,7 +144,8 @@ export async function updateTimeEntryAction(
     description: description || null,
     minutes,
     billable,
-    rateCents: rate,
+    // Stored now, so a later change of the default never rewrites logged work.
+    rateCents: rate ?? (await getDefaultRate(entry.projectId)),
   });
   revalidatePath(`/projects/${entry.projectId}/time`);
   return { ok: true, message: 'Entry updated.' };

@@ -28,7 +28,15 @@ function Save({ pending }: { pending: boolean }) {
   );
 }
 
-export function OrganizationForm({ name, currency }: { name: string; currency: string }) {
+export function OrganizationForm({
+  name,
+  currency,
+  rate,
+}: {
+  name: string;
+  currency: string;
+  rate: string;
+}) {
   const [state, form, pending] = useFormAction(updateOrganizationAction);
   useRefreshOnSuccess(state);
   return (
@@ -42,6 +50,20 @@ export function OrganizationForm({ name, currency }: { name: string; currency: s
             <option key={code}>{code}</option>
           ))}
         </Select>
+      </Field>
+      <Field
+        label="Default hourly rate"
+        hint="Used for all logged time, so nobody has to type it. A project can have its own."
+      >
+        <Input
+          name="defaultRate"
+          inputMode="decimal"
+          autoComplete="off"
+          placeholder="0.00"
+          defaultValue={rate}
+          key={`rate-${rate}`}
+          className="tabular"
+        />
       </Field>
       <FormMessage error={state.error} />
       <Save pending={pending} />

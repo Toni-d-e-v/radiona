@@ -248,15 +248,19 @@ test('time entries delete, and deleting a draft invoice frees its time', async (
     await owner.getByRole('button', { name: 'Add entry' }).first().click();
     const dialog = owner.getByRole('dialog');
     await dialog.getByLabel('Description').fill(name);
-    await dialog.getByLabel('Minutes').fill('60');
+    await dialog.getByLabel('Hours').fill('1');
     await dialog.getByLabel('Rate per hour').fill(rate);
     await dialog.getByRole('button', { name: 'Add entry' }).click();
     await expect(owner.getByRole('listitem').filter({ hasText: name })).toBeVisible();
     await expect(owner.getByRole('dialog')).toHaveCount(0);
   };
+  const invoiceTime = async () => {
+    await owner.getByRole('button', { name: 'Invoice billable time' }).click();
+    await owner.getByRole('dialog').getByRole('button', { name: 'Create draft' }).click();
+    await owner.waitForURL(/\/invoices\/[0-9a-f-]{36}/);
+  };
   await log('No rate', '');
-  await owner.getByRole('button', { name: 'Invoice billable time' }).click();
-  await expect(owner.getByText(/no hourly rate/)).toBeVisible();
+  await expect(owner.getByText(/1 entry has no hourly rate/)).toBeVisible();
 
   await owner.getByRole('button', { name: 'Edit time entry' }).first().click();
   await owner.getByRole('dialog').getByRole('button', { name: 'Delete', exact: true }).click();
@@ -264,25 +268,25 @@ test('time entries delete, and deleting a draft invoice frees its time', async (
   await expect(owner.getByText('No rate', { exact: true })).toHaveCount(0);
 
   await log('Dizajn č', '80');
-  await owner.getByRole('button', { name: 'Invoice billable time' }).click();
-  await owner.waitForURL(/\/invoices\//);
+  await invoiceTime();
   await owner.waitForLoadState('networkidle');
   const pdf = await owner.request.get(`${owner.url()}/pdf`);
   expect(pdf.status()).toBe(200);
 
+  const heading = await owner.getByRole('heading', { name: /^Invoice INV/ }).innerText();
+  const number = heading.replace('Invoice ', '');
   await owner.getByRole('main').getByLabel('More actions').click();
   await owner.getByRole('menuitem', { name: 'Delete draft' }).click();
   const confirm = owner.getByRole('dialog').getByRole('button', { name: 'Delete draft' });
   await expect(confirm).toBeDisabled();
-  await owner.getByRole('dialog').getByRole('textbox').fill('INV-0001');
+  await owner.getByRole('dialog').getByRole('textbox').fill(number);
   await confirm.click();
   await owner.waitForURL(/\/invoices$/);
 
   // The hour is billable again, and the next number does not collide.
   await owner.goto(`${projectUrl}/time`);
   await owner.waitForLoadState('networkidle');
-  await owner.getByRole('button', { name: 'Invoice billable time' }).click();
-  await owner.waitForURL(/\/invoices\//);
+  await invoiceTime();
   await expect(owner.getByRole('main')).toContainText('$80.00');
 });
 
@@ -290,6 +294,7 @@ test('a manual invoice can be created', async () => {
   await owner.goto('/invoices');
   await owner.waitForLoadState('networkidle');
   await owner.getByRole('button', { name: 'New invoice' }).click();
+  await owner.getByRole('dialog').getByLabel('Client').selectOption({ label: 'Acme Inc' });
   await owner.getByLabel('Line description').fill('Retainer');
   await owner.getByLabel('Line price').fill('1000');
   await owner.getByLabel('Tax %').fill('25');

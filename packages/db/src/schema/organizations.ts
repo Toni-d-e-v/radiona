@@ -12,6 +12,8 @@ export const organizations = pgTable('organizations', {
   logoUrl: text('logo_url'),
   primaryColor: text('primary_color'),
   defaultCurrency: text('default_currency').notNull().default('USD'),
+  /** Hourly rate for time logged without one, in the default currency. */
+  defaultRateCents: integer('default_rate_cents'),
   ...timestamps,
 });
 

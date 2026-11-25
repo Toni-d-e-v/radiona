@@ -1,4 +1,4 @@
-import { index, pgTable, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
+import { index, integer, pgTable, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
 import { memberRole, projectStatus } from './enums';
 import { clients } from './clients';
 import { users } from './users';
@@ -17,6 +17,8 @@ export const projects = pgTable(
     description: text('description'),
     status: projectStatus('status').notNull().default('active'),
     coverImageUrl: text('cover_image_url'),
+    /** Overrides the organization's default hourly rate. */
+    rateCents: integer('rate_cents'),
     createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
     ...timestamps,
   },

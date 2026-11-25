@@ -1,7 +1,7 @@
 import { isUuid } from '@radiona/shared';
-import { and, desc, eq, gte, isNotNull, isNull, lt, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, isNotNull, isNull, lt, sql } from 'drizzle-orm';
 import { db } from '../client';
-import { clients, projects, tasks, timeEntries, users } from '../schema';
+import { clients, organizations, projects, tasks, timeEntries, users } from '../schema';
 
 export type TimeEntryRow = typeof timeEntries.$inferSelect;
 
@@ -162,12 +162,6 @@ export async function listTimeEntries(projectId: string): Promise<TimeEntryItem[
     .orderBy(desc(timeEntries.startedAt));
 }
 
-/** Billable, not-yet-invoiced, completed entries for a project (invoice source). */
-export async function listBillableUninvoiced(projectId: string): Promise<TimeEntryItem[]> {
-  const rows = await listTimeEntries(projectId);
-  return rows.filter((e) => e.billable && !e.invoiced && e.endedAt !== null);
-}
-
 export async function getTimeEntryById(id: string): Promise<TimeEntryRow | undefined> {
   if (!isUuid(id)) return undefined;
   return db.query.timeEntries.findFirst({ where: eq(timeEntries.id, id) });
@@ -231,40 +225,67 @@ export async function timeReport(
     .orderBy(label);
 }
 
-export interface UnbilledProject {
-  projectId: string;
-  projectName: string;
-  clientName: string;
-  minutes: number;
-  amountCents: number;
-  /** Entries that can't be invoiced until someone sets their rate. */
-  missingRate: number;
+/** What an hour on this project costs unless an entry says otherwise. */
+const defaultRate = sql<
+  number | null
+>`coalesce(${projects.rateCents}, ${organizations.defaultRateCents})`;
+
+export async function getDefaultRate(projectId: string): Promise<number | null> {
+  const [row] = await db
+    .select({ rate: defaultRate })
+    .from(projects)
+    .innerJoin(clients, eq(clients.id, projects.clientId))
+    .innerJoin(organizations, eq(organizations.id, clients.orgId))
+    .where(eq(projects.id, projectId))
+    .limit(1);
+  return row?.rate ?? null;
 }
 
-/** Finished billable time that is not on an invoice yet, per project. */
-export async function listUnbilledByProject(orgId: string): Promise<UnbilledProject[]> {
-  const minutes = sql<number>`sum(${timeEntries.minutes})::int`;
+export interface UnbilledEntry {
+  id: string;
+  clientId: string;
+  clientName: string;
+  projectId: string;
+  projectName: string;
+  description: string | null;
+  minutes: number;
+  startedAt: Date;
+  userName: string;
+  /** The entry's own rate, or the default. Null can't be invoiced yet. */
+  rateCents: number | null;
+}
+
+/** Finished billable time that is not on an invoice yet, oldest first. */
+export async function listUnbilledEntries(
+  orgId: string,
+  projectId?: string,
+): Promise<UnbilledEntry[]> {
+  const conditions = [
+    eq(clients.orgId, orgId),
+    isNull(clients.archivedAt),
+    eq(timeEntries.billable, true),
+    eq(timeEntries.invoiced, false),
+    isNotNull(timeEntries.endedAt),
+  ];
+  if (projectId) conditions.push(eq(projects.id, projectId));
   return db
     .select({
+      id: timeEntries.id,
+      clientId: clients.id,
+      clientName: clients.name,
       projectId: projects.id,
       projectName: projects.name,
-      clientName: clients.name,
-      minutes,
-      amountCents: sql<number>`coalesce(sum(round(${timeEntries.minutes} * ${timeEntries.rateCents} / 60.0)), 0)::int`,
-      missingRate: sql<number>`(count(*) filter (where ${timeEntries.rateCents} is null))::int`,
+      description: timeEntries.description,
+      minutes: timeEntries.minutes,
+      startedAt: timeEntries.startedAt,
+      userName: users.name,
+      rateCents: sql<number | null>`coalesce(${timeEntries.rateCents}, ${defaultRate})`,
     })
     .from(timeEntries)
     .innerJoin(projects, eq(projects.id, timeEntries.projectId))
     .innerJoin(clients, eq(clients.id, projects.clientId))
-    .where(
-      and(
-        eq(clients.orgId, orgId),
-        isNull(clients.archivedAt),
-        eq(timeEntries.billable, true),
-        eq(timeEntries.invoiced, false),
-        isNotNull(timeEntries.endedAt),
-      ),
-    )
-    .groupBy(projects.id, projects.name, clients.name)
-    .orderBy(desc(minutes));
+    .innerJoin(organizations, eq(organizations.id, clients.orgId))
+    .innerJoin(users, eq(users.id, timeEntries.userId))
+    .where(and(...conditions))
+    .orderBy(asc(timeEntries.startedAt));
 }

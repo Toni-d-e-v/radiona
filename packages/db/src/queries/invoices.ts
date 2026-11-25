@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, isNotNull, isNull } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
 import {
   computeTotals,
   canTransitionInvoice,
@@ -9,7 +9,14 @@ import {
   lineAmountCents,
 } from '@radiona/shared';
 import { db } from '../client';
-import { clients, invoiceLineItems, invoices, organizations, timeEntries } from '../schema';
+import {
+  clients,
+  invoiceLineItems,
+  invoices,
+  organizations,
+  projects,
+  timeEntries,
+} from '../schema';
 
 export type InvoiceRow = typeof invoices.$inferSelect;
 export type InvoiceStatus = InvoiceRow['status'];
@@ -108,11 +115,19 @@ async function nextInvoiceNumber(orgId: string, tx: Tx): Promise<string> {
   return formatInvoiceNumber(nextInvoiceSequence(rows.map((row) => row.number)));
 }
 
-export interface CreateInvoiceFromEntriesInput {
+export interface InvoiceLine {
+  description: string;
+  quantity: number;
+  unitAmountCents: number;
+}
+
+export interface CreateInvoiceInput {
   orgId: string;
   clientId: string;
-  projectId?: string | null;
+  /** Tracked time to bill. Every entry must belong to the client. */
   entryIds: string[];
+  /** Typed-in lines, added after the time. */
+  lines: InvoiceLine[];
   taxRatePercent: number;
   currency: string;
   issueDate: string;
@@ -120,55 +135,89 @@ export interface CreateInvoiceFromEntriesInput {
   notes?: string;
 }
 
-/** Build an invoice from billable, uninvoiced time entries (one line per entry). */
-export async function createInvoiceFromEntries(
-  input: CreateInvoiceFromEntriesInput,
+type DraftLine = InvoiceLine & { amountCents: number; sourceTimeEntryIds: string[] | null };
+
+/** Build a draft from tracked time, typed lines, or both. */
+export async function createInvoice(
+  input: CreateInvoiceInput,
 ): Promise<{ id: string } | { error: string }> {
   return db.transaction(async (tx) => {
-    const entries = await tx
-      .select()
-      .from(timeEntries)
-      .where(
-        and(
-          inArray(timeEntries.id, input.entryIds),
-          eq(timeEntries.billable, true),
-          eq(timeEntries.invoiced, false),
-        ),
-      )
-      // Locked so a concurrent invoice can't bill the same hours.
-      .for('update');
+    const entries =
+      input.entryIds.length === 0
+        ? []
+        : await tx
+            .select({
+              id: timeEntries.id,
+              description: timeEntries.description,
+              minutes: timeEntries.minutes,
+              projectId: projects.id,
+              projectName: projects.name,
+              rateCents: sql<
+                number | null
+              >`coalesce(${timeEntries.rateCents}, ${projects.rateCents}, ${organizations.defaultRateCents})`,
+            })
+            .from(timeEntries)
+            .innerJoin(projects, eq(projects.id, timeEntries.projectId))
+            .innerJoin(clients, eq(clients.id, projects.clientId))
+            .innerJoin(organizations, eq(organizations.id, clients.orgId))
+            .where(
+              and(
+                inArray(timeEntries.id, input.entryIds),
+                eq(clients.id, input.clientId),
+                eq(clients.orgId, input.orgId),
+                eq(timeEntries.billable, true),
+                eq(timeEntries.invoiced, false),
+                isNotNull(timeEntries.endedAt),
+              ),
+            )
+            .orderBy(asc(timeEntries.startedAt))
+            // Locked so a concurrent invoice can't bill the same hours.
+            .for('update', { of: timeEntries });
+    if (entries.length !== new Set(input.entryIds).size) {
+      return {
+        error: 'Some of that time has just changed or been invoiced. Reload and try again.',
+      };
+    }
     const unrated = entries.filter((e) => !e.rateCents).length;
     if (unrated > 0) {
       return {
-        error: `${unrated} billable ${unrated === 1 ? 'entry has' : 'entries have'} no hourly rate. Set a rate or mark ${unrated === 1 ? 'it' : 'them'} non-billable first.`,
+        error: `${unrated} billable ${unrated === 1 ? 'entry has' : 'entries have'} no hourly rate. Set a default rate in Settings, or a rate on the entry.`,
       };
     }
-    if (entries.length === 0) return { error: 'No billable, uninvoiced entries selected.' };
 
-    const lines = entries.map((e) => {
-      const amount = timeLineAmountCents(e.minutes, e.rateCents ?? 0);
-      const hours = (e.minutes / 60).toFixed(2);
-      return {
-        description: e.description ?? 'Time',
-        quantity: hours,
-        unitAmountCents: e.rateCents ?? 0,
-        amountCents: amount,
-        sourceTimeEntryIds: [e.id],
-      };
-    });
+    const projectIds = new Set(entries.map((e) => e.projectId));
+    const lines: DraftLine[] = [
+      ...entries.map((e) => {
+        const rate = e.rateCents ?? 0;
+        const work = e.description || 'Time';
+        return {
+          // With several projects on one invoice, each line says which it was.
+          description: projectIds.size > 1 ? `${e.projectName}: ${work}` : work,
+          quantity: Number((e.minutes / 60).toFixed(2)),
+          unitAmountCents: rate,
+          amountCents: timeLineAmountCents(e.minutes, rate),
+          sourceTimeEntryIds: [e.id],
+        };
+      }),
+      ...input.lines.map((l) => ({
+        ...l,
+        amountCents: lineAmountCents(l.quantity, l.unitAmountCents),
+        sourceTimeEntryIds: null,
+      })),
+    ];
+    if (lines.length === 0) return { error: 'Add some tracked time or a line first.' };
 
     const totals = computeTotals(
       lines.map((l) => l.amountCents),
       input.taxRatePercent,
     );
     const number = await nextInvoiceNumber(input.orgId, tx);
-
     const [invoice] = await tx
       .insert(invoices)
       .values({
         orgId: input.orgId,
         clientId: input.clientId,
-        projectId: input.projectId ?? null,
+        projectId: projectIds.size === 1 ? [...projectIds][0] : null,
         number,
         currency: input.currency,
         issueDate: input.issueDate,
@@ -185,82 +234,23 @@ export async function createInvoiceFromEntries(
       lines.map((l) => ({
         invoiceId: invoice.id,
         description: l.description,
-        quantity: l.quantity,
+        quantity: String(l.quantity),
         unitAmountCents: l.unitAmountCents,
         amountCents: l.amountCents,
         sourceTimeEntryIds: l.sourceTimeEntryIds,
       })),
     );
-
-    await tx
-      .update(timeEntries)
-      .set({ invoiced: true, updatedAt: new Date() })
-      .where(
-        inArray(
-          timeEntries.id,
-          entries.map((e) => e.id),
-        ),
-      );
-
-    return { id: invoice.id };
-  });
-}
-
-export interface ManualLine {
-  description: string;
-  quantity: number;
-  unitAmountCents: number;
-}
-
-export async function createManualInvoice(input: {
-  orgId: string;
-  clientId: string;
-  projectId?: string | null;
-  lines: ManualLine[];
-  taxRatePercent: number;
-  currency: string;
-  issueDate: string;
-  dueDate: string;
-  notes?: string;
-}): Promise<{ id: string }> {
-  return db.transaction(async (tx) => {
-    const computed = input.lines.map((l) => ({
-      ...l,
-      amountCents: lineAmountCents(l.quantity, l.unitAmountCents),
-    }));
-    const totals = computeTotals(
-      computed.map((l) => l.amountCents),
-      input.taxRatePercent,
-    );
-    const number = await nextInvoiceNumber(input.orgId, tx);
-
-    const [invoice] = await tx
-      .insert(invoices)
-      .values({
-        orgId: input.orgId,
-        clientId: input.clientId,
-        projectId: input.projectId ?? null,
-        number,
-        currency: input.currency,
-        issueDate: input.issueDate,
-        dueDate: input.dueDate,
-        subtotalCents: totals.subtotalCents,
-        taxCents: totals.taxCents,
-        totalCents: totals.totalCents,
-        notes: input.notes ?? null,
-      })
-      .returning({ id: invoices.id });
-    if (!invoice) throw new Error('failed to create invoice');
-
-    await tx.insert(invoiceLineItems).values(
-      computed.map((l) => ({
-        invoiceId: invoice.id,
-        description: l.description,
-        quantity: String(l.quantity),
-        unitAmountCents: l.unitAmountCents,
-        amountCents: l.amountCents,
-      })),
-    );
+    if (entries.length > 0) {
+      await tx
+        .update(timeEntries)
+        .set({ invoiced: true, updatedAt: new Date() })
+        .where(
+          inArray(
+            timeEntries.id,
+            entries.map((e) => e.id),
+          ),
+        );
+    }
     return { id: invoice.id };
   });
 }

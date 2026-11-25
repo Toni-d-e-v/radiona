@@ -1,19 +1,7 @@
 import { z } from 'zod';
+import { parseDuration } from '../duration';
+import { moneyInputSchema } from './money';
 import { currencySchema } from './settings';
-
-/** "12.50" or "12,50" → 1250 cents; blank → null. */
-export const moneyInputSchema = z
-  .string()
-  .trim()
-  .transform((value, ctx): number | null => {
-    if (!value) return null;
-    const normalized = value.replace(',', '.');
-    if (!/^\d{1,7}(\.\d{1,2})?$/.test(normalized)) {
-      ctx.addIssue({ code: 'custom', message: 'Amounts must be positive, like 80 or 80.50.' });
-      return z.NEVER;
-    }
-    return Math.round(Number.parseFloat(normalized) * 100);
-  });
 
 export const taxRateSchema = z.coerce
   .number({ message: 'Tax must be a number.' })
@@ -23,11 +11,15 @@ export const taxRateSchema = z.coerce
 const isoDate = z.string().date('Enter a valid date.');
 const taskId = z.string().uuid().or(z.literal('')).optional();
 const description = z.string().trim().max(500).optional();
-const minutes = z.coerce
-  .number()
-  .int('Enter a whole number of minutes.')
-  .min(1, 'Enter how many minutes to log (a whole number above zero).')
-  .max(100_000);
+/** "1.5", "1,5", "1:30", "1h 30m" or "90m" → whole minutes. */
+const duration = z.string().transform((value, ctx): number => {
+  const minutes = parseDuration(value);
+  if (minutes === null) {
+    ctx.addIssue({ code: 'custom', message: 'Enter the time in hours, like 1.5 or 1:30.' });
+    return z.NEVER;
+  }
+  return minutes;
+});
 
 export const startTimerSchema = z.object({
   projectId: z.string().uuid(),
@@ -37,7 +29,7 @@ export const startTimerSchema = z.object({
 });
 
 export const manualEntrySchema = startTimerSchema.extend({
-  minutes,
+  minutes: duration,
   billable: z.boolean(),
   date: isoDate.or(z.literal('')).optional(),
 });
@@ -45,17 +37,12 @@ export const manualEntrySchema = startTimerSchema.extend({
 export const updateEntrySchema = z.object({
   entryId: z.string().uuid(),
   description,
-  minutes,
+  minutes: duration,
   billable: z.boolean(),
   rate: moneyInputSchema,
 });
 
-export const invoiceFromProjectSchema = z.object({
-  projectId: z.string().uuid(),
-  tax: taxRateSchema,
-});
-
-export const manualInvoiceSchema = z
+export const createInvoiceSchema = z
   .object({
     clientId: z.string().uuid('Choose a client.'),
     currency: currencySchema,
@@ -74,7 +61,8 @@ export const manualInvoiceSchema = z
           ),
         }),
       )
-      .min(1, 'Add at least one line.')
       .max(100),
+    entryIds: z.array(z.string().uuid()).max(2000, 'That’s too many entries for one invoice.'),
   })
+  .refine((v) => v.lines.length + v.entryIds.length > 0, 'Add some tracked time or a line first.')
   .refine((v) => v.dueDate >= v.issueDate, 'The due date can’t be before the issue date.');

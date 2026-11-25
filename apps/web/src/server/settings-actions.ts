@@ -29,12 +29,14 @@ export async function updateOrganizationAction(
   const parsed = organizationSchema.safeParse({
     name: formData.get('name'),
     defaultCurrency: formData.get('defaultCurrency'),
+    defaultRate: formData.get('defaultRate') ?? '',
   });
   if (!parsed.success) return { error: firstError(parsed.error.issues) };
   if (!canAccess(actor, { type: 'org', orgId: actor.orgId }, 'write')) {
     return { error: 'Only owners and admins can change organization settings.' };
   }
-  await updateOrganization(actor.orgId, parsed.data);
+  const { name, defaultCurrency, defaultRate } = parsed.data;
+  await updateOrganization(actor.orgId, { name, defaultCurrency, defaultRateCents: defaultRate });
   revalidatePath('/', 'layout');
   return { ok: true, message: 'Organization saved.' };
 }

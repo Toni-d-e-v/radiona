@@ -26,6 +26,7 @@ import {
   addMemberSchema,
   canAccess,
   clientSchema,
+  moneyInputSchema,
   projectInviteSchema,
   projectSchema,
 } from '@radiona/shared';
@@ -173,10 +174,19 @@ export async function updateProjectAction(
   });
   if (!parsed.success) return { error: firstError(parsed.error.issues) };
 
+  // Only people who handle money may set the price; others leave it untouched.
+  let rateCents: number | null | undefined;
+  if (formData.has('rate') && canAccess(actor, { type: 'billing', orgId: actor.orgId }, 'write')) {
+    const rate = moneyInputSchema.safeParse(formData.get('rate'));
+    if (!rate.success) return { error: firstError(rate.error.issues) };
+    rateCents = rate.data;
+  }
+
   await updateProject(projectId, {
     name: parsed.data.name,
     description: parsed.data.description || null,
     status: parsed.data.status,
+    rateCents,
   });
   await recordActivity({
     orgId: actor.orgId,

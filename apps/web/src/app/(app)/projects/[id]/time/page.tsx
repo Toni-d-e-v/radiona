@@ -1,9 +1,15 @@
 import { Clock } from 'lucide-react';
-import { getRunningTimer, listTimeEntries, getOrganizationById } from '@radiona/db';
-import { formatMoney, timeLineAmountCents } from '@radiona/shared';
-import { isOwnerAdmin } from '@/lib/guards';
+import {
+  getDefaultRate,
+  getOrganizationById,
+  getRunningTimer,
+  listTimeEntries,
+  listUnbilledEntries,
+} from '@radiona/db';
+import { canAccess, formatMoney } from '@radiona/shared';
+import { groupByProject, toBillable } from '@/lib/billable';
 import { requireProject } from '@/lib/project-access';
-import { CreateInvoiceButton } from '@/components/invoices/CreateInvoiceButton';
+import { NewInvoiceButton } from '@/components/invoices/NewInvoiceButton';
 import { AddEntryButton, EditEntryButton, TimerControl } from '@/components/time/TimeForms';
 import {
   AppPage,
@@ -38,12 +44,15 @@ export default async function TimePage({
 }) {
   const { id } = await params;
   const { range } = await searchParams;
-  const { actor, project } = await requireProject(id, 'write');
+  const { actor, project, client } = await requireProject(id, 'write');
+  const canBill = canAccess(actor, { type: 'billing', orgId: actor.orgId }, 'write');
 
-  const [running, allEntries, org] = await Promise.all([
+  const [running, allEntries, org, defaultRate, unbilled] = await Promise.all([
     getRunningTimer(actor.id),
     listTimeEntries(project.id),
     getOrganizationById(actor.orgId),
+    getDefaultRate(project.id),
+    canBill ? listUnbilledEntries(actor.orgId, project.id) : [],
   ]);
 
   // Only this project's own timer counts as running here.
@@ -55,14 +64,8 @@ export default async function TimePage({
   const entries = weekOnly ? allEntries.filter((e) => e.startedAt.getTime() >= cutoff) : allEntries;
 
   const total = entries.reduce((sum, e) => sum + e.minutes, 0);
-  // What the invoice button acts on: every finished entry, whatever range is shown.
-  const unbilled = allEntries.filter((e) => e.billable && !e.invoiced && e.endedAt !== null);
-  const billable = unbilled.reduce((sum, e) => sum + e.minutes, 0);
-  const missingRate = unbilled.filter((e) => !e.rateCents).length;
-  const amount = unbilled.reduce(
-    (sum, e) => sum + timeLineAmountCents(e.minutes, e.rateCents ?? 0),
-    0,
-  );
+  // Everything unbilled, whatever range is shown below.
+  const [ready] = groupByProject(unbilled);
   const days = groupByDay(entries);
 
   return (
@@ -92,26 +95,37 @@ export default async function TimePage({
         }
         actions={
           <>
-            <AddEntryButton projectId={project.id} />
-            <TimerControl projectId={project.id} running={runningHere} />
+            <AddEntryButton projectId={project.id} defaultRateCents={defaultRate} />
+            <TimerControl
+              projectId={project.id}
+              running={runningHere}
+              defaultRateCents={defaultRate}
+            />
           </>
         }
       />
 
-      {isOwnerAdmin(actor) && unbilled.length > 0 ? (
+      {ready ? (
         <Card>
           <div className="flex flex-wrap items-center justify-between gap-3 p-4">
             <div className="min-w-0">
               <p className="text-ui font-semibold text-ink">
-                {formatMinutes(billable)} ready to invoice
+                {formatMinutes(ready.minutes)} ready to invoice
               </p>
               <p className="mt-0.5 text-meta text-ink-muted">
-                {missingRate > 0
-                  ? `${missingRate} ${missingRate === 1 ? 'entry has' : 'entries have'} no hourly rate. Set it before invoicing.`
-                  : `Worth ${formatMoney(amount, org?.defaultCurrency)} before tax. Creates a draft you can check first.`}
+                {ready.missingRate > 0
+                  ? `${ready.missingRate} ${ready.missingRate === 1 ? 'entry has' : 'entries have'} no hourly rate. Set a default rate in Settings.`
+                  : `Worth ${formatMoney(ready.amountCents, org?.defaultCurrency)} before tax.`}
               </p>
             </div>
-            <CreateInvoiceButton projectId={project.id} />
+            <NewInvoiceButton
+              clients={[{ id: client.id, name: client.name }]}
+              currency={org?.defaultCurrency ?? 'USD'}
+              entries={toBillable(unbilled)}
+              clientId={client.id}
+              projectId={project.id}
+              label="Invoice billable time"
+            />
           </div>
         </Card>
       ) : null}
@@ -158,9 +172,13 @@ export default async function TimePage({
                           ) : (
                             <Badge tone="neutral">Non-billable</Badge>
                           )}
-                          {entry.rateCents ? (
+                          {(entry.rateCents ?? (entry.invoiced ? null : defaultRate)) ? (
                             <span className="tabular text-meta text-ink-muted">
-                              {formatMoney(entry.rateCents, org?.defaultCurrency)}/h
+                              {formatMoney(
+                                entry.rateCents ?? defaultRate ?? 0,
+                                org?.defaultCurrency,
+                              )}
+                              /h
                             </span>
                           ) : entry.billable && !entry.invoiced ? (
                             <span className="text-meta text-warn">No rate</span>
@@ -170,6 +188,7 @@ export default async function TimePage({
                           </span>
                           {entry.endedAt && !entry.invoiced ? (
                             <EditEntryButton
+                              defaultRateCents={defaultRate}
                               entry={{
                                 id: entry.id,
                                 description: entry.description,
