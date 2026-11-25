@@ -1,0 +1,182 @@
+import type {
+  Action,
+  Actor,
+  CommentResource,
+  MemberRole,
+  PageResource,
+  Resource,
+  Subject,
+  TaskResource,
+} from './types';
+
+/**
+ * The single authorization gate. Every server read and mutation — in the web
+ * app AND the collab server — routes through this. It is pure: callers load the
+ * acting user's org role and their `membership` role in the relevant project,
+ * then ask. Hiding UI is never the boundary; this is.
+ *
+ * See build-plan.md §5 for the model this encodes.
+ */
+export function canAccess(subject: Subject, resource: Resource, action: Action): boolean {
+  // A published, unlocked, unexpired public page is world-readable — by anyone,
+  // authenticated or not, in any org. This must be checked before the org guard.
+  if (resource.type === 'page' && action === 'read' && publicPageReadableAnon(resource)) {
+    return true;
+  }
+
+  // Beyond that, unauthenticated visitors can do nothing.
+  if (subject === null) return false;
+
+  // No cross-org access to anything else.
+  if (subject.orgId !== resource.orgId) return false;
+
+  switch (resource.type) {
+    case 'page':
+      return canAccessPage(subject, resource, action);
+    case 'task':
+      return canAccessTask(subject, resource, action);
+    case 'comment':
+      return canAccessComment(subject, resource, action);
+    case 'project':
+      return canAccessProject(subject, resource.membership, action);
+    case 'client':
+      return canAccessClient(subject, resource.actorHasProjectInClient ?? false, action);
+    case 'org':
+      // Read: any staff. Write: owner/admin. Delete (the org): owner only.
+      if (subject.kind !== 'staff') return false;
+      if (action === 'read') return true;
+      if (action === 'delete') return isOwner(subject);
+      return isOwnerAdmin(subject);
+    case 'orgSecrets':
+      // SMTP + secrets: owner only, read or write. Admins are excluded.
+      return isOwner(subject);
+    case 'billing':
+      // Invoices, time reports: owner/admin.
+      return isOwnerAdmin(subject);
+  }
+}
+
+// --- role helpers ---------------------------------------------------------
+
+const isOwner = (a: Actor): boolean => a.orgRole === 'owner';
+const isOwnerAdmin = (a: Actor): boolean => a.orgRole === 'owner' || a.orgRole === 'admin';
+const isStaffMember = (m: MemberRole | null): boolean => m === 'lead' || m === 'member';
+const isClientGuest = (m: MemberRole | null): boolean => m === 'client_guest';
+
+// --- pages ----------------------------------------------------------------
+
+function publicPageReadableAnon(page: PageResource): boolean {
+  return (
+    page.visibility === 'public' &&
+    page.published &&
+    !page.publicExpired &&
+    (page.publicUnlocked ?? false)
+  );
+}
+
+function canReadPageAs(subject: Actor, page: PageResource): boolean {
+  if (isOwnerAdmin(subject)) return true;
+  const staffMember = isStaffMember(page.membership);
+  const guest = isClientGuest(page.membership);
+  const isAuthor = page.authorId !== null && subject.id === page.authorId;
+
+  switch (page.visibility) {
+    case 'private':
+      return staffMember && isAuthor;
+    case 'internal':
+      return staffMember;
+    case 'client':
+      return staffMember || guest;
+    case 'public':
+      // Authenticated members/guests can read public pages even before publish.
+      return staffMember || guest;
+  }
+}
+
+function canWritePageAs(subject: Actor, page: PageResource): boolean {
+  if (isOwnerAdmin(subject)) return true;
+  if (!isStaffMember(page.membership)) return false; // guests never write pages
+  if (page.visibility === 'private') {
+    return page.authorId !== null && subject.id === page.authorId;
+  }
+  return true;
+}
+
+function canAccessPage(subject: Actor, page: PageResource, action: Action): boolean {
+  return action === 'read' ? canReadPageAs(subject, page) : canWritePageAs(subject, page);
+}
+
+// --- tasks ----------------------------------------------------------------
+
+function canAccessTask(subject: Actor, task: TaskResource, action: Action): boolean {
+  if (isOwnerAdmin(subject)) return true;
+  const staffMember = isStaffMember(task.membership);
+  const guest = isClientGuest(task.membership);
+  if (action === 'read') {
+    return staffMember || (guest && task.clientVisible);
+  }
+  // write / delete
+  return staffMember;
+}
+
+// --- comments -------------------------------------------------------------
+
+function canReadParent(subject: Actor, resource: CommentResource): boolean {
+  if (resource.parent.type === 'page') {
+    const asPage: PageResource = {
+      type: 'page',
+      orgId: resource.orgId,
+      projectId: resource.projectId,
+      membership: resource.membership,
+      visibility: resource.parent.visibility,
+      published: resource.parent.published,
+      authorId: resource.parent.authorId,
+    };
+    return canReadPageAs(subject, asPage);
+  }
+  const asTask: TaskResource = {
+    type: 'task',
+    orgId: resource.orgId,
+    projectId: resource.projectId,
+    membership: resource.membership,
+    clientVisible: resource.parent.clientVisible,
+  };
+  return canAccessTask(subject, asTask, 'read');
+}
+
+function canAccessComment(subject: Actor, resource: CommentResource, action: Action): boolean {
+  const parentReadable = canReadParent(subject, resource);
+
+  if (action === 'read') return parentReadable;
+
+  if (action === 'delete') {
+    // Author may remove their own comment; owner/admin may remove any.
+    if (isOwnerAdmin(subject)) return true;
+    return resource.authorId !== null && subject.id === resource.authorId;
+  }
+
+  // write (create/reply): must be able to read the parent, and either be staff
+  // on the project or a client guest (guests can only ever read guest-visible
+  // parents, so parentReadable already constrains them correctly).
+  if (!parentReadable) return false;
+  if (isOwnerAdmin(subject)) return true;
+  return isStaffMember(resource.membership) || isClientGuest(resource.membership);
+}
+
+// --- projects & clients ---------------------------------------------------
+
+function canAccessProject(subject: Actor, membership: MemberRole | null, action: Action): boolean {
+  if (isOwnerAdmin(subject)) return true;
+  if (action === 'read') {
+    return isStaffMember(membership) || isClientGuest(membership);
+  }
+  if (action === 'delete') return false; // only owner/admin, handled above
+  // write: staff project members (leads and members) may edit their project.
+  return isStaffMember(membership);
+}
+
+function canAccessClient(subject: Actor, hasProjectInClient: boolean, action: Action): boolean {
+  if (isOwnerAdmin(subject)) return true;
+  if (subject.kind !== 'staff') return false; // client guests get no client-level access
+  return action === 'read' && hasProjectInClient;
+}

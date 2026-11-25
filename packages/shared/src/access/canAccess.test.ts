@@ -1,0 +1,261 @@
+import { describe, expect, it } from 'vitest';
+import { canAccess } from './canAccess';
+import type { Action, Actor, CommentResource, MemberRole, PageResource, Visibility } from './types';
+
+const ORG = 'org-1';
+const OTHER_ORG = 'org-2';
+const AUTHOR = 'user-author';
+
+// --- actors ---------------------------------------------------------------
+const owner: Actor = { id: 'u-owner', orgId: ORG, kind: 'staff', orgRole: 'owner' };
+const admin: Actor = { id: 'u-admin', orgId: ORG, kind: 'staff', orgRole: 'admin' };
+const staff: Actor = { id: 'u-staff', orgId: ORG, kind: 'staff', orgRole: 'member' };
+const author: Actor = { id: AUTHOR, orgId: ORG, kind: 'staff', orgRole: 'member' };
+const client: Actor = { id: 'u-client', orgId: ORG, kind: 'client', orgRole: null };
+
+function page(
+  visibility: Visibility,
+  membership: MemberRole | null,
+  over: Partial<PageResource> = {},
+): PageResource {
+  return {
+    type: 'page',
+    orgId: ORG,
+    projectId: 'p-1',
+    membership,
+    visibility,
+    published: false,
+    authorId: AUTHOR,
+    ...over,
+  };
+}
+
+describe('canAccess — page visibility ladder (read)', () => {
+  // [visibility, actor, membership, expected]
+  const cases: Array<[Visibility, Actor, MemberRole | null, boolean]> = [
+    // private: owner/admin yes; author (as member) yes; other staff members no; guest no
+    ['private', owner, null, true],
+    ['private', admin, null, true],
+    ['private', author, 'member', true],
+    ['private', author, 'lead', true],
+    ['private', staff, 'member', false],
+    ['private', staff, 'lead', false],
+    ['private', staff, null, false], // staff not on the project
+    ['private', client, 'client_guest', false],
+
+    // internal: owner/admin + any staff member yes; guest no
+    ['internal', owner, null, true],
+    ['internal', admin, null, true],
+    ['internal', staff, 'member', true],
+    ['internal', staff, 'lead', true],
+    ['internal', staff, null, false],
+    ['internal', client, 'client_guest', false],
+
+    // client: staff members yes; client guest yes; non-member staff no
+    ['client', owner, null, true],
+    ['client', staff, 'member', true],
+    ['client', staff, null, false],
+    ['client', client, 'client_guest', true],
+
+    // public (unpublished): authenticated members/guests yes; non-member staff no
+    ['public', staff, 'member', true],
+    ['public', client, 'client_guest', true],
+    ['public', staff, null, false],
+  ];
+
+  it.each(cases)('read %s as %o membership=%s → %s', (visibility, actor, membership, expected) => {
+    expect(canAccess(actor, page(visibility, membership), 'read')).toBe(expected);
+  });
+});
+
+describe('canAccess — page visibility ladder (write)', () => {
+  const cases: Array<[Visibility, Actor, MemberRole | null, boolean]> = [
+    ['private', owner, null, true],
+    ['private', admin, null, true],
+    ['private', author, 'member', true], // author writes own private
+    ['private', staff, 'member', false], // non-author staff cannot write private
+    ['private', client, 'client_guest', false],
+
+    ['internal', owner, null, true],
+    ['internal', staff, 'member', true],
+    ['internal', staff, 'lead', true],
+    ['internal', staff, null, false],
+    ['internal', client, 'client_guest', false],
+
+    ['client', staff, 'member', true],
+    ['client', client, 'client_guest', false], // guests never write pages
+
+    ['public', staff, 'member', true],
+    ['public', client, 'client_guest', false],
+  ];
+
+  it.each(cases)('write %s as %o membership=%s → %s', (visibility, actor, membership, expected) => {
+    expect(canAccess(actor, page(visibility, membership), 'write')).toBe(expected);
+  });
+});
+
+describe('canAccess — public page publish gating (anonymous + world)', () => {
+  const published = (over: Partial<PageResource> = {}) =>
+    page('public', null, { published: true, publicUnlocked: true, publicExpired: false, ...over });
+
+  it('anon can read a published, unlocked, unexpired public page', () => {
+    expect(canAccess(null, published(), 'read')).toBe(true);
+  });
+  it('anon cannot read an unpublished public page', () => {
+    expect(canAccess(null, published({ published: false }), 'read')).toBe(false);
+  });
+  it('anon cannot read a password-locked public page', () => {
+    expect(canAccess(null, published({ publicUnlocked: false }), 'read')).toBe(false);
+  });
+  it('anon cannot read an expired public page', () => {
+    expect(canAccess(null, published({ publicExpired: true }), 'read')).toBe(false);
+  });
+  it('anon can never write', () => {
+    expect(canAccess(null, published(), 'write')).toBe(false);
+  });
+  it('a published public page is readable across orgs', () => {
+    const crossOrgStaff: Actor = { ...staff, orgId: OTHER_ORG };
+    expect(canAccess(crossOrgStaff, published(), 'read')).toBe(true);
+  });
+  it('a logged-in non-member staff can read a published public page', () => {
+    expect(canAccess(staff, published(), 'read')).toBe(true);
+  });
+});
+
+describe('canAccess — tasks', () => {
+  const task = (clientVisible: boolean, membership: MemberRole | null) =>
+    ({ type: 'task', orgId: ORG, projectId: 'p-1', membership, clientVisible }) as const;
+
+  it('owner/admin read+write any task', () => {
+    expect(canAccess(owner, task(false, null), 'read')).toBe(true);
+    expect(canAccess(admin, task(false, null), 'write')).toBe(true);
+  });
+  it('staff member reads and writes tasks', () => {
+    expect(canAccess(staff, task(false, 'member'), 'read')).toBe(true);
+    expect(canAccess(staff, task(false, 'member'), 'write')).toBe(true);
+  });
+  it('client guest reads only client-visible tasks, never writes', () => {
+    expect(canAccess(client, task(true, 'client_guest'), 'read')).toBe(true);
+    expect(canAccess(client, task(false, 'client_guest'), 'read')).toBe(false);
+    expect(canAccess(client, task(true, 'client_guest'), 'write')).toBe(false);
+  });
+  it('non-member staff cannot read tasks', () => {
+    expect(canAccess(staff, task(true, null), 'read')).toBe(false);
+  });
+});
+
+describe('canAccess — comments follow the parent', () => {
+  const comment = (
+    parent: CommentResource['parent'],
+    membership: MemberRole | null,
+    over: Partial<CommentResource> = {},
+  ): CommentResource => ({
+    type: 'comment',
+    orgId: ORG,
+    projectId: 'p-1',
+    membership,
+    authorId: 'c-author',
+    parent,
+    ...over,
+  });
+
+  const internalPageParent = {
+    type: 'page',
+    visibility: 'internal',
+    published: false,
+    authorId: AUTHOR,
+  } as const;
+  const clientPageParent = {
+    type: 'page',
+    visibility: 'client',
+    published: false,
+    authorId: AUTHOR,
+  } as const;
+  const visibleTaskParent = { type: 'task', clientVisible: true } as const;
+  const hiddenTaskParent = { type: 'task', clientVisible: false } as const;
+
+  it('guest cannot read a comment on an internal page', () => {
+    expect(canAccess(client, comment(internalPageParent, 'client_guest'), 'read')).toBe(false);
+  });
+  it('guest reads and writes comments on a client page', () => {
+    expect(canAccess(client, comment(clientPageParent, 'client_guest'), 'read')).toBe(true);
+    expect(canAccess(client, comment(clientPageParent, 'client_guest'), 'write')).toBe(true);
+  });
+  it('guest reads/writes comments on a client-visible task but not a hidden one', () => {
+    expect(canAccess(client, comment(visibleTaskParent, 'client_guest'), 'write')).toBe(true);
+    expect(canAccess(client, comment(hiddenTaskParent, 'client_guest'), 'read')).toBe(false);
+  });
+  it('staff member comments on internal pages', () => {
+    expect(canAccess(staff, comment(internalPageParent, 'member'), 'write')).toBe(true);
+  });
+  it('an author may delete their own comment; a stranger may not', () => {
+    const mine = comment(clientPageParent, 'member', { authorId: staff.id });
+    const theirs = comment(clientPageParent, 'member', { authorId: 'someone-else' });
+    expect(canAccess(staff, mine, 'delete')).toBe(true);
+    expect(canAccess(staff, theirs, 'delete')).toBe(false);
+  });
+  it('owner may delete any comment', () => {
+    const theirs = comment(clientPageParent, null, { authorId: 'someone-else' });
+    expect(canAccess(owner, theirs, 'delete')).toBe(true);
+  });
+});
+
+describe('canAccess — projects, clients, org, secrets, billing', () => {
+  it('project: guests read, staff members write, only owner/admin delete', () => {
+    const proj = (m: MemberRole | null) =>
+      ({ type: 'project', orgId: ORG, membership: m }) as const;
+    expect(canAccess(client, proj('client_guest'), 'read')).toBe(true);
+    expect(canAccess(client, proj('client_guest'), 'write')).toBe(false);
+    expect(canAccess(staff, proj('member'), 'write')).toBe(true);
+    expect(canAccess(staff, proj('member'), 'delete')).toBe(false);
+    expect(canAccess(admin, proj(null), 'delete')).toBe(true);
+  });
+
+  it('client: owner/admin full; staff read only where they have a project; guests none', () => {
+    const cli = (has: boolean) =>
+      ({ type: 'client', orgId: ORG, actorHasProjectInClient: has }) as const;
+    expect(canAccess(admin, cli(false), 'write')).toBe(true);
+    expect(canAccess(staff, cli(true), 'read')).toBe(true);
+    expect(canAccess(staff, cli(false), 'read')).toBe(false);
+    expect(canAccess(staff, cli(true), 'write')).toBe(false);
+    expect(canAccess(client, cli(true), 'read')).toBe(false);
+  });
+
+  it('org: any staff reads; owner/admin write; only owner deletes; clients excluded', () => {
+    const org = { type: 'org', orgId: ORG } as const;
+    expect(canAccess(staff, org, 'read')).toBe(true);
+    expect(canAccess(staff, org, 'write')).toBe(false);
+    expect(canAccess(admin, org, 'write')).toBe(true);
+    expect(canAccess(admin, org, 'delete')).toBe(false);
+    expect(canAccess(owner, org, 'delete')).toBe(true);
+    expect(canAccess(client, org, 'read')).toBe(false);
+  });
+
+  it('orgSecrets (SMTP): owner only', () => {
+    const secrets = { type: 'orgSecrets', orgId: ORG } as const;
+    expect(canAccess(owner, secrets, 'read')).toBe(true);
+    expect(canAccess(owner, secrets, 'write')).toBe(true);
+    expect(canAccess(admin, secrets, 'read')).toBe(false);
+    expect(canAccess(admin, secrets, 'write')).toBe(false);
+  });
+
+  it('billing: owner/admin only', () => {
+    const billing = { type: 'billing', orgId: ORG } as const;
+    expect(canAccess(admin, billing, 'read')).toBe(true);
+    expect(canAccess(staff, billing, 'read')).toBe(false);
+    expect(canAccess(client, billing, 'read')).toBe(false);
+  });
+});
+
+describe('canAccess — cross-org isolation', () => {
+  const actions: Action[] = ['read', 'write', 'delete'];
+  it.each(actions)('owner of another org is denied %s on this org’s internal page', (action) => {
+    const foreignOwner: Actor = { id: 'x', orgId: OTHER_ORG, kind: 'staff', orgRole: 'owner' };
+    expect(canAccess(foreignOwner, page('internal', null), action)).toBe(false);
+  });
+  it('foreign owner denied on org settings and billing', () => {
+    const foreignOwner: Actor = { id: 'x', orgId: OTHER_ORG, kind: 'staff', orgRole: 'owner' };
+    expect(canAccess(foreignOwner, { type: 'org', orgId: ORG }, 'read')).toBe(false);
+    expect(canAccess(foreignOwner, { type: 'billing', orgId: ORG }, 'read')).toBe(false);
+  });
+});

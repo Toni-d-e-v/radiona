@@ -1,0 +1,41 @@
+{
+  "name": "radiona",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Self-hosted, AGPL-3.0 client workspace for agencies.",
+  "license": "AGPL-3.0-only",
+  "packageManager": "pnpm@11.9.0",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev": "pnpm --parallel --filter @radiona/web --filter @radiona/collab run dev",
+    "build": "pnpm -r --if-present run build",
+    "typecheck": "pnpm -r --if-present run typecheck",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "pnpm -r --if-present run test",
+    "test:e2e": "pnpm --filter @radiona/web run test:e2e",
+    "db:generate": "pnpm --filter @radiona/db run generate",
+    "db:migrate": "pnpm --filter @radiona/db run migrate",
+    "db:seed": "pnpm --filter @radiona/db run seed",
+    "docker:up": "docker compose -f docker/docker-compose.yml up",
+    "docker:down": "docker compose -f docker/docker-compose.yml down"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.17.0",
+    "@next/eslint-plugin-next": "^15.1.4",
+    "eslint": "^9.17.0",
+    "eslint-plugin-react": "^7.37.3",
+    "eslint-plugin-react-hooks": "^5.1.0",
+    "globals": "^15.14.0",
+    "prettier": "^3.4.2",
+    "typescript": "^5.7.3",
+    "typescript-eslint": "^8.19.1"
+  },
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ]
+}

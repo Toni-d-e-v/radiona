@@ -1,0 +1,14 @@
+**/node_modules
+**/.next
+**/dist
+**/build
+**/out
+**/coverage
+.git
+.github
+.env
+.env.*
+!.env.example
+**/*.log
+playwright-report
+test-results

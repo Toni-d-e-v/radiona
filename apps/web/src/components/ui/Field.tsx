@@ -1,0 +1,89 @@
+import { cn } from '@/lib/cn';
+
+const control =
+  'w-full rounded border border-line bg-surface text-ink placeholder:text-ink-subtle ' +
+  'transition-colors hover:border-line-strong focus:border-accent focus:outline-none ' +
+  'disabled:cursor-not-allowed disabled:bg-surface-sunken disabled:text-ink-subtle';
+
+const controlSize = 'h-8 px-2.5 text-ui';
+
+// `ComponentPropsWithRef` so callers can hold a ref (focus management in the
+// task composer, for one) — React 19 passes `ref` through as a normal prop.
+export function Input({ className, ...props }: React.ComponentPropsWithRef<'input'>) {
+  return <input className={cn(control, controlSize, className)} {...props} />;
+}
+
+export function Textarea({ className, ...props }: React.ComponentPropsWithRef<'textarea'>) {
+  return <textarea className={cn(control, 'px-2.5 py-2 text-ui', className)} {...props} />;
+}
+
+export function Select({ className, ...props }: React.SelectHTMLAttributes<HTMLSelectElement>) {
+  return (
+    <select
+      className={cn(control, controlSize, 'cursor-pointer appearance-none pr-7', className)}
+      style={{
+        backgroundImage:
+          "url(\"data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='none' stroke='%23888' stroke-width='1.5'%3E%3Cpath d='m3 4.5 3 3 3-3'/%3E%3C/svg%3E\")",
+        backgroundRepeat: 'no-repeat',
+        backgroundPosition: 'right 0.5rem center',
+      }}
+      {...props}
+    />
+  );
+}
+
+export function Checkbox({ className, ...props }: React.InputHTMLAttributes<HTMLInputElement>) {
+  return (
+    <input
+      type="checkbox"
+      className={cn(
+        'size-3.5 cursor-pointer rounded-sm border-line text-accent accent-accent',
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
+export function Label({ className, ...props }: React.LabelHTMLAttributes<HTMLLabelElement>) {
+  return (
+    <label
+      className={cn('text-xs font-medium tracking-wide text-ink-muted', className)}
+      {...props}
+    />
+  );
+}
+
+/** Label + control + optional hint/error, stacked. */
+export function Field({
+  label,
+  hint,
+  error,
+  children,
+  className,
+}: {
+  label?: string;
+  hint?: string;
+  error?: string;
+  children: React.ReactNode;
+  className?: string;
+}) {
+  return (
+    <div className={cn('flex flex-col gap-1.5', className)}>
+      {label ? <Label>{label}</Label> : null}
+      {children}
+      {error ? (
+        <p className="text-xs text-danger">{error}</p>
+      ) : hint ? (
+        <p className="text-xs text-ink-subtle">{hint}</p>
+      ) : null}
+    </div>
+  );
+}
+
+/** Inline form feedback used by useActionState forms. */
+export function FormMessage({ error, message }: { error?: string; message?: string }) {
+  if (error) return <p className="text-xs text-danger">{error}</p>;
+  if (message) return <p className="text-xs text-ok">{message}</p>;
+  return null;
+}

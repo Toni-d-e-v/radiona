@@ -1,0 +1,157 @@
+import { and, desc, eq } from 'drizzle-orm';
+import type { Actor, MemberRole } from '@radiona/shared';
+import { db } from '../client';
+import { clients, projectMembers, projects } from '../schema';
+
+export type ProjectRow = typeof projects.$inferSelect;
+
+export interface ProjectListItem {
+  id: string;
+  name: string;
+  slug: string;
+  status: ProjectRow['status'];
+  description: string | null;
+  clientId: string;
+  clientName: string;
+  updatedAt: Date;
+}
+
+function isOwnerAdmin(actor: Actor): boolean {
+  return actor.orgRole === 'owner' || actor.orgRole === 'admin';
+}
+
+const listColumns = {
+  id: projects.id,
+  name: projects.name,
+  slug: projects.slug,
+  status: projects.status,
+  description: projects.description,
+  clientId: projects.clientId,
+  clientName: clients.name,
+  updatedAt: projects.updatedAt,
+};
+
+/**
+ * Projects the actor may see. Owner/admin: all in org. Everyone else: only
+ * projects they hold a `project_members` row for (staff members and client
+ * guests alike — membership role is checked at the resource level by canAccess).
+ */
+export async function listProjectsForActor(actor: Actor): Promise<ProjectListItem[]> {
+  if (isOwnerAdmin(actor)) {
+    return db
+      .select(listColumns)
+      .from(projects)
+      .innerJoin(clients, eq(clients.id, projects.clientId))
+      .where(eq(clients.orgId, actor.orgId))
+      .orderBy(desc(projects.updatedAt));
+  }
+
+  return db
+    .select(listColumns)
+    .from(projects)
+    .innerJoin(clients, eq(clients.id, projects.clientId))
+    .innerJoin(
+      projectMembers,
+      and(eq(projectMembers.projectId, projects.id), eq(projectMembers.userId, actor.id)),
+    )
+    .where(eq(clients.orgId, actor.orgId))
+    .orderBy(desc(projects.updatedAt));
+}
+
+/** Projects under a specific client (caller must already be allowed to see the client). */
+export async function listProjectsForClient(clientId: string): Promise<ProjectRow[]> {
+  return db
+    .select()
+    .from(projects)
+    .where(eq(projects.clientId, clientId))
+    .orderBy(desc(projects.updatedAt));
+}
+
+export async function getProjectById(id: string): Promise<ProjectRow | undefined> {
+  return db.query.projects.findFirst({ where: eq(projects.id, id) });
+}
+
+/** The owning org id for a project (via its client). */
+export async function getProjectOrg(projectId: string): Promise<{ orgId: string } | undefined> {
+  const [row] = await db
+    .select({ orgId: clients.orgId })
+    .from(projects)
+    .innerJoin(clients, eq(clients.id, projects.clientId))
+    .where(eq(projects.id, projectId))
+    .limit(1);
+  return row;
+}
+
+/** The actor's membership role in a project, or null — the input canAccess needs. */
+export async function getMembershipRole(
+  projectId: string,
+  userId: string,
+): Promise<MemberRole | null> {
+  const row = await db.query.projectMembers.findFirst({
+    where: and(eq(projectMembers.projectId, projectId), eq(projectMembers.userId, userId)),
+  });
+  return row?.role ?? null;
+}
+
+function slugify(name: string): string {
+  return (
+    name
+      .toLowerCase()
+      .trim()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 60) || 'project'
+  );
+}
+
+export interface CreateProjectInput {
+  clientId: string;
+  name: string;
+  description?: string;
+  status?: ProjectRow['status'];
+  createdBy: string;
+}
+
+/** Creates a project, deriving a slug unique within the client. */
+export async function createProject(input: CreateProjectInput): Promise<ProjectRow> {
+  const base = slugify(input.name);
+  return db.transaction(async (tx) => {
+    const existing = await tx
+      .select({ slug: projects.slug })
+      .from(projects)
+      .where(eq(projects.clientId, input.clientId));
+    const taken = new Set(existing.map((r) => r.slug));
+    let slug = base;
+    let n = 2;
+    while (taken.has(slug)) slug = `${base}-${n++}`;
+
+    const [row] = await tx
+      .insert(projects)
+      .values({
+        clientId: input.clientId,
+        name: input.name,
+        slug,
+        description: input.description || null,
+        status: input.status ?? 'active',
+        createdBy: input.createdBy,
+      })
+      .returning();
+    if (!row) throw new Error('failed to create project');
+    return row;
+  });
+}
+
+export async function updateProject(
+  id: string,
+  patch: { name?: string; description?: string; status?: ProjectRow['status'] },
+): Promise<void> {
+  await db
+    .update(projects)
+    .set({
+      name: patch.name,
+      description: patch.description,
+      status: patch.status,
+      updatedAt: new Date(),
+    })
+    .where(eq(projects.id, id));
+}

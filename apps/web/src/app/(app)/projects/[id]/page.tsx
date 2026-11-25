@@ -1,0 +1,208 @@
+import Link from 'next/link';
+import { notFound } from 'next/navigation';
+import { CheckSquare, Clock, FileText, Users } from 'lucide-react';
+import {
+  getMembershipRole,
+  getProjectById,
+  listPagesForProject,
+  listProjectActivity,
+  listProjectMembers,
+  listTasksForProject,
+  listTimeEntries,
+} from '@radiona/db';
+import { canAccess } from '@radiona/shared';
+import { requireStaff, isOwnerAdmin } from '@/lib/guards';
+import { SaveTemplateButton } from '@/components/templates/forms';
+import {
+  AppPage,
+  Avatar,
+  Badge,
+  Card,
+  DurationText,
+  Metric,
+  PageHeader,
+  RelativeDate,
+  Section,
+} from '@/components/ui';
+import { taskStatusLabel, taskStatusTone } from '@/lib/status';
+
+export const dynamic = 'force-dynamic';
+
+export default async function ProjectOverviewPage({ params }: { params: Promise<{ id: string }> }) {
+  const actor = await requireStaff();
+  const { id } = await params;
+
+  const project = await getProjectById(id);
+  if (!project) notFound();
+  const membership = await getMembershipRole(project.id, actor.id);
+
+  const [members, tasks, pages, entries, activity] = await Promise.all([
+    listProjectMembers(project.id),
+    listTasksForProject(project.id),
+    listPagesForProject(project.id),
+    listTimeEntries(project.id),
+    listProjectActivity(project.id),
+  ]);
+
+  const readablePages = pages.filter((page) =>
+    canAccess(
+      actor,
+      {
+        type: 'page',
+        orgId: actor.orgId,
+        projectId: project.id,
+        membership,
+        visibility: page.visibility,
+        published: page.published,
+        authorId: page.authorId,
+      },
+      'read',
+    ),
+  );
+
+  const open = tasks.filter((task) => task.status !== 'done');
+  const done = tasks.length - open.length;
+  const trackedMinutes = entries.reduce((sum, entry) => sum + entry.minutes, 0);
+  const unbilledMinutes = entries
+    .filter((entry) => entry.billable && !entry.invoiced)
+    .reduce((sum, entry) => sum + entry.minutes, 0);
+  const base = `/projects/${project.id}`;
+
+  return (
+    <AppPage>
+      {/* The project name is the layout's H1 — this header carries the
+          description and the section's own actions. */}
+      <PageHeader
+        meta={
+          <span className="text-ink-muted">{project.description || 'No description yet.'}</span>
+        }
+        actions={isOwnerAdmin(actor) ? <SaveTemplateButton projectId={project.id} /> : null}
+      />
+
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <Metric
+          href={`${base}/tasks`}
+          icon={CheckSquare}
+          label="Open tasks"
+          value={String(open.length)}
+          detail={tasks.length > 0 ? `${done} of ${tasks.length} done` : 'No tasks yet'}
+        />
+        <Metric
+          // Documents live in the rail, and the first one is the closest thing to
+          // a "documents" destination. Previously this linked to the page you
+          // were already on.
+          href={readablePages[0] ? `${base}/pages/${readablePages[0].id}` : base}
+          icon={FileText}
+          label="Documents"
+          value={String(readablePages.length)}
+          detail={readablePages[0] ? `Latest: ${readablePages[0].title}` : 'None yet'}
+        />
+        <Metric
+          href={`${base}/time`}
+          icon={Clock}
+          label="Time tracked"
+          value={<DurationText minutes={trackedMinutes} />}
+          detail={
+            unbilledMinutes > 0 ? (
+              <>
+                <DurationText minutes={unbilledMinutes} /> unbilled
+              </>
+            ) : (
+              'Nothing unbilled'
+            )
+          }
+        />
+        <Metric
+          href={`${base}/members`}
+          icon={Users}
+          label="Team"
+          value={String(members.length)}
+          detail={`${members.filter((member) => member.role === 'client_guest').length} client guests`}
+        />
+      </div>
+
+      <div className="grid gap-[var(--section-gap)] lg:grid-cols-2">
+        <Section
+          title="Open tasks"
+          action={
+            <Link href={`${base}/tasks`} className="text-meta text-accent hover:underline">
+              View all
+            </Link>
+          }
+        >
+          {open.length === 0 ? (
+            <Card className="px-4 py-3 text-ui text-ink-muted">Nothing open. Nice.</Card>
+          ) : (
+            <Card>
+              <ul className="divide-y divide-line">
+                {open.slice(0, 6).map((task) => (
+                  <li key={task.id}>
+                    <Link
+                      href={`${base}/tasks?task=${task.id}`}
+                      className="flex items-center justify-between gap-3 px-4 py-2 text-ui transition-colors hover:bg-surface-sunken"
+                    >
+                      <span className="truncate text-ink">{task.title}</span>
+                      <span className="flex shrink-0 items-center gap-2">
+                        {task.dueDate ? <RelativeDate date={task.dueDate} due /> : null}
+                        <Badge tone={taskStatusTone(task.status)}>
+                          {taskStatusLabel(task.status)}
+                        </Badge>
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          )}
+        </Section>
+
+        <Section
+          title="Team"
+          action={
+            <Link href={`${base}/members`} className="text-meta text-accent hover:underline">
+              Manage
+            </Link>
+          }
+        >
+          <Card>
+            <ul className="divide-y divide-line">
+              {members.map((member) => (
+                <li
+                  key={member.userId}
+                  className="flex items-center justify-between gap-3 px-4 py-2 text-ui"
+                >
+                  <span className="flex min-w-0 items-center gap-2">
+                    <Avatar name={member.name} size="md" />
+                    <span className="truncate text-ink">{member.name}</span>
+                  </span>
+                  <Badge tone={member.role === 'client_guest' ? 'accent' : 'neutral'}>
+                    {member.role.replace('_', ' ')}
+                  </Badge>
+                </li>
+              ))}
+            </ul>
+          </Card>
+        </Section>
+      </div>
+
+      <Section title="Recent activity">
+        {activity.length === 0 ? (
+          <p className="text-ui text-ink-muted">Nothing has happened here yet.</p>
+        ) : (
+          <ul className="flex flex-col gap-1.5">
+            {activity.slice(0, 8).map((item) => (
+              <li key={item.id} className="flex items-baseline gap-2 text-ui text-ink-muted">
+                <span className="text-ink">{item.actorName ?? 'Someone'}</span>
+                <span>
+                  {item.action} {item.entityType}
+                </span>
+                <RelativeDate date={item.createdAt} className="ml-auto shrink-0 text-meta" />
+              </li>
+            ))}
+          </ul>
+        )}
+      </Section>
+    </AppPage>
+  );
+}
+

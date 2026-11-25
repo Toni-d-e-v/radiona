@@ -1,0 +1,107 @@
+import Link from 'next/link';
+import { notFound } from 'next/navigation';
+import { FolderOpen } from 'lucide-react';
+import {
+  actorHasProjectInClient,
+  getClientById,
+  listProjectsForClient,
+  listTemplates,
+} from '@radiona/db';
+import { canAccess } from '@radiona/shared';
+import { requireStaff } from '@/lib/guards';
+import { NewProjectButton } from '@/components/workspace/forms';
+import { NewFromTemplateButton } from '@/components/templates/forms';
+import { archiveClientAction } from '@/server/workspace-actions';
+import { ActionForm } from '@/components/ui/ActionForm';
+import { AppPage, Button, Card, EmptyState, PageHeader, StatusDot } from '@/components/ui';
+import { projectStatusLabel, projectStatusTone } from '@/lib/status';
+
+export const dynamic = 'force-dynamic';
+
+export default async function ClientDetailPage({ params }: { params: Promise<{ id: string }> }) {
+  const actor = await requireStaff();
+  const { id } = await params;
+
+  const client = await getClientById(id);
+  if (!client || client.orgId !== actor.orgId) notFound();
+
+  const hasProject = await actorHasProjectInClient(actor, client.id);
+  if (
+    !canAccess(
+      actor,
+      { type: 'client', orgId: actor.orgId, actorHasProjectInClient: hasProject },
+      'read',
+    )
+  ) {
+    notFound();
+  }
+
+  const canManage = canAccess(actor, { type: 'client', orgId: actor.orgId }, 'write');
+  const projects = await listProjectsForClient(client.id);
+  const templates = canManage ? await listTemplates(actor.orgId) : [];
+
+  return (
+    <AppPage width="prose">
+      <PageHeader
+        crumbs={[{ label: 'Clients', href: '/clients' }]}
+        title={client.name}
+        meta={
+          client.contactName || client.contactEmail ? (
+            <span className="text-ink-muted">
+              {[client.contactName, client.contactEmail].filter(Boolean).join(' · ')}
+            </span>
+          ) : null
+        }
+        actions={
+          canManage ? (
+            <>
+              <NewFromTemplateButton clientId={client.id} templates={templates} />
+              <NewProjectButton clientId={client.id} />
+              <ActionForm action={archiveClientAction} confirm={{
+                  title: `Archive ${client.name}?`,
+                  body: 'The client and its projects stop appearing in lists. Nothing is deleted — you can restore it later.',
+                  confirmLabel: 'Archive client',
+                }}>
+                <Button type="submit" variant="danger" size="md">
+                  Archive
+                </Button>
+                <input type="hidden" name="clientId" value={client.id} />
+              </ActionForm>
+            </>
+          ) : null
+        }
+      />
+
+      {projects.length === 0 ? (
+        <EmptyState
+          icon={FolderOpen}
+          title="No projects yet"
+          description={
+            canManage
+              ? 'Create a project to start adding documents, tasks, and time.'
+              : 'Nothing has been shared with you under this client.'
+          }
+          action={canManage ? <NewProjectButton clientId={client.id} /> : null}
+        />
+      ) : (
+        <Card>
+          <ul className="divide-y divide-line">
+            {projects.map((project) => (
+              <li key={project.id}>
+                <Link
+                  href={`/projects/${project.id}`}
+                  className="flex items-center justify-between gap-4 px-4 py-3 transition-colors hover:bg-surface-sunken"
+                >
+                  <span className="truncate font-medium text-ink">{project.name}</span>
+                  <StatusDot tone={projectStatusTone(project.status)} className="shrink-0 text-xs">
+                    {projectStatusLabel(project.status)}
+                  </StatusDot>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
+    </AppPage>
+  );
+}

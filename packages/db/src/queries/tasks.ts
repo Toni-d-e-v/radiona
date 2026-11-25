@@ -1,0 +1,207 @@
+import { and, asc, desc, eq, inArray } from 'drizzle-orm';
+import type { Actor } from '@radiona/shared';
+import { db } from '../client';
+import { clients, projectMembers, projects, tasks, users } from '../schema';
+
+export type TaskRow = typeof tasks.$inferSelect;
+export type TaskStatus = TaskRow['status'];
+export type TaskPriority = TaskRow['priority'];
+
+export interface TaskListItem {
+  id: string;
+  projectId: string;
+  projectName: string;
+  title: string;
+  description: string | null;
+  status: TaskStatus;
+  priority: TaskPriority;
+  assigneeId: string | null;
+  assigneeName: string | null;
+  dueDate: string | null;
+  clientVisible: boolean;
+  sortOrder: number;
+}
+
+function isOwnerAdmin(actor: Actor): boolean {
+  return actor.orgRole === 'owner' || actor.orgRole === 'admin';
+}
+
+const cols = {
+  id: tasks.id,
+  projectId: tasks.projectId,
+  projectName: projects.name,
+  title: tasks.title,
+  description: tasks.description,
+  status: tasks.status,
+  priority: tasks.priority,
+  assigneeId: tasks.assigneeId,
+  assigneeName: users.name,
+  dueDate: tasks.dueDate,
+  clientVisible: tasks.clientVisible,
+  sortOrder: tasks.sortOrder,
+};
+
+export async function listTasksForProject(projectId: string): Promise<TaskListItem[]> {
+  return db
+    .select(cols)
+    .from(tasks)
+    .innerJoin(projects, eq(projects.id, tasks.projectId))
+    .leftJoin(users, eq(users.id, tasks.assigneeId))
+    .where(eq(tasks.projectId, projectId))
+    .orderBy(asc(tasks.sortOrder), desc(tasks.createdAt));
+}
+
+export interface GlobalTaskFilters {
+  status?: TaskStatus;
+  assigneeId?: string;
+  projectId?: string;
+}
+
+/**
+ * Tasks across every project the actor can access, for the dashboard table.
+ * Access is enforced by the project scoping (owner/admin: all; others: their
+ * memberships) — never returns tasks from projects the actor can't see.
+ */
+export async function listTasksForActor(
+  actor: Actor,
+  filters: GlobalTaskFilters = {},
+): Promise<TaskListItem[]> {
+  const conditions = [eq(clients.orgId, actor.orgId)];
+  if (filters.status) conditions.push(eq(tasks.status, filters.status));
+  if (filters.assigneeId) conditions.push(eq(tasks.assigneeId, filters.assigneeId));
+  if (filters.projectId) conditions.push(eq(tasks.projectId, filters.projectId));
+
+  const base = db
+    .select(cols)
+    .from(tasks)
+    .innerJoin(projects, eq(projects.id, tasks.projectId))
+    .innerJoin(clients, eq(clients.id, projects.clientId))
+    .leftJoin(users, eq(users.id, tasks.assigneeId));
+
+  if (isOwnerAdmin(actor)) {
+    return base.where(and(...conditions)).orderBy(desc(tasks.updatedAt));
+  }
+
+  return base
+    .innerJoin(
+      projectMembers,
+      and(eq(projectMembers.projectId, tasks.projectId), eq(projectMembers.userId, actor.id)),
+    )
+    .where(and(...conditions))
+    .orderBy(desc(tasks.updatedAt));
+}
+
+export async function getTaskById(id: string): Promise<TaskRow | undefined> {
+  return db.query.tasks.findFirst({ where: eq(tasks.id, id) });
+}
+
+export interface TaskAuthContext {
+  taskId: string;
+  projectId: string;
+  orgId: string;
+  clientVisible: boolean;
+}
+
+export async function getTaskAuthContext(taskId: string): Promise<TaskAuthContext | undefined> {
+  const [row] = await db
+    .select({
+      taskId: tasks.id,
+      projectId: tasks.projectId,
+      orgId: clients.orgId,
+      clientVisible: tasks.clientVisible,
+    })
+    .from(tasks)
+    .innerJoin(projects, eq(projects.id, tasks.projectId))
+    .innerJoin(clients, eq(clients.id, projects.clientId))
+    .where(eq(tasks.id, taskId))
+    .limit(1);
+  return row;
+}
+
+export interface CreateTaskInput {
+  projectId: string;
+  title: string;
+  createdBy: string;
+}
+
+export async function createTask(input: CreateTaskInput): Promise<TaskRow> {
+  const [row] = await db
+    .insert(tasks)
+    .values({ projectId: input.projectId, title: input.title, createdBy: input.createdBy })
+    .returning();
+  if (!row) throw new Error('failed to create task');
+  return row;
+}
+
+export interface UpdateTaskPatch {
+  title?: string;
+  description?: string | null;
+  status?: TaskStatus;
+  priority?: TaskPriority;
+  assigneeId?: string | null;
+  dueDate?: string | null;
+  clientVisible?: boolean;
+}
+
+export async function updateTask(id: string, patch: UpdateTaskPatch): Promise<void> {
+  await db
+    .update(tasks)
+    .set({ ...patch, updatedAt: new Date() })
+    .where(eq(tasks.id, id));
+}
+
+export async function deleteTask(id: string): Promise<void> {
+  await db.delete(tasks).where(eq(tasks.id, id));
+}
+
+/**
+ * Board drag: move `taskId` into `status`, positioned immediately before
+ * `beforeTaskId` (or last when null). Status and position change together in one
+ * transaction — a dropped card that landed in the right column but the wrong
+ * place would be worse than not reordering at all.
+ *
+ * Sort orders of the destination column are rewritten densely from 1 so repeated
+ * drags can't drift into collisions.
+ */
+export async function reorderTask(
+  taskId: string,
+  status: TaskStatus,
+  beforeTaskId: string | null,
+): Promise<void> {
+  await db.transaction(async (tx) => {
+    const task = await tx.query.tasks.findFirst({ where: eq(tasks.id, taskId) });
+    if (!task) return;
+
+    const column = await tx
+      .select({ id: tasks.id })
+      .from(tasks)
+      .where(and(eq(tasks.projectId, task.projectId), eq(tasks.status, status)))
+      .orderBy(asc(tasks.sortOrder), desc(tasks.createdAt));
+
+    const ordered = column.map((row) => row.id).filter((id) => id !== taskId);
+    const at = beforeTaskId ? ordered.indexOf(beforeTaskId) : -1;
+    ordered.splice(at < 0 ? ordered.length : at, 0, taskId);
+
+    for (const [index, id] of ordered.entries()) {
+      await tx
+        .update(tasks)
+        .set({
+          sortOrder: index + 1,
+          ...(id === taskId ? { status, updatedAt: new Date() } : {}),
+        })
+        .where(eq(tasks.id, id));
+    }
+  });
+}
+
+/** Assignable users for a project (its staff members). */
+export async function listProjectAssignees(
+  projectId: string,
+): Promise<{ id: string; name: string }[]> {
+  const rows = await db
+    .select({ id: users.id, name: users.name, kind: users.kind })
+    .from(projectMembers)
+    .innerJoin(users, eq(users.id, projectMembers.userId))
+    .where(and(eq(projectMembers.projectId, projectId), inArray(users.kind, ['staff'])));
+  return rows.map((r) => ({ id: r.id, name: r.name }));
+}

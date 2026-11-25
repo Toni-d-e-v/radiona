@@ -1,0 +1,12 @@
+packages:
+  - 'apps/*'
+  - 'packages/*'
+
+# Allow these dependencies to run install-time build scripts. esbuild backs
+# tsx/vitest; sharp gives Next.js optimized image encoding.
+allowBuilds:
+  esbuild: true
+  sharp: true
+
+minimumReleaseAgeExclude:
+  - jose@6.2.4

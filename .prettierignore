@@ -1,0 +1,14 @@
+node_modules/
+.next/
+dist/
+build/
+out/
+coverage/
+pnpm-lock.yaml
+next-env.d.ts
+LICENSE
+**/migrations/**
+
+# Authoritative project spec — owned by the maintainers, not auto-formatted.
+CLAUDE.md
+build-plan.md

@@ -1,0 +1,31 @@
+import { integer, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { timestamps } from './_shared';
+
+/**
+ * The agency itself. Single-tenant: an instance has exactly one organization
+ * row. Modeled as a table for branding + potential future multi-workspace.
+ */
+export const organizations = pgTable('organizations', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  name: text('name').notNull(),
+  brandDomain: text('brand_domain'),
+  logoUrl: text('logo_url'),
+  primaryColor: text('primary_color'),
+  ...timestamps,
+});
+
+/**
+ * SMTP + secrets, one row keyed to the org. `smtp_pass` holds ciphertext
+ * (encrypted at rest with ENCRYPTION_KEY); it is never returned to clients.
+ */
+export const orgSettings = pgTable('org_settings', {
+  orgId: uuid('org_id')
+    .primaryKey()
+    .references(() => organizations.id, { onDelete: 'cascade' }),
+  smtpHost: text('smtp_host'),
+  smtpPort: integer('smtp_port'),
+  smtpUser: text('smtp_user'),
+  smtpPass: text('smtp_pass'),
+  smtpFrom: text('smtp_from'),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
