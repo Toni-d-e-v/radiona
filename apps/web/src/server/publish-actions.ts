@@ -16,7 +16,6 @@ import { publicUnlockSchema, publishSchema } from '@radiona/shared';
 import { getActor } from '@/lib/session';
 import type { ActionState } from '@/lib/action-state';
 
-export type { ActionState };
 import { isExpired, unlockCookieName, unlockCookieValue } from '@/lib/public-page';
 import { rateLimit, rateLimitByIp } from '@/lib/rate-limit';
 

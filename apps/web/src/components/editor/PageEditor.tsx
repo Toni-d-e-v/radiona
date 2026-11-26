@@ -56,10 +56,13 @@ export function PageEditor({
   pageId,
   canWrite,
   userName,
+  initialToken,
 }: {
   pageId: string;
   canWrite: boolean;
   userName: string;
+  /** Signed by the server with the page; used once, then refreshed per reconnect. */
+  initialToken: string;
 }) {
   const [session, setSession] = useState<Session | null>(null);
   const [synced, setSynced] = useState(false);
@@ -68,6 +71,7 @@ export function PageEditor({
   useEffect(() => {
     const doc = new Y.Doc();
     let live = true;
+    let unused = initialToken;
     const update = (next: Status) => {
       if (live) setStatus(next);
     };
@@ -75,8 +79,13 @@ export function PageEditor({
       url: process.env.NEXT_PUBLIC_COLLAB_URL ?? 'ws://localhost:1234',
       name: pageRoom(pageId),
       document: doc,
-      // A freshly minted, access-checked token for each (re)connect.
-      token: () => fetchToken(pageId),
+      // The page's own token first; a freshly minted, access-checked one for each
+      // reconnect after that.
+      token: async () => {
+        const token = unused;
+        unused = '';
+        return token || fetchToken(pageId);
+      },
       onSynced: () => {
         if (!live) return;
         setSynced(true);
@@ -97,6 +106,8 @@ export function PageEditor({
       setSynced(false);
       setStatus('connecting');
     };
+    // A new token alone must not reconnect: it changes on every server render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pageId]);
 
   const unsaved = status === 'offline' || status === 'denied' || status === 'saving';
@@ -131,6 +142,28 @@ export function PageEditor({
   );
 }
 
+/** The theme the app is showing: an explicit choice, else the system's. */
+function useAppTheme(): 'light' | 'dark' {
+  const read = (): 'light' | 'dark' => {
+    const chosen = document.documentElement.getAttribute('data-theme');
+    if (chosen === 'light' || chosen === 'dark') return chosen;
+    return window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+  };
+  const [theme, setTheme] = useState(read);
+  useEffect(() => {
+    const update = () => setTheme(read());
+    const media = window.matchMedia('(prefers-color-scheme: light)');
+    media.addEventListener('change', update);
+    const observer = new MutationObserver(update);
+    observer.observe(document.documentElement, { attributeFilter: ['data-theme'] });
+    return () => {
+      media.removeEventListener('change', update);
+      observer.disconnect();
+    };
+  }, []);
+  return theme;
+}
+
 /** Mounted only after the first sync, so nobody types into a document that hasn't loaded. */
 function ConnectedEditor({
   session,
@@ -154,5 +187,8 @@ function ConnectedEditor({
     [session],
   );
 
-  return <BlockNoteView editor={editor} editable={editable} className="radiona-editor" />;
+  const theme = useAppTheme();
+  return (
+    <BlockNoteView editor={editor} editable={editable} theme={theme} className="radiona-editor" />
+  );
 }

@@ -1,6 +1,7 @@
 import { listPagesForProject } from '@radiona/db';
 import { canAccess } from '@radiona/shared';
 import { requireProject } from '@/lib/project-access';
+import { PreloadEditor } from '@/components/editor/PageEditorLoader';
 import { RailDocsSync } from '@/components/shell/RailDocs';
 import { SetCrumbs } from '@/components/shell/chrome';
 import { TabStrip, type Tab } from '@/components/shell/TabStrip';
@@ -57,6 +58,7 @@ export default async function ProjectLayout({
 
   return (
     <>
+      <PreloadEditor />
       <RailDocsSync projectId={project.id} pages={pages} canWrite={canWrite} />
       <SetCrumbs
         crumbs={[

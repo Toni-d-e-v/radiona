@@ -18,8 +18,6 @@ import { notifyUser } from '@/lib/notify';
 import { getActor } from '@/lib/session';
 import type { ActionState } from '@/lib/action-state';
 
-export type { ActionState };
-
 export async function createTaskAction(
   _prev: ActionState,
   formData: FormData,

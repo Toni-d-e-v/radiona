@@ -129,3 +129,38 @@ test('no page scrolls sideways on a phone', async () => {
     expect(extra, path).toBeLessThanOrEqual(0);
   }
 });
+
+test('the editor sits on the page in either theme and opens without a token round trip', async () => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/dashboard');
+  const href = await page
+    .getByRole('main')
+    .getByRole('link', { name: /Website Redesign Acme Inc/ })
+    .first()
+    .getAttribute('href');
+  await page.goto(`${href}/pages`);
+  await page.waitForLoadState('networkidle');
+
+  const tokenRequests: string[] = [];
+  page.on('request', (request) => {
+    if (request.url().includes('/api/collab/token')) tokenRequests.push(request.url());
+  });
+  await page
+    .getByRole('main')
+    .getByRole('link', { name: /Client kickoff/ })
+    .click();
+  await expect(page.locator('[data-editor-status="saved"]')).toBeVisible({ timeout: 15_000 });
+  expect(tokenRequests).toEqual([]);
+
+  for (const theme of ['dark', 'light']) {
+    await page.evaluate(
+      (value) => document.documentElement.setAttribute('data-theme', value),
+      theme,
+    );
+    await expect(page.locator('.bn-container.radiona-editor')).toHaveAttribute(
+      'data-color-scheme',
+      theme,
+    );
+    await expect(page.locator('.bn-editor')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  }
+});

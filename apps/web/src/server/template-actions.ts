@@ -14,8 +14,6 @@ import { canAccess, createFromTemplateSchema, saveTemplateSchema } from '@radion
 import { getActor } from '@/lib/session';
 import type { ActionState } from '@/lib/action-state';
 
-export type { ActionState };
-
 export async function saveTemplateAction(
   _prev: ActionState,
   formData: FormData,

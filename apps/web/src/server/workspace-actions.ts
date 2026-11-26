@@ -35,8 +35,6 @@ import { issueInvitation } from '@/lib/invitations';
 import { notifyUser } from '@/lib/notify';
 import { getActor } from '@/lib/session';
 
-export type { ActionState };
-
 const SIGNED_OUT = 'You’re signed out. Sign in and try again.';
 
 function firstError(issues: { message: string }[]): string {

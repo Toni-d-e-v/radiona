@@ -18,8 +18,6 @@ import { formatMinutes } from '@/lib/status';
 import { getActor } from '@/lib/session';
 import type { ActionState } from '@/lib/action-state';
 
-export type { ActionState };
-
 function firstError(issues: { message: string }[]): string {
   return issues[0]?.message ?? 'Invalid input';
 }

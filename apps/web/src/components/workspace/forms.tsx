@@ -10,8 +10,8 @@ import {
   inviteToProjectAction,
   updateClientAction,
   updateProjectAction,
-  type ActionState,
 } from '@/server/workspace-actions';
+import type { ActionState } from '@/lib/action-state';
 import { Button, Field, FormMessage, Input, Select, Textarea } from '@/components/ui';
 import { FormDialog } from '@/components/ui/FormDialog';
 import { projectStatusLabel } from '@/lib/status';

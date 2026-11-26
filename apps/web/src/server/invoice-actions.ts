@@ -19,8 +19,6 @@ import { notifyUser } from '@/lib/notify';
 import { getActor } from '@/lib/session';
 import type { ActionState } from '@/lib/action-state';
 
-export type { ActionState };
-
 /** Tell the other owners and admins when money moves. */
 async function announceStatus(actor: Actor, invoiceId: string, status: string): Promise<void> {
   await recordActivity({

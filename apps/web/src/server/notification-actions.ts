@@ -6,8 +6,6 @@ import { isUuid } from '@radiona/shared';
 import { getActor } from '@/lib/session';
 import type { ActionState } from '@/lib/action-state';
 
-export type { ActionState };
-
 export async function markReadAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
   const actor = await getActor();
   if (!actor) return { error: 'You’re signed out. Sign in and try again.' };

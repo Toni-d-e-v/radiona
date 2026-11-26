@@ -17,8 +17,6 @@ import { reorderPageSchema, type ReorderPageInput, type Visibility } from '@radi
 import { getActor } from '@/lib/session';
 import type { ActionState } from '@/lib/action-state';
 
-export type { ActionState };
-
 const VISIBILITIES: Visibility[] = ['private', 'internal', 'client', 'public'];
 
 const SIGNED_OUT = 'You’re signed out. Sign in and try again.';

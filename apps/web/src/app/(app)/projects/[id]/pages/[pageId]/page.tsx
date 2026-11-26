@@ -1,6 +1,7 @@
 import { notFound } from 'next/navigation';
 import { canUserAccessComment, getOrganizationById, getPageById, listComments } from '@radiona/db';
 import { canAccess } from '@radiona/shared';
+import { signCollabToken } from '@radiona/shared/collab';
 import { isOwnerAdmin } from '@/lib/guards';
 import { requireProject } from '@/lib/project-access';
 import { getSignedInUser } from '@/lib/session';
@@ -36,11 +37,17 @@ export default async function PageEditorPage({
   if (!canAccess(actor, pageResource, 'read')) notFound();
   const canWrite = canAccess(actor, pageResource, 'write');
 
-  const [user, org, comments, canComment] = await Promise.all([
+  const secret = process.env.COLLAB_SECRET;
+  const [user, org, comments, canComment, collabToken] = await Promise.all([
     getSignedInUser(),
     getOrganizationById(actor.orgId),
     listComments('page', page.id),
     canUserAccessComment(actor.id, 'page', page.id, 'write'),
+    // Minted with the page, after the write check above, so the editor can connect
+    // at once instead of first asking for a token.
+    canWrite && secret
+      ? signCollabToken({ pageId: page.id, userId: actor.id }, secret)
+      : Promise.resolve(''),
   ]);
   const publicUrl = page.publicSlug ? publicPageUrl(org?.brandDomain, page.publicSlug) : null;
 
@@ -75,6 +82,7 @@ export default async function PageEditorPage({
           <PageEditorLoader
             pageId={page.id}
             canWrite={canWrite}
+            initialToken={collabToken}
             userName={user?.name ?? 'Anonymous'}
           />
         </div>

@@ -15,8 +15,6 @@ import type { ActionState } from '@/lib/action-state';
 import { notifyUser } from '@/lib/notify';
 import { getActor } from '@/lib/session';
 
-export type { ActionState };
-
 function staffLink(entityType: 'page' | 'task', projectId: string, entityId: string): string {
   return entityType === 'page'
     ? `/projects/${projectId}/pages/${entityId}`

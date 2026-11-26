@@ -32,8 +32,6 @@ import { issueInvitation } from '@/lib/invitations';
 import { rateLimit, rateLimitByIp } from '@/lib/rate-limit';
 import { appUrl } from '@/lib/urls';
 
-export type { ActionState };
-
 function firstError(issues: { message: string }[]): string {
   return issues[0]?.message ?? 'Invalid input';
 }

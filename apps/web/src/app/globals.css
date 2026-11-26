@@ -251,7 +251,11 @@
 }
 
 /* ---- BlockNote: theme the editor to radiona's tokens ---------------------- */
-.radiona-editor {
+/* BlockNote sets its palette on `.bn-root[data-color-scheme=…]`, which outranks a
+   single class. Matching that specificity is what lets these win, so the editor
+   sits on the page itself instead of on its own #fff / #1f1f1f card. */
+.bn-root.radiona-editor,
+.bn-root.radiona-editor[data-color-scheme] {
   --bn-colors-editor-background: transparent;
   --bn-colors-editor-text: hsl(var(--ink));
   --bn-colors-menu-background: hsl(var(--surface-raised));
