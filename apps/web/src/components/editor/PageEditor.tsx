@@ -7,6 +7,7 @@ import { useCreateBlockNote } from '@blocknote/react';
 import { BlockNoteView } from '@blocknote/ariakit';
 import { CollaborationExtension } from '@blocknote/core/yjs';
 import { COLLAB_FRAGMENT, pageRoom } from '@radiona/shared';
+import { looksLikeMarkdown, normalizeLineEndings } from './markdown-paste';
 import '@blocknote/core/fonts/inter.css';
 import '@blocknote/ariakit/style.css';
 
@@ -198,6 +199,19 @@ function ConnectedEditor({
   const editor = useCreateBlockNote(
     {
       uploadFile: (file: File) => uploadImage(pageId, file),
+      pasteHandler: ({ event, editor: target, defaultPasteHandler }) => {
+        const data = event.clipboardData;
+        // BlockNote's own content, files, VS Code, and anything pasted inside a
+        // code block keep the default handling.
+        const special = ['blocknote/html', 'Files', 'vscode-editor-data'].some((type) =>
+          data?.types.includes(type),
+        );
+        const inCode = target.transact((tr) => Boolean(tr.selection.$from.parent.type.spec.code));
+        const text = normalizeLineEndings(data?.getData('text/plain') ?? '');
+        if (special || inCode || !looksLikeMarkdown(text)) return defaultPasteHandler();
+        target.pasteMarkdown(text);
+        return true;
+      },
       extensions: [
         CollaborationExtension({
           fragment: session.doc.getXmlFragment(COLLAB_FRAGMENT),

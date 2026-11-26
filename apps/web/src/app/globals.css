@@ -290,3 +290,16 @@
 .radiona-editor .bn-inline-content:has(> .ProseMirror-trailingBreak:only-child)::before {
   color: hsl(var(--ink-subtle) / 0.6);
 }
+
+/* Code blocks: BlockNote paints them #161616 in both themes, which disappears on
+   the dark page. Give them a surface of their own from the tokens instead. */
+.bn-root.radiona-editor [data-content-type='codeBlock'] {
+  @apply border border-line bg-surface-sunken text-ink;
+  border-radius: var(--radius);
+}
+.bn-root.radiona-editor [data-content-type='codeBlock'] > pre {
+  @apply font-mono;
+  font-size: 0.875rem;
+  line-height: 1.6;
+  padding: 1rem;
+}
