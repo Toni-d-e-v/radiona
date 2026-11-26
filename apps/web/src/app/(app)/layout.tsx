@@ -59,7 +59,12 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   return (
     <RailProvider>
-      <AppShell actor={actor} userName={user?.name ?? 'You'} rail={rail}>
+      <AppShell
+        actor={actor}
+        userName={user?.name ?? 'You'}
+        avatarUrl={user?.avatarUrl ?? null}
+        rail={rail}
+      >
         {children}
       </AppShell>
     </RailProvider>

@@ -1,7 +1,7 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
-import { CornerDownRight } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { CornerDownRight, ImagePlus, X } from 'lucide-react';
 import { createCommentAction } from '@/server/comment-actions';
 import { Button, FormMessage, Textarea } from '@/components/ui';
 import { useFormAction } from '@/lib/use-form-action';
@@ -22,16 +22,35 @@ export function CommentForm({
   const [state, form, pending] = useFormAction(createCommentAction);
   useRefreshOnSuccess(state);
   const ref = useRef<HTMLFormElement>(null);
+  const picker = useRef<HTMLInputElement>(null);
   const done = useRef(onDone);
+  const [images, setImages] = useState<File[]>([]);
+  const previews = useMemo(() => images.map((file) => URL.createObjectURL(file)), [images]);
+  useEffect(() => () => previews.forEach((url) => URL.revokeObjectURL(url)), [previews]);
 
   useEffect(() => {
     if (!state.ok) return;
     ref.current?.reset();
+    setImages([]);
     done.current?.();
   }, [state]);
 
+  const add = (files: Iterable<File>) => {
+    const picked = [...files].filter((file) => file.type.startsWith('image/'));
+    if (picked.length > 0) setImages((current) => [...current, ...picked].slice(0, 6));
+  };
+
+  // The chosen images travel with the form, whatever was picked or pasted.
+  const onSubmit = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    data.delete('images');
+    for (const image of images) data.append('images', image);
+    form.action(data);
+  };
+
   return (
-    <form ref={ref} {...form} className="flex flex-col gap-2">
+    <form ref={ref} {...form} onSubmit={onSubmit} className="flex flex-col gap-2">
       <input type="hidden" name="entityType" value={entityType} />
       <input type="hidden" name="entityId" value={entityId} />
       {parentCommentId ? (
@@ -40,23 +59,66 @@ export function CommentForm({
       <Textarea
         name="body"
         rows={parentCommentId ? 2 : 3}
-        required
         maxLength={10000}
+        onPaste={(event) => add(event.clipboardData.files)}
         autoFocus={Boolean(parentCommentId)}
         aria-label={parentCommentId ? 'Reply' : 'Comment'}
-        placeholder={
-          parentCommentId
-            ? 'Write a reply…'
-            : 'Write a comment… mention someone with @their@email.com'
-        }
+        placeholder={parentCommentId ? 'Write a reply…' : 'Write a comment, or paste an image…'}
+      />
+      {images.length > 0 ? (
+        <ul className="flex flex-wrap gap-2" aria-label="Images to attach">
+          {images.map((file, index) => (
+            <li key={previews[index]} className="relative">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={previews[index]}
+                alt={file.name}
+                className="size-16 rounded border border-line object-cover"
+              />
+              <button
+                type="button"
+                aria-label={`Remove ${file.name}`}
+                onClick={() => setImages((current) => current.filter((_, i) => i !== index))}
+                className="absolute -right-1.5 -top-1.5 rounded-full border border-line bg-surface-raised p-0.5 text-ink-muted hover:text-ink"
+              >
+                <X className="size-3" aria-hidden />
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      <input
+        ref={picker}
+        type="file"
+        accept="image/png,image/jpeg,image/gif,image/webp"
+        multiple
+        className="sr-only"
+        tabIndex={-1}
+        aria-hidden
+        onChange={(event) => {
+          add(event.target.files ?? []);
+          event.target.value = '';
+        }}
       />
       <FormMessage error={state.error} />
-      <div className="flex items-center justify-end gap-3">
+      <div className="flex flex-wrap items-center justify-end gap-3">
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          onClick={() => picker.current?.click()}
+          disabled={images.length >= 6}
+        >
+          <ImagePlus />
+          Add image
+        </Button>
         {!parentCommentId ? (
-          <p className="mr-auto text-xs text-ink-subtle">
-            Mentioned people get an email and a notification.
+          <p className="mr-auto text-meta text-ink-subtle">
+            Mention someone with @their@email.com to notify them.
           </p>
-        ) : null}
+        ) : (
+          <span className="mr-auto" />
+        )}
         {onDone ? (
           <Button type="button" variant="ghost" onClick={onDone}>
             Cancel

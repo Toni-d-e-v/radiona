@@ -7,12 +7,14 @@ import {
   addMemberAction,
   createClientAction,
   createProjectAction,
+  inviteClientAction,
   inviteToProjectAction,
+  setMemberTitleAction,
   updateClientAction,
   updateProjectAction,
 } from '@/server/workspace-actions';
 import type { ActionState } from '@/lib/action-state';
-import { Button, Field, FormMessage, Input, Select, Textarea } from '@/components/ui';
+import { Button, Checkbox, Field, FormMessage, Input, Select, Textarea } from '@/components/ui';
 import { FormDialog } from '@/components/ui/FormDialog';
 import { projectStatusLabel } from '@/lib/status';
 import { formDataOf, useAction } from '@/lib/use-action';
@@ -247,12 +249,17 @@ export function MemberRoleSelect({
   );
 }
 
-interface EditableClient {
+export interface EditableClient {
   id: string;
   name: string;
   contactName: string | null;
   contactEmail: string | null;
   notes: string | null;
+  description: string | null;
+  contactPhone: string | null;
+  website: string | null;
+  address: string | null;
+  taxId: string | null;
 }
 
 function EditClientForm({ client, onDone }: { client: EditableClient; onDone: () => void }) {
@@ -265,16 +272,35 @@ function EditClientForm({ client, onDone }: { client: EditableClient; onDone: ()
       <Field label="Client name">
         <Input name="name" required autoFocus defaultValue={client.name} />
       </Field>
-      <div className="grid gap-3 sm:grid-cols-2">
-        <Field label="Contact name">
-          <Input name="contactName" defaultValue={client.contactName ?? ''} />
+      <Field label="About" hint="What they do and what you do for them. Your team sees this.">
+        <Textarea name="description" rows={3} defaultValue={client.description ?? ''} />
+      </Field>
+      <fieldset className="grid gap-3 sm:grid-cols-3">
+        <legend className="mb-2 text-ui font-semibold text-ink">Main contact</legend>
+        <Field label="Name">
+          <Input name="contactName" defaultValue={client.contactName ?? ''} autoComplete="off" />
         </Field>
-        <Field label="Contact email">
+        <Field label="Email">
           <Input name="contactEmail" type="email" defaultValue={client.contactEmail ?? ''} />
         </Field>
-      </div>
-      <Field label="Notes">
-        <Textarea name="notes" rows={4} defaultValue={client.notes ?? ''} />
+        <Field label="Phone">
+          <Input name="contactPhone" type="tel" defaultValue={client.contactPhone ?? ''} />
+        </Field>
+      </fieldset>
+      <fieldset className="grid gap-3 sm:grid-cols-2">
+        <legend className="mb-2 text-ui font-semibold text-ink">Company</legend>
+        <Field label="Website">
+          <Input name="website" defaultValue={client.website ?? ''} placeholder="acme.com" />
+        </Field>
+        <Field label="VAT number / OIB" hint="Printed on invoices.">
+          <Input name="taxId" defaultValue={client.taxId ?? ''} />
+        </Field>
+        <Field label="Billing address" hint="Printed on invoices." className="sm:col-span-2">
+          <Textarea name="address" rows={2} defaultValue={client.address ?? ''} />
+        </Field>
+      </fieldset>
+      <Field label="Internal notes" hint="Never shown to the client.">
+        <Textarea name="notes" rows={3} defaultValue={client.notes ?? ''} />
       </Field>
       <FormMessage error={state.error} />
       <div className="flex justify-end">
@@ -288,7 +314,13 @@ function EditClientForm({ client, onDone }: { client: EditableClient; onDone: ()
 
 export function EditClientButton({ client }: { client: EditableClient }) {
   return (
-    <FormDialog label="Edit" icon={<Pencil />} variant="secondary" title="Edit client">
+    <FormDialog
+      label="Edit details"
+      icon={<Pencil />}
+      variant="secondary"
+      title="Edit client"
+      className="w-[min(40rem,calc(100vw-2rem))]"
+    >
       {(close) => <EditClientForm client={client} onDone={close} />}
     </FormDialog>
   );
@@ -358,6 +390,110 @@ export function EditProjectButton({ project }: { project: EditableProject }) {
   return (
     <FormDialog label="Edit project" icon={<Pencil />} variant="secondary" title="Edit project">
       {(close) => <EditProjectForm project={project} onDone={close} />}
+    </FormDialog>
+  );
+}
+
+/** Inline: type the role and leave the field (or press Enter) to save it. */
+export function MemberTitleInput({
+  projectId,
+  userId,
+  name,
+  title,
+}: {
+  projectId: string;
+  userId: string;
+  name: string;
+  title: string | null;
+}) {
+  const { run, pending } = useAction();
+  const [value, setValue] = useState(title ?? '');
+  const save = (): void => {
+    if (value.trim() === (title ?? '')) return;
+    void run(() =>
+      setMemberTitleAction({}, formDataOf({ projectId, userId, title: value.trim() })),
+    );
+  };
+  return (
+    <Input
+      aria-label={`Role of ${name} on this project`}
+      value={value}
+      maxLength={60}
+      disabled={pending}
+      placeholder="Add a role, e.g. Designer"
+      onChange={(event) => setValue(event.target.value)}
+      onBlur={save}
+      onKeyDown={(event) => {
+        if (event.key === 'Enter') event.currentTarget.blur();
+        if (event.key === 'Escape') setValue(title ?? '');
+      }}
+      className="h-7 w-full max-w-[14rem] border-transparent bg-transparent px-1.5 text-meta hover:border-line-strong focus:border-accent"
+    />
+  );
+}
+
+function InviteClientForm({
+  clientId,
+  projects,
+  onDone,
+}: {
+  clientId: string;
+  projects: { id: string; name: string; active: boolean }[];
+  onDone: () => void;
+}) {
+  const [state, form, pending] = useFormAction(inviteClientAction);
+  useRefreshOnSuccess(state);
+  // The message may carry the link to send by hand, so close only on a plain success.
+  useCloseOnSuccess(state.message?.includes('/invite/') ? {} : state, onDone);
+  return (
+    <form {...form} className="flex flex-col gap-4">
+      <input type="hidden" name="clientId" value={clientId} />
+      <Field label="Email">
+        <Input name="email" type="email" required autoFocus placeholder="name@client.com" />
+      </Field>
+      <fieldset className="flex flex-col gap-2">
+        <legend className="mb-1 text-meta font-medium text-ink-muted">Can see</legend>
+        {projects.map((project) => (
+          <label key={project.id} className="flex items-center gap-2 text-ui text-ink">
+            <Checkbox name="projectIds" value={project.id} defaultChecked={project.active} />
+            {project.name}
+          </label>
+        ))}
+        <p className="text-meta text-ink-subtle">
+          In the portal they only see documents, tasks and files you share with the client.
+        </p>
+      </fieldset>
+      <FormMessage error={state.error} message={state.message} />
+      <div className="flex justify-end">
+        <Button type="submit" variant="primary" disabled={pending}>
+          {pending ? 'Sending…' : 'Send invitation'}
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+export function InviteClientButton({
+  clientId,
+  clientName,
+  projects,
+  variant = 'secondary',
+}: {
+  clientId: string;
+  clientName: string;
+  projects: { id: string; name: string; active: boolean }[];
+  variant?: 'primary' | 'secondary';
+}) {
+  return (
+    <FormDialog
+      label="Invite client"
+      icon={<Mail />}
+      variant={variant}
+      size="sm"
+      title={`Invite someone from ${clientName}`}
+      description="They get their own login to the client portal."
+    >
+      {(close) => <InviteClientForm clientId={clientId} projects={projects} onDone={close} />}
     </FormDialog>
   );
 }

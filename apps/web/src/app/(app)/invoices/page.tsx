@@ -96,6 +96,8 @@ export default async function InvoicesPage({
     clients: clients.map((client) => ({ id: client.id, name: client.name })),
     currency,
     entries: toBillable(unbilledEntries),
+    taxPercent: String(Number(org?.invoiceTaxPercent ?? 0)),
+    dueDays: org?.invoiceDueDays ?? 14,
   };
   const newInvoice = clients.length > 0 ? <NewInvoiceButton {...dialog} /> : null;
 

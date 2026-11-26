@@ -6,6 +6,7 @@ import {
   AddMemberButton,
   InviteToProjectButton,
   MemberRoleSelect,
+  MemberTitleInput,
 } from '@/components/workspace/forms';
 import { PendingInvitations } from '@/components/workspace/PendingInvitations';
 import { removeMemberAction } from '@/server/workspace-actions';
@@ -53,10 +54,22 @@ export default async function MembersPage({ params }: { params: Promise<{ id: st
               className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 py-3"
             >
               <div className="flex min-w-0 flex-1 basis-48 items-center gap-2.5">
-                <Avatar name={member.name} size="lg" />
-                <div className="min-w-0">
-                  <p className="truncate text-ui text-ink">{member.name}</p>
-                  <p className="truncate text-meta text-ink-muted">{member.email}</p>
+                <Avatar name={member.name} src={member.avatarUrl} size="lg" />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-ui text-ink">
+                    {member.name}
+                    <span className="ml-2 text-meta text-ink-muted">{member.email}</span>
+                  </p>
+                  {canManage ? (
+                    <MemberTitleInput
+                      projectId={project.id}
+                      userId={member.userId}
+                      name={member.name}
+                      title={member.title}
+                    />
+                  ) : member.title ? (
+                    <p className="truncate text-meta text-ink-muted">{member.title}</p>
+                  ) : null}
                 </div>
               </div>
               <div className="flex shrink-0 items-center gap-3">

@@ -1,4 +1,4 @@
-import { integer, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { integer, numeric, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
 import { timestamps } from './_shared';
 
 /**
@@ -14,6 +14,14 @@ export const organizations = pgTable('organizations', {
   defaultCurrency: text('default_currency').notNull().default('USD'),
   /** Hourly rate for time logged without one, in the default currency. */
   defaultRateCents: integer('default_rate_cents'),
+  /** Your details on invoices: address, VAT number, IBAN… one per line. */
+  invoiceDetails: text('invoice_details'),
+  /** Printed at the foot of every invoice, e.g. payment instructions. */
+  invoiceFooter: text('invoice_footer'),
+  invoiceTaxPercent: numeric('invoice_tax_percent', { precision: 5, scale: 2 })
+    .notNull()
+    .default('0'),
+  invoiceDueDays: integer('invoice_due_days').notNull().default(14),
   ...timestamps,
 });
 

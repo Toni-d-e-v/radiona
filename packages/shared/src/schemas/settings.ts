@@ -15,13 +15,6 @@ export const organizationSchema = z.object({
 });
 
 export const brandingSchema = z.object({
-  logoUrl: z
-    .string()
-    .trim()
-    .url('Logo must be a full URL')
-    .max(500)
-    .refine((v) => /^https?:\/\//i.test(v), 'Logo must start with http:// or https://')
-    .or(z.literal('')),
   primaryColor: z
     .string()
     .trim()
@@ -38,6 +31,20 @@ export const brandingSchema = z.object({
     .or(z.literal('')),
 });
 
+export const invoiceSettingsSchema = z.object({
+  details: z.string().trim().max(1000),
+  footer: z.string().trim().max(1000),
+  taxPercent: z.coerce
+    .number({ message: 'Tax must be a number.' })
+    .min(0, 'Tax must be between 0 and 100%.')
+    .max(100, 'Tax must be between 0 and 100%.'),
+  dueDays: z.coerce
+    .number({ message: 'Payment term must be a number of days.' })
+    .int('Payment term must be whole days.')
+    .min(0, 'Payment term can’t be negative.')
+    .max(365, 'Payment term can be up to 365 days.'),
+});
+
 export const smtpSchema = z.object({
   host: z.string().trim().max(255),
   port: z.coerce.number().int().min(1).max(65535),
@@ -52,6 +59,18 @@ export const userRoleSchema = z.object({
   orgRole: z.enum(['admin', 'member']),
 });
 
+export const memberTitleSchema = z.object({
+  projectId: z.string().uuid(),
+  userId: z.string().uuid(),
+  title: z.string().trim().max(60, 'Keep the role under 60 characters.'),
+});
+
+export const clientInviteSchema = z.object({
+  clientId: z.string().uuid(),
+  email: emailSchema,
+  projectIds: z.array(z.string().uuid()).min(1, 'Choose at least one project.').max(50),
+});
+
 export const projectInviteSchema = z.object({
   projectId: z.string().uuid(),
   email: emailSchema,
@@ -61,6 +80,7 @@ export const projectInviteSchema = z.object({
 export const commentSchema = z.object({
   entityType: z.enum(['page', 'task']),
   entityId: z.string().uuid(),
-  body: z.string().trim().min(1, 'Comment cannot be empty.').max(10_000),
+  /** May be empty when the comment carries images; the action checks that. */
+  body: z.string().trim().max(10_000),
   parentCommentId: z.string().uuid().nullable(),
 });

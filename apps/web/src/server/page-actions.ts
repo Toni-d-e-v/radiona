@@ -9,11 +9,18 @@ import {
   restorePage,
   canUserAccessPage,
   createPage,
+  getMembershipRole,
   getPageAuthContext,
   reorderPage,
   updatePageMeta,
 } from '@radiona/db';
-import { reorderPageSchema, type ReorderPageInput, type Visibility } from '@radiona/shared';
+import {
+  canAccess,
+  canSetPageVisibility,
+  reorderPageSchema,
+  type ReorderPageInput,
+  type Visibility,
+} from '@radiona/shared';
 import { getActor } from '@/lib/session';
 import type { ActionState } from '@/lib/action-state';
 
@@ -102,20 +109,39 @@ export async function setVisibilityAction(
   _prev: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
+  const actor = await getActor();
+  if (!actor) return { error: SIGNED_OUT };
   const pageId = String(formData.get('pageId'));
-  const denied = await assertPageWrite(pageId);
-  if (denied) return { error: denied };
-
   const raw = String(formData.get('visibility'));
   const visibility = VISIBILITIES.find((v) => v === raw);
   if (!visibility) return { error: 'That visibility isn’t valid.' };
 
-  await updatePageMeta(pageId, { visibility });
   const ctx = await getPageAuthContext(pageId);
-  if (ctx) {
-    revalidatePath(`/projects/${ctx.projectId}/pages/${pageId}`);
-    revalidatePath(`/projects/${ctx.projectId}`);
+  if (!ctx || ctx.archived || ctx.orgId !== actor.orgId) {
+    return { error: 'You don’t have permission to edit this page.' };
   }
+  const membership = await getMembershipRole(ctx.projectId, actor.id);
+  const resource = {
+    type: 'page' as const,
+    orgId: ctx.orgId,
+    projectId: ctx.projectId,
+    membership,
+    visibility: ctx.visibility,
+    published: ctx.published,
+    authorId: ctx.authorId,
+  };
+  if (!canSetPageVisibility(actor, resource, visibility)) {
+    return {
+      error:
+        visibility === 'private' && canAccess(actor, resource, 'write')
+          ? 'Only the person who created this page can make it private.'
+          : 'You don’t have permission to edit this page.',
+    };
+  }
+
+  await updatePageMeta(pageId, { visibility });
+  revalidatePath(`/projects/${ctx.projectId}/pages/${pageId}`);
+  revalidatePath(`/projects/${ctx.projectId}`);
   return { ok: true, message: `Visibility set to ${visibility}.` };
 }
 

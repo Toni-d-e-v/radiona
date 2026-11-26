@@ -56,6 +56,7 @@ export interface OrgUserItem {
   kind: UserRow['kind'];
   orgRole: UserRow['orgRole'];
   lastLoginAt: Date | null;
+  avatarUrl: string | null;
 }
 
 export async function listOrgUsers(orgId: string): Promise<OrgUserItem[]> {
@@ -67,6 +68,7 @@ export async function listOrgUsers(orgId: string): Promise<OrgUserItem[]> {
       kind: users.kind,
       orgRole: users.orgRole,
       lastLoginAt: users.lastLoginAt,
+      avatarUrl: users.avatarUrl,
     })
     .from(users)
     .where(eq(users.orgId, orgId))
@@ -84,4 +86,15 @@ export async function listOrgAdmins(
 
 export async function setUserOrgRole(userId: string, orgRole: 'admin' | 'member'): Promise<void> {
   await db.update(users).set({ orgRole, updatedAt: new Date() }).where(eq(users.id, userId));
+}
+
+/** Fields a person may change about themselves. */
+export async function updateUserProfile(
+  userId: string,
+  patch: { name?: string; avatarUrl?: string | null; emailNotifications?: boolean },
+): Promise<void> {
+  await db
+    .update(users)
+    .set({ ...patch, updatedAt: new Date() })
+    .where(eq(users.id, userId));
 }

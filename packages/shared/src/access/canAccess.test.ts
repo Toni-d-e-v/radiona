@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canAccess } from './canAccess';
+import { canAccess, canSetPageVisibility } from './canAccess';
 import type { Action, Actor, CommentResource, MemberRole, PageResource, Visibility } from './types';
 
 const ORG = 'org-1';
@@ -322,5 +322,97 @@ describe('canAccess — a client user never gains staff access', () => {
   it('ignores an org role on a client user', () => {
     const rogue: Actor = { ...client, orgRole: 'admin' };
     expect(canAccess(rogue, { type: 'billing', orgId: ORG }, 'read')).toBe(false);
+  });
+});
+
+describe('canSetPageVisibility — only the author makes a page private', () => {
+  const cases: Array<[string, Actor, MemberRole | null, Visibility, boolean]> = [
+    ['author', author, 'member', 'private', true],
+    ['another member', staff, 'member', 'private', false],
+    ['a lead', staff, 'lead', 'private', false],
+    ['an owner', owner, null, 'private', false],
+    ['an admin', admin, null, 'private', false],
+    ['another member', staff, 'member', 'internal', true],
+    ['an owner', owner, null, 'client', true],
+    ['a guest', client, 'client_guest', 'internal', false],
+  ];
+  it.each(cases)('%s → %s: %s', (_who, actor, membership, target, expected) => {
+    expect(canSetPageVisibility(actor, page('internal', membership), target)).toBe(expected);
+  });
+
+  it('lets an owner take someone’s private page back to internal', () => {
+    expect(canSetPageVisibility(owner, page('private', null), 'internal')).toBe(true);
+  });
+});
+
+describe('canAccess — images inside a document or comment', () => {
+  const image = (container: PageResource | CommentResource, clientVisible = false) => ({
+    type: 'attachment' as const,
+    orgId: ORG,
+    projectId: 'p-1',
+    membership: container.membership,
+    clientVisible,
+    container,
+  });
+
+  it('a guest sees images on a client page, though the file itself is not shared', () => {
+    expect(canAccess(client, image(page('client', 'client_guest')), 'read')).toBe(true);
+  });
+
+  it('a guest never sees images on an internal page', () => {
+    expect(canAccess(client, image(page('internal', 'client_guest')), 'read')).toBe(false);
+  });
+
+  it('anyone may load images on a published, unlocked public page', () => {
+    const open = page('public', null, { published: true, publicUnlocked: true });
+    expect(canAccess(null, image(open), 'read')).toBe(true);
+  });
+
+  it('nobody signed out loads images on an unpublished or locked public page', () => {
+    expect(canAccess(null, image(page('public', null)), 'read')).toBe(false);
+    const locked = page('public', null, { published: true, publicUnlocked: false });
+    expect(canAccess(null, image(locked), 'read')).toBe(false);
+    const expired = page('public', null, {
+      published: true,
+      publicUnlocked: true,
+      publicExpired: true,
+    });
+    expect(canAccess(null, image(expired), 'read')).toBe(false);
+  });
+
+  it('nobody signed out uploads, even onto a public page', () => {
+    const open = page('public', null, { published: true, publicUnlocked: true });
+    expect(canAccess(null, image(open), 'write')).toBe(false);
+  });
+
+  it('images in a private page stay with its author', () => {
+    expect(canAccess(staff, image(page('private', 'member')), 'read')).toBe(false);
+    expect(canAccess(author, image(page('private', 'member')), 'read')).toBe(true);
+  });
+
+  it('an image on a comment follows the comment', () => {
+    const onClientTask: CommentResource = {
+      type: 'comment',
+      orgId: ORG,
+      projectId: 'p-1',
+      membership: 'client_guest',
+      authorId: 'someone',
+      parent: { type: 'task', clientVisible: true },
+    };
+    expect(canAccess(client, image(onClientTask), 'read')).toBe(true);
+    expect(
+      canAccess(
+        client,
+        image({ ...onClientTask, parent: { type: 'task', clientVisible: false } }),
+        'read',
+      ),
+    ).toBe(false);
+    expect(canAccess(client, image(onClientTask), 'write')).toBe(false);
+    expect(canAccess(client, image({ ...onClientTask, authorId: client.id }), 'write')).toBe(true);
+  });
+
+  it('never crosses organizations', () => {
+    const elsewhere = page('client', 'client_guest', { orgId: OTHER_ORG });
+    expect(canAccess(client, image(elsewhere), 'read')).toBe(false);
   });
 });

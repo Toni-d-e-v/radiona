@@ -50,6 +50,9 @@ export default async function PortalLayout({ children }: { children: React.React
                 Notifications{unread > 0 ? ` (${unread})` : ''}
               </Link>
             </Button>
+            <Button asChild size="sm" variant="ghost">
+              <Link href="/portal/account">Account</Link>
+            </Button>
             <form action={logoutAction}>
               <Button size="sm" variant="ghost">
                 Sign out

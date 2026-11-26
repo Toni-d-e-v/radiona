@@ -1,4 +1,4 @@
-export { canAccess } from './canAccess';
+export { canAccess, canSetPageVisibility } from './canAccess';
 export type {
   Action,
   Actor,

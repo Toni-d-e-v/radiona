@@ -7,6 +7,21 @@ export const clientSchema = z.object({
   contactName: z.string().trim().max(120).optional().or(z.literal('')),
   contactEmail: z.string().trim().email().optional().or(z.literal('')),
   notes: z.string().trim().max(5000).optional().or(z.literal('')),
+  description: z.string().trim().max(2000).optional().or(z.literal('')),
+  contactPhone: z.string().trim().max(40).optional().or(z.literal('')),
+  website: z
+    .string()
+    .trim()
+    .max(200)
+    // "acme.com" is what people type; store a link that works.
+    .transform((v) => (v && !/^https?:\/\//i.test(v) ? `https://${v}` : v))
+    .refine(
+      (v) => !v || /^https?:\/\/[^\s/$.?#].[^\s]*$/i.test(v),
+      'Enter a web address like acme.com',
+    )
+    .optional(),
+  address: z.string().trim().max(500).optional().or(z.literal('')),
+  taxId: z.string().trim().max(40).optional().or(z.literal('')),
 });
 export type ClientInput = z.infer<typeof clientSchema>;
 

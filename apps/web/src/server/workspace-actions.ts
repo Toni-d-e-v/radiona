@@ -15,23 +15,27 @@ import {
   getProjectById,
   getUserByEmail,
   getUserById,
+  listProjectsForClient,
   otherLeadsExist,
   recordActivity,
   removeProjectMember,
   setClientArchived,
   updateClient,
+  setMemberTitle,
   updateProject,
 } from '@radiona/db';
 import {
   addMemberSchema,
   canAccess,
+  clientInviteSchema,
   clientSchema,
+  memberTitleSchema,
   moneyInputSchema,
   projectInviteSchema,
   projectSchema,
 } from '@radiona/shared';
 import type { ActionState } from '@/lib/action-state';
-import { issueInvitation } from '@/lib/invitations';
+import { issueClientInvitation, issueInvitation } from '@/lib/invitations';
 import { notifyUser } from '@/lib/notify';
 import { getActor } from '@/lib/session';
 
@@ -56,6 +60,11 @@ export async function createClientAction(
     contactName: formData.get('contactName') ?? '',
     contactEmail: formData.get('contactEmail') ?? '',
     notes: formData.get('notes') ?? '',
+    description: formData.get('description') ?? '',
+    contactPhone: formData.get('contactPhone') ?? '',
+    website: formData.get('website') ?? '',
+    address: formData.get('address') ?? '',
+    taxId: formData.get('taxId') ?? '',
   });
   if (!parsed.success) return { error: firstError(parsed.error.issues) };
 
@@ -87,6 +96,11 @@ export async function updateClientAction(
     contactName: formData.get('contactName') ?? '',
     contactEmail: formData.get('contactEmail') ?? '',
     notes: formData.get('notes') ?? '',
+    description: formData.get('description') ?? '',
+    contactPhone: formData.get('contactPhone') ?? '',
+    website: formData.get('website') ?? '',
+    address: formData.get('address') ?? '',
+    taxId: formData.get('taxId') ?? '',
   });
   if (!parsed.success) return { error: firstError(parsed.error.issues) };
 
@@ -305,6 +319,88 @@ export async function inviteToProjectAction(
     memberRole,
   });
   revalidatePath(`/projects/${projectId}/members`);
+  return { ok: true, message };
+}
+
+/** What someone does on the project ("Designer"). Display only; access comes from the role. */
+export async function setMemberTitleAction(
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const actor = await getActor();
+  if (!actor) return { error: SIGNED_OUT };
+  const parsed = memberTitleSchema.safeParse({
+    projectId: formData.get('projectId'),
+    userId: formData.get('userId'),
+    title: formData.get('title') ?? '',
+  });
+  if (!parsed.success) return { error: firstError(parsed.error.issues) };
+  const { projectId, userId, title } = parsed.data;
+  if (!(await canUserAccessMembers(actor.id, projectId, 'write'))) {
+    return { error: 'You cannot manage members on this project.' };
+  }
+  if ((await getMembershipRole(projectId, userId)) === null) {
+    return { error: 'That person isn’t on this project.' };
+  }
+  await setMemberTitle(projectId, userId, title || null);
+  revalidatePath(`/projects/${projectId}`, 'layout');
+  return { ok: true, message: title ? `Role set to ${title}.` : 'Role cleared.' };
+}
+
+/**
+ * Give someone at the client portal access to some of the client's projects.
+ * Existing portal users are added at once; new ones get one email for all of them.
+ */
+export async function inviteClientAction(
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const actor = await getActor();
+  if (!actor) return { error: SIGNED_OUT };
+  const parsed = clientInviteSchema.safeParse({
+    clientId: formData.get('clientId'),
+    email: formData.get('email'),
+    projectIds: formData.getAll('projectIds').map(String),
+  });
+  if (!parsed.success) return { error: firstError(parsed.error.issues) };
+  const { clientId, email } = parsed.data;
+  const projectIds = [...new Set(parsed.data.projectIds)];
+
+  const client = await ownedClient(actor.orgId, clientId);
+  if (!client) return { error: 'Client not found.' };
+  // Every project must be this client's, and the actor must manage its members.
+  const own = new Set((await listProjectsForClient(client.id)).map((project) => project.id));
+  for (const projectId of projectIds) {
+    if (!own.has(projectId) || !(await canUserAccessMembers(actor.id, projectId, 'write'))) {
+      return { error: 'You can’t invite people to one of those projects.' };
+    }
+  }
+
+  const existing = await getUserByEmail(email);
+  if (existing) {
+    if (existing.orgId !== actor.orgId || existing.kind !== 'client') {
+      return { error: 'That email belongs to someone on your team, not a client.' };
+    }
+    for (const projectId of projectIds) {
+      if ((await getMembershipRole(projectId, existing.id)) === null) {
+        await addProjectMember(projectId, existing.id, 'client_guest');
+      }
+    }
+    revalidatePath(`/clients/${client.id}`);
+    return {
+      ok: true,
+      message: `${existing.name} can now see ${projectIds.length === 1 ? 'that project' : 'those projects'}.`,
+    };
+  }
+
+  const message = await issueClientInvitation({
+    orgId: actor.orgId,
+    email,
+    invitedBy: actor.id,
+    projectIds,
+    clientName: client.name,
+  });
+  revalidatePath(`/clients/${client.id}`);
   return { ok: true, message };
 }
 

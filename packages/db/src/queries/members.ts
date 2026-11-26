@@ -9,6 +9,9 @@ export interface ProjectMemberItem {
   email: string;
   kind: 'staff' | 'client';
   role: MemberRole;
+  /** What they do here, e.g. "Designer". Display only. */
+  title: string | null;
+  avatarUrl: string | null;
 }
 
 export async function listProjectMembers(projectId: string): Promise<ProjectMemberItem[]> {
@@ -19,6 +22,8 @@ export async function listProjectMembers(projectId: string): Promise<ProjectMemb
       email: users.email,
       kind: users.kind,
       role: projectMembers.role,
+      title: projectMembers.title,
+      avatarUrl: users.avatarUrl,
     })
     .from(projectMembers)
     .innerJoin(users, eq(users.id, projectMembers.userId))
@@ -79,4 +84,15 @@ export async function otherLeadsExist(projectId: string, exceptUserId: string): 
     )
     .limit(1);
   return Boolean(row);
+}
+
+export async function setMemberTitle(
+  projectId: string,
+  userId: string,
+  title: string | null,
+): Promise<void> {
+  await db
+    .update(projectMembers)
+    .set({ title })
+    .where(and(eq(projectMembers.projectId, projectId), eq(projectMembers.userId, userId)));
 }

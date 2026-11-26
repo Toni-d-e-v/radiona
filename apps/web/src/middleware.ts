@@ -30,7 +30,14 @@ export async function middleware(request: NextRequest) {
   if (!brand || host !== brand || host === appHost()) return NextResponse.next();
 
   const { pathname } = request.nextUrl;
-  if (pathname.startsWith('/p/') || pathname === '/healthz') return NextResponse.next();
+  // The organization's logo appears on public pages; it is public by design.
+  if (
+    pathname.startsWith('/p/') ||
+    pathname.startsWith('/api/images/') ||
+    pathname === '/healthz'
+  ) {
+    return NextResponse.next();
+  }
   return new NextResponse('Not found', { status: 404 });
 }
 

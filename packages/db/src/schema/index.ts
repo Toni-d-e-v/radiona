@@ -13,6 +13,7 @@ export * from './pages';
 export * from './tasks';
 export * from './comments';
 export * from './attachments';
+export * from './images';
 export * from './invitations';
 export * from './templates';
 export * from './activity';

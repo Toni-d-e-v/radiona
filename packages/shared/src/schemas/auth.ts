@@ -44,3 +44,16 @@ export const acceptInviteSchema = z.object({
   password: passwordSchema,
 });
 export type AcceptInviteInput = z.infer<typeof acceptInviteSchema>;
+
+export const profileSchema = z.object({
+  name: z.string().trim().min(1, 'Enter your name.').max(120),
+  emailNotifications: z.boolean(),
+});
+
+export const changePasswordSchema = z
+  .object({
+    current: z.string().min(1, 'Enter your current password.'),
+    next: passwordSchema,
+    confirm: z.string(),
+  })
+  .refine((v) => v.next === v.confirm, 'The new passwords don’t match.');

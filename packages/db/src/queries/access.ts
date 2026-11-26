@@ -1,10 +1,10 @@
-import { canAccess, type Action } from '@radiona/shared';
+import { canAccess, type Action, type CommentResource, type PageResource } from '@radiona/shared';
 import { getUserById } from './users';
 import { getMembershipRole, getProjectOrg } from './projects';
-import { getPageAuthContext } from './pages';
+import { getPageAuthContext, getPageById } from './pages';
 import { getTaskAuthContext } from './tasks';
 import { getAttachmentWithOrg } from './attachments';
-import { getCommentParent, type CommentEntity } from './comments';
+import { getCommentById, getCommentParent, type CommentEntity } from './comments';
 
 /**
  * Resolve a page authorization decision from the database. Loads the user, the
@@ -125,23 +125,73 @@ export async function canUserAccessProject(
   );
 }
 
+/** What a public page needs to say whether a signed-out visitor may read it. */
+export interface PublicGate {
+  slug: string;
+  passwordHash: string | null;
+}
+
+/**
+ * Authorize a file. `userId` is null for a signed-out visitor, who can only ever
+ * read images on a public page; `isUnlocked` answers whether that visitor has
+ * entered the page's password (it reads a cookie, so the web app supplies it).
+ */
 export async function canUserAccessAttachment(
-  userId: string,
+  userId: string | null,
   attachmentId: string,
   action: Action,
+  isUnlocked: (gate: PublicGate) => boolean = () => false,
 ): Promise<boolean> {
-  const [user, file] = await Promise.all([getUserById(userId), getAttachmentWithOrg(attachmentId)]);
-  if (!user || !file) return false;
-  const membership = await getMembershipRole(file.projectId, user.id);
+  const [user, file] = await Promise.all([
+    userId ? getUserById(userId) : Promise.resolve(undefined),
+    getAttachmentWithOrg(attachmentId),
+  ]);
+  if (!file || (userId && !user)) return false;
+  const actor = user
+    ? { id: user.id, orgId: user.orgId, kind: user.kind, orgRole: user.orgRole }
+    : null;
+  const membership = user ? await getMembershipRole(file.projectId, user.id) : null;
+  const base = { orgId: file.orgId, projectId: file.projectId, membership };
+
+  let container: PageResource | CommentResource | undefined;
+  if (file.pageId) {
+    const page = await getPageById(file.pageId);
+    if (!page || page.archivedAt) return false;
+    container = {
+      type: 'page',
+      ...base,
+      visibility: page.visibility,
+      published: page.published,
+      authorId: page.createdBy,
+      publicExpired: page.publicExpiresAt !== null && page.publicExpiresAt.getTime() < Date.now(),
+      publicUnlocked: page.publicSlug
+        ? page.publicPasswordHash === null ||
+          isUnlocked({ slug: page.publicSlug, passwordHash: page.publicPasswordHash })
+        : false,
+    };
+  } else if (file.commentId) {
+    const comment = await getCommentById(file.commentId);
+    const parent = comment && (await getCommentParent(comment.entityType, comment.entityId));
+    if (!comment || !parent) return false;
+    container = {
+      type: 'comment',
+      ...base,
+      authorId: comment.authorId,
+      parent:
+        parent.kind === 'page'
+          ? {
+              type: 'page',
+              visibility: parent.visibility,
+              published: parent.published,
+              authorId: parent.authorId,
+            }
+          : { type: 'task', clientVisible: parent.clientVisible },
+    };
+  }
+
   return canAccess(
-    { id: user.id, orgId: user.orgId, kind: user.kind, orgRole: user.orgRole },
-    {
-      type: 'attachment',
-      orgId: file.orgId,
-      projectId: file.projectId,
-      membership,
-      clientVisible: file.clientVisible,
-    },
+    actor,
+    { type: 'attachment', ...base, clientVisible: file.clientVisible, container },
     action,
   );
 }

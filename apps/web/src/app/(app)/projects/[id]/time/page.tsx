@@ -125,6 +125,8 @@ export default async function TimePage({
               clientId={client.id}
               projectId={project.id}
               label="Invoice billable time"
+              taxPercent={String(Number(org?.invoiceTaxPercent ?? 0))}
+              dueDays={org?.invoiceDueDays ?? 14}
             />
           </div>
         </Card>

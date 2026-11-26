@@ -25,6 +25,7 @@ export async function notifyUser(
     body: input.body?.slice(0, 140),
     link,
   });
+  if (!user.emailNotifications) return;
   const url = `${appUrl()}${link}`;
   await sendEmail({
     to: user.email,

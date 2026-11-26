@@ -5,6 +5,7 @@ import { getUserById, setUserOrgRole, updateOrganization, updateSmtpSettings } f
 import {
   brandingSchema,
   canAccess,
+  invoiceSettingsSchema,
   organizationSchema,
   smtpSchema,
   userRoleSchema,
@@ -48,7 +49,6 @@ export async function updateBrandingAction(
   const actor = await getSignedInUser();
   if (!actor) return { error: SIGNED_OUT };
   const parsed = brandingSchema.safeParse({
-    logoUrl: formData.get('logoUrl') ?? '',
     primaryColor: formData.get('primaryColor') ?? '',
     brandDomain: formData.get('brandDomain') ?? '',
   });
@@ -57,12 +57,38 @@ export async function updateBrandingAction(
     return { error: 'Only owners and admins can change branding.' };
   }
   await updateOrganization(actor.orgId, {
-    logoUrl: parsed.data.logoUrl || null,
     primaryColor: parsed.data.primaryColor || null,
     brandDomain: parsed.data.brandDomain || null,
   });
   revalidatePath('/', 'layout');
   return { ok: true, message: 'Branding saved.' };
+}
+
+/** Your details, footer and defaults for new invoices. */
+export async function updateInvoiceSettingsAction(
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const actor = await getSignedInUser();
+  if (!actor) return { error: SIGNED_OUT };
+  if (!canAccess(actor, { type: 'billing', orgId: actor.orgId }, 'write')) {
+    return { error: 'Only owners and admins can change invoice settings.' };
+  }
+  const parsed = invoiceSettingsSchema.safeParse({
+    details: formData.get('details') ?? '',
+    footer: formData.get('footer') ?? '',
+    taxPercent: formData.get('taxPercent') || '0',
+    dueDays: formData.get('dueDays') || '14',
+  });
+  if (!parsed.success) return { error: firstError(parsed.error.issues) };
+  await updateOrganization(actor.orgId, {
+    invoiceDetails: parsed.data.details || null,
+    invoiceFooter: parsed.data.footer || null,
+    invoiceTaxPercent: parsed.data.taxPercent.toFixed(2),
+    invoiceDueDays: parsed.data.dueDays,
+  });
+  revalidatePath('/', 'layout');
+  return { ok: true, message: 'Invoice settings saved.' };
 }
 
 export async function updateSmtpAction(

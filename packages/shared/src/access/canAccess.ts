@@ -8,6 +8,7 @@ import type {
   Resource,
   Subject,
   TaskResource,
+  Visibility,
 } from './types';
 
 /**
@@ -19,6 +20,12 @@ import type {
  * See build-plan.md §5 for the model this encodes.
  */
 export function canAccess(subject: Subject, resource: Resource, action: Action): boolean {
+  // An image inside a document or a comment follows its container, which may be a
+  // public page readable without signing in — so this comes before the guards.
+  if (resource.type === 'attachment' && resource.container) {
+    return canAccessContained(subject, resource.container, action);
+  }
+
   // A published, unlocked, unexpired public page is world-readable — by anyone,
   // authenticated or not, in any org. This must be checked before the org guard.
   if (resource.type === 'page' && action === 'read' && publicPageReadableAnon(resource)) {
@@ -114,6 +121,20 @@ function canAccessPage(subject: Actor, page: PageResource, action: Action): bool
   return action === 'read' ? canReadPageAs(subject, page) : canWritePageAs(subject, page);
 }
 
+/**
+ * Whether the subject may move a page to `target` visibility. Private means "only
+ * the author": nobody else may make someone's page private, owners included.
+ */
+export function canSetPageVisibility(
+  subject: Subject,
+  page: PageResource,
+  target: Visibility,
+): boolean {
+  if (!canAccess(subject, page, 'write')) return false;
+  if (target !== 'private') return true;
+  return subject !== null && page.authorId !== null && subject.id === page.authorId;
+}
+
 // --- tasks ----------------------------------------------------------------
 
 function canAccessTask(subject: Actor, task: TaskResource, action: Action): boolean {
@@ -174,6 +195,17 @@ function canAccessComment(subject: Actor, resource: CommentResource, action: Act
 // --- projects & clients ---------------------------------------------------
 
 // --- attachments ----------------------------------------------------------
+
+function canAccessContained(
+  subject: Subject,
+  container: PageResource | CommentResource,
+  action: Action,
+): boolean {
+  if (action === 'read') return canAccess(subject, container, 'read');
+  // Adding or removing an image is editing the document, or the comment's own
+  // business (its author, or an owner/admin).
+  return canAccess(subject, container, container.type === 'page' ? 'write' : 'delete');
+}
 
 function canAccessAttachment(subject: Actor, file: AttachmentResource, action: Action): boolean {
   if (isOwnerAdmin(subject)) return true;

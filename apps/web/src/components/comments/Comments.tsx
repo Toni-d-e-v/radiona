@@ -2,7 +2,7 @@ import { MessageSquare } from 'lucide-react';
 import type { CommentItem } from '@radiona/db';
 import { CommentForm, ReplyForm } from './CommentForm';
 import { deleteCommentAction } from '@/server/comment-actions';
-import { Button, Section } from '@/components/ui';
+import { Avatar, Button, Section } from '@/components/ui';
 import { ActionForm } from '@/components/ui/ActionForm';
 
 /** Threaded comments (two levels) with an add form. */
@@ -26,19 +26,14 @@ export function Comments({
   const repliesOf = (id: string) => comments.filter((c) => c.parentCommentId === id);
 
   function Comment({ comment }: { comment: CommentItem }) {
-    const initials = (comment.authorName ?? '?')
-      .split(' ')
-      .map((p) => p[0])
-      .filter(Boolean)
-      .slice(0, 2)
-      .join('')
-      .toUpperCase();
-
     return (
       <div className="flex gap-2.5">
-        <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-surface-sunken text-label font-semibold tracking-normal text-ink-muted">
-          {initials}
-        </span>
+        <Avatar
+          name={comment.authorName ?? 'Unknown'}
+          src={comment.authorAvatar}
+          size="md"
+          className="mt-0.5"
+        />
         <div className="min-w-0 flex-1">
           <div className="flex items-center justify-between gap-2">
             <span className="text-ui font-medium text-ink">{comment.authorName ?? 'Unknown'}</span>
@@ -63,9 +58,28 @@ export function Comments({
               </ActionForm>
             ) : null}
           </div>
-          <p className="whitespace-pre-wrap text-ui leading-relaxed text-ink [overflow-wrap:anywhere]">
-            {comment.body}
-          </p>
+          {comment.body ? (
+            <p className="whitespace-pre-wrap text-ui leading-relaxed text-ink [overflow-wrap:anywhere]">
+              {comment.body}
+            </p>
+          ) : null}
+          {comment.images.length > 0 ? (
+            <ul className="mt-2 flex flex-wrap gap-2">
+              {comment.images.map((image) => (
+                <li key={image.id}>
+                  <a href={`/api/files/${image.id}`} target="_blank" rel="noreferrer">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={`/api/files/${image.id}`}
+                      alt={image.filename}
+                      loading="lazy"
+                      className="max-h-40 max-w-full rounded border border-line object-contain hover:border-line-strong sm:max-w-xs"
+                    />
+                  </a>
+                </li>
+              ))}
+            </ul>
+          ) : null}
         </div>
       </div>
     );

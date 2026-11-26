@@ -1,5 +1,6 @@
 'use server';
 
+import { randomUUID } from 'node:crypto';
 import { revalidatePath } from 'next/cache';
 import {
   canUserAccessComment,
@@ -9,10 +10,13 @@ import {
   getCommentParent,
   recordActivity,
   usersByEmails,
+  createAttachment,
 } from '@radiona/db';
 import { commentSchema, extractMentionEmails } from '@radiona/shared';
 import type { ActionState } from '@/lib/action-state';
+import { MAX_IMAGE_BYTES, sniffImage } from '@/lib/images';
 import { notifyUser } from '@/lib/notify';
+import { getStorage } from '@/lib/storage';
 import { getActor } from '@/lib/session';
 
 function staffLink(entityType: 'page' | 'task', projectId: string, entityId: string): string {
@@ -36,6 +40,8 @@ function revalidateFor(entityType: 'page' | 'task', projectId: string, entityId:
   revalidatePath(clientLink(entityType, entityId));
 }
 
+const MAX_COMMENT_IMAGES = 6;
+
 export async function createCommentAction(
   _prev: ActionState,
   formData: FormData,
@@ -51,6 +57,23 @@ export async function createCommentAction(
   });
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? 'Invalid input' };
   const { entityType, entityId, body } = parsed.data;
+
+  // Checked before anything is written, so a bad image never leaves half a comment.
+  const files = formData
+    .getAll('images')
+    .filter((value): value is File => value instanceof File && value.size > 0);
+  if (!body && files.length === 0) return { error: 'Write something or add an image.' };
+  if (files.length > MAX_COMMENT_IMAGES) {
+    return { error: `Add up to ${MAX_COMMENT_IMAGES} images per comment.` };
+  }
+  const images: { file: File; data: Buffer; mimeType: string }[] = [];
+  for (const file of files) {
+    if (file.size > MAX_IMAGE_BYTES) return { error: `${file.name} is over 10 MB.` };
+    const data = Buffer.from(await file.arrayBuffer());
+    const mimeType = sniffImage(data);
+    if (!mimeType) return { error: `${file.name} isn’t a PNG, JPEG, GIF or WebP image.` };
+    images.push({ file, data, mimeType });
+  }
 
   if (!(await canUserAccessComment(actor.id, entityType, entityId, 'write'))) {
     return { error: 'You cannot comment here.' };
@@ -71,7 +94,7 @@ export async function createCommentAction(
     repliedTo = target.authorId;
   }
 
-  await createComment({
+  const comment = await createComment({
     projectId: parent.projectId,
     entityType,
     entityId,
@@ -79,6 +102,20 @@ export async function createCommentAction(
     body,
     parentCommentId,
   });
+  for (const image of images) {
+    const safe = image.file.name.replace(/[^\w.-]+/g, '_').slice(0, 120) || 'image';
+    const storageKey = `${parent.projectId}/${randomUUID()}-${safe}`;
+    await getStorage().put(storageKey, image.data, image.mimeType);
+    await createAttachment({
+      projectId: parent.projectId,
+      commentId: comment.id,
+      uploaderId: actor.id,
+      storageKey,
+      filename: image.file.name.slice(0, 200) || 'image',
+      mimeType: image.mimeType,
+      sizeBytes: image.file.size,
+    });
+  }
   await recordActivity({
     orgId: parent.orgId,
     projectId: parent.projectId,
@@ -102,7 +139,7 @@ export async function createCommentAction(
       title: mentioned.has(userId)
         ? 'You were mentioned in a comment'
         : 'Someone replied to your comment',
-      body,
+      body: body || 'Shared an image.',
       staffLink: staffLink(entityType, parent.projectId, entityId),
       clientLink: clientLink(entityType, entityId),
     });

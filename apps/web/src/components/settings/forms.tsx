@@ -72,36 +72,17 @@ export function OrganizationForm({
 }
 
 export function BrandingForm({
-  logoUrl,
   primaryColor,
   brandDomain,
 }: {
-  logoUrl: string;
   primaryColor: string;
   brandDomain: string;
 }) {
   const [state, form, pending] = useFormAction(updateBrandingAction);
   const [color, setColor] = useState(primaryColor);
-  const [logo, setLogo] = useState(logoUrl);
   useRefreshOnSuccess(state);
   return (
     <form {...form} className="flex flex-col gap-4">
-      <Field label="Logo URL" hint="Shown in the client portal.">
-        <Input
-          name="logoUrl"
-          value={logo}
-          onChange={(event) => setLogo(event.target.value)}
-          placeholder="https://…"
-        />
-        {/^https?:\/\//.test(logo) ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={logo}
-            alt="Logo preview"
-            className="mt-1 h-8 w-auto self-start object-contain"
-          />
-        ) : null}
-      </Field>
       <Field label="Accent color" hint="Used in the portal and on public pages.">
         <span className="flex items-center gap-2">
           {/* Picker and text edit the same value; only the text field is submitted. */}

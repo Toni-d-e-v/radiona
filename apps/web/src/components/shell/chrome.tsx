@@ -27,6 +27,8 @@ const FLAT_LABELS: Record<string, string> = {
   '/notifications': 'Inbox',
   '/search': 'Search',
   '/templates': 'Templates',
+  '/settings/account': 'Settings',
+  '/settings/invoices': 'Settings',
   '/settings/organization': 'Settings',
   '/settings/branding': 'Settings',
   '/settings/smtp': 'Settings',

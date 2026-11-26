@@ -67,12 +67,22 @@ export interface NewInvoiceProps {
   clients: { id: string; name: string }[];
   currency: string;
   entries: BillableEntry[];
+  /** Defaults from invoice settings. */
+  taxPercent?: string;
+  dueDays?: number;
   /** Opens on this client and project. */
   clientId?: string;
   projectId?: string;
 }
 
-function NewInvoiceForm({ clients, currency, entries, ...preset }: NewInvoiceProps) {
+function NewInvoiceForm({
+  clients,
+  currency,
+  entries,
+  taxPercent = '0',
+  dueDays = 14,
+  ...preset
+}: NewInvoiceProps) {
   const [state, form, pending] = useFormAction(createInvoiceAction);
   const firstClient = preset.clientId ?? clients[0]?.id ?? '';
   const hasTime = (clientId: string): boolean => entries.some((e) => e.clientId === clientId);
@@ -83,8 +93,8 @@ function NewInvoiceForm({ clients, currency, entries, ...preset }: NewInvoicePro
     clientId: firstClient,
     currency,
     issueDate: isoDay(0),
-    dueDate: isoDay(14),
-    tax: '0',
+    dueDate: isoDay(dueDays),
+    tax: taxPercent,
     notes: '',
   });
   const [scope, setScope] = useState({ projectId: preset.projectId ?? '', from: '', to: '' });

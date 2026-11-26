@@ -133,6 +133,7 @@ export function PageEditor({
       </p>
       {session && synced ? (
         <ConnectedEditor
+          pageId={pageId}
           session={session}
           editable={canWrite && status !== 'denied'}
           userName={userName}
@@ -165,17 +166,38 @@ function useAppTheme(): 'light' | 'dark' {
 }
 
 /** Mounted only after the first sync, so nobody types into a document that hasn't loaded. */
+/** Stores an image dropped or pasted into the document; returns the URL to embed. */
+async function uploadImage(pageId: string, file: File): Promise<string> {
+  const body = new FormData();
+  body.set('pageId', pageId);
+  body.set('file', file);
+  const res = await fetch('/api/files', { method: 'POST', body });
+  const data: unknown = await res.json().catch(() => null);
+  if (res.ok && data && typeof data === 'object' && 'url' in data && typeof data.url === 'string') {
+    return data.url;
+  }
+  const reason =
+    data && typeof data === 'object' && 'error' in data && typeof data.error === 'string'
+      ? data.error
+      : 'The image didn’t upload. Try again.';
+  // BlockNote shows a failed upload in the block itself.
+  throw new Error(reason);
+}
+
 function ConnectedEditor({
+  pageId,
   session,
   editable,
   userName,
 }: {
+  pageId: string;
   session: Session;
   editable: boolean;
   userName: string;
 }) {
   const editor = useCreateBlockNote(
     {
+      uploadFile: (file: File) => uploadImage(pageId, file),
       extensions: [
         CollaborationExtension({
           fragment: session.doc.getXmlFragment(COLLAB_FRAGMENT),
@@ -184,7 +206,7 @@ function ConnectedEditor({
         }),
       ],
     },
-    [session],
+    [session, pageId],
   );
 
   const theme = useAppTheme();

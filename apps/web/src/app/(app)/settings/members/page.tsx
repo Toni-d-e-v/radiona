@@ -37,7 +37,7 @@ export default async function SettingsPage() {
           <ul className="divide-y divide-line">
             {users.map((user) => (
               <li key={user.id} className="flex flex-wrap items-center gap-3 px-4 py-2.5 text-ui">
-                <Avatar name={user.name} size="lg" />
+                <Avatar name={user.name} src={user.avatarUrl} size="lg" />
                 <span className="min-w-0 flex-1 basis-40">
                   <span className="block truncate text-ink">{user.name}</span>
                   <span className="block truncate text-meta text-ink-muted">{user.email}</span>

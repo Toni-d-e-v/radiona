@@ -1,5 +1,5 @@
 import { isUuid } from '@radiona/shared';
-import { and, desc, eq } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNull } from 'drizzle-orm';
 import { db } from '../client';
 import { attachments, clients, projects } from '../schema';
 
@@ -12,6 +12,8 @@ export interface CreateAttachmentInput {
   filename: string;
   mimeType: string;
   sizeBytes: number;
+  pageId?: string | null;
+  commentId?: string | null;
 }
 
 export async function createAttachment(input: CreateAttachmentInput): Promise<AttachmentRow> {
@@ -20,11 +22,18 @@ export async function createAttachment(input: CreateAttachmentInput): Promise<At
   return row;
 }
 
+/** The project's own files — not images placed in documents or comments. */
 export async function listAttachments(projectId: string): Promise<AttachmentRow[]> {
   return db
     .select()
     .from(attachments)
-    .where(eq(attachments.projectId, projectId))
+    .where(
+      and(
+        eq(attachments.projectId, projectId),
+        isNull(attachments.pageId),
+        isNull(attachments.commentId),
+      ),
+    )
     .orderBy(desc(attachments.createdAt));
 }
 
@@ -43,6 +52,8 @@ export async function getAttachmentWithOrg(
       mimeType: attachments.mimeType,
       sizeBytes: attachments.sizeBytes,
       clientVisible: attachments.clientVisible,
+      pageId: attachments.pageId,
+      commentId: attachments.commentId,
       createdAt: attachments.createdAt,
       orgId: clients.orgId,
     })
@@ -60,4 +71,25 @@ export async function setAttachmentClientVisible(id: string, visible: boolean): 
 
 export async function deleteAttachment(id: string): Promise<void> {
   await db.delete(attachments).where(eq(attachments.id, id));
+}
+
+export interface CommentImage {
+  id: string;
+  commentId: string;
+  filename: string;
+}
+
+/** Images attached to these comments, in upload order. */
+export async function listCommentImages(commentIds: string[]): Promise<CommentImage[]> {
+  if (commentIds.length === 0) return [];
+  const rows = await db
+    .select({
+      id: attachments.id,
+      commentId: attachments.commentId,
+      filename: attachments.filename,
+    })
+    .from(attachments)
+    .where(inArray(attachments.commentId, commentIds))
+    .orderBy(asc(attachments.createdAt));
+  return rows.flatMap((row) => (row.commentId ? [{ ...row, commentId: row.commentId }] : []));
 }

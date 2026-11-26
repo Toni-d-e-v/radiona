@@ -1,4 +1,4 @@
-import { index, integer, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { boolean, index, integer, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
 import { orgRole, userKind } from './enums';
 import { organizations } from './organizations';
 import { citext, timestamps } from './_shared';
@@ -26,6 +26,8 @@ export const users = pgTable(
     orgRole: orgRole('org_role'),
     /** Bumped on password change; a session minted under an older value is dead. */
     sessionVersion: integer('session_version').notNull().default(0),
+    /** In-app notifications always; this controls the email copy. */
+    emailNotifications: boolean('email_notifications').notNull().default(true),
     lastLoginAt: timestamp('last_login_at', { withTimezone: true }),
     ...timestamps,
   },

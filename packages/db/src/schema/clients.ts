@@ -14,7 +14,16 @@ export const clients = pgTable(
     logoUrl: text('logo_url'),
     contactName: text('contact_name'),
     contactEmail: text('contact_email'),
+    /** Internal notes; never shown to the client. */
     notes: text('notes'),
+    /** What the client does, in a sentence or two. */
+    description: text('description'),
+    contactPhone: text('contact_phone'),
+    website: text('website'),
+    /** Billing address, as printed on invoices. */
+    address: text('address'),
+    /** VAT number / OIB, as printed on invoices. */
+    taxId: text('tax_id'),
     archivedAt,
     ...timestamps,
   },

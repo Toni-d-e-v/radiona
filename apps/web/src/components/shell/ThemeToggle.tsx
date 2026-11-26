@@ -53,6 +53,49 @@ export function ThemeToggle() {
   );
 }
 
+/** The same choice as a row of buttons, for the account page. */
+export function ThemeChoice() {
+  const [theme, setTheme] = useState<Theme>('system');
+  useEffect(() => {
+    const stored = window.localStorage.getItem(STORAGE_KEY);
+    if (stored === 'light' || stored === 'dark' || stored === 'system') setTheme(stored);
+  }, []);
+
+  const options: { value: Theme; label: string; icon: typeof Sun }[] = [
+    { value: 'light', label: 'Light', icon: Sun },
+    { value: 'dark', label: 'Dark', icon: Moon },
+    { value: 'system', label: 'Match my device', icon: Monitor },
+  ];
+  return (
+    <div role="radiogroup" aria-label="Theme" className="flex flex-wrap gap-2">
+      {options.map((option) => {
+        const active = theme === option.value;
+        return (
+          <button
+            key={option.value}
+            type="button"
+            role="radio"
+            aria-checked={active}
+            onClick={() => {
+              setTheme(option.value);
+              apply(option.value);
+              window.localStorage.setItem(STORAGE_KEY, option.value);
+            }}
+            className={
+              active
+                ? 'flex h-9 items-center gap-2 rounded border border-accent/50 bg-accent-weak px-3 text-ui font-medium text-ink'
+                : 'flex h-9 items-center gap-2 rounded border border-line-strong px-3 text-ui text-ink-muted hover:text-ink'
+            }
+          >
+            <option.icon className="size-4" aria-hidden />
+            {option.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 /** Applies the stored theme before paint, so there's no flash on load. */
 export function ThemeScript() {
   const script = `(function(){try{var t=localStorage.getItem('${STORAGE_KEY}');if(t==='light'||t==='dark'){document.documentElement.setAttribute('data-theme',t);}}catch(e){}})();`;

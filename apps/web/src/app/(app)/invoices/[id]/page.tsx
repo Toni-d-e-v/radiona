@@ -1,5 +1,4 @@
 import { notFound, redirect } from 'next/navigation';
-import Link from 'next/link';
 import {
   Archive,
   ArchiveRestore,
@@ -10,8 +9,8 @@ import {
   Trash2,
   Undo2,
 } from 'lucide-react';
-import { getInvoiceWithItems, getOrganizationById } from '@radiona/db';
-import { canAccess, formatMoney } from '@radiona/shared';
+import { getClientById, getInvoiceWithItems, getOrganizationById } from '@radiona/db';
+import { canAccess } from '@radiona/shared';
 import { requireStaff } from '@/lib/guards';
 import {
   archiveInvoiceAction,
@@ -25,19 +24,13 @@ import {
   AppPage,
   Badge,
   Button,
-  Card,
   Menu,
   MenuSeparator,
   PageHeader,
-  Table,
-  TBody,
-  TD,
-  TH,
-  THead,
-  TR,
 } from '@/components/ui';
+import { InvoiceDocument } from '@/components/invoices/InvoiceDocument';
 import { SetCrumbs } from '@/components/shell/chrome';
-import { formatDay, invoiceDisplayStatus, isInvoiceOverdue } from '@/lib/status';
+import { invoiceDisplayStatus, isInvoiceOverdue } from '@/lib/status';
 
 export const dynamic = 'force-dynamic';
 
@@ -59,9 +52,6 @@ const STEP_BACK: Record<InvoiceStatus, { label: string; status: InvoiceStatus } 
   void: null,
 };
 
-/** "10.00" → "10", "1.50" → "1.5". */
-const quantity = (value: string): string => String(Number(value));
-
 export default async function InvoiceDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const actor = await requireStaff();
   if (!canAccess(actor, { type: 'billing', orgId: actor.orgId }, 'read')) redirect('/dashboard');
@@ -73,7 +63,7 @@ export default async function InvoiceDetailPage({ params }: { params: Promise<{ 
   ]);
   if (!data || data.invoice.orgId !== actor.orgId) notFound();
   const { invoice, items } = data;
-  const money = (cents: number): string => formatMoney(cents, invoice.currency);
+  const client = await getClientById(invoice.clientId);
   const next = NEXT_STEP[invoice.status];
   const back = STEP_BACK[invoice.status];
   const display = invoiceDisplayStatus(invoice.status, invoice.dueDate);
@@ -175,94 +165,32 @@ export default async function InvoiceDetailPage({ params }: { params: Promise<{ 
         }
       />
 
-      {/* Laid out like the document the client receives. */}
-      <Card className="overflow-hidden">
-        <dl className="grid grid-cols-2 gap-x-6 gap-y-4 border-b border-line p-5 sm:grid-cols-4">
-          <Fact label="From">{org?.name}</Fact>
-          <Fact label="Bill to">
-            <Link href={`/clients/${invoice.clientId}`} className="hover:underline">
-              {invoice.clientName}
-            </Link>
-          </Fact>
-          <Fact label="Issued">{formatDay(invoice.issueDate)}</Fact>
-          <Fact label="Due">
-            <span className={overdue ? 'text-danger' : undefined}>
-              {formatDay(invoice.dueDate)}
-            </span>
-          </Fact>
-        </dl>
-
-        <div className="hidden overflow-x-auto sm:block">
-          <Table>
-            <THead>
-              <TR>
-                <TH className="pl-5">Description</TH>
-                <TH className="text-right">Qty</TH>
-                <TH className="text-right">Price</TH>
-                <TH className="pr-5 text-right">Amount</TH>
-              </TR>
-            </THead>
-            <TBody>
-              {items.map((item) => (
-                <TR key={item.id}>
-                  <TD className="pl-5 [overflow-wrap:anywhere]">{item.description}</TD>
-                  <TD className="text-right tabular text-ink-muted">{quantity(item.quantity)}</TD>
-                  <TD className="whitespace-nowrap text-right tabular text-ink-muted">
-                    {money(item.unitAmountCents)}
-                  </TD>
-                  <TD className="whitespace-nowrap pr-5 text-right tabular font-medium">
-                    {money(item.amountCents)}
-                  </TD>
-                </TR>
-              ))}
-            </TBody>
-          </Table>
-        </div>
-        <ul className="divide-y divide-line sm:hidden">
-          {items.map((item) => (
-            <li key={item.id} className="flex items-start justify-between gap-4 px-5 py-3 text-ui">
-              <span className="min-w-0 [overflow-wrap:anywhere]">
-                {item.description}
-                <span className="block text-meta text-ink-muted">
-                  {quantity(item.quantity)} × {money(item.unitAmountCents)}
-                </span>
-              </span>
-              <span className="shrink-0 tabular font-medium">{money(item.amountCents)}</span>
-            </li>
-          ))}
-        </ul>
-
-        <dl className="ml-auto flex w-full max-w-xs flex-col gap-2 border-t border-line px-5 py-4 text-ui sm:border-t-0">
-          <div className="flex justify-between gap-4">
-            <dt className="text-ink-muted">Subtotal</dt>
-            <dd className="tabular">{money(invoice.subtotalCents)}</dd>
-          </div>
-          <div className="flex justify-between gap-4">
-            <dt className="text-ink-muted">Tax</dt>
-            <dd className="tabular">{money(invoice.taxCents)}</dd>
-          </div>
-          <div className="mt-1 flex items-baseline justify-between gap-4 border-t border-line pt-3">
-            <dt className="font-semibold">Total</dt>
-            <dd className="text-h2 tabular">{money(invoice.totalCents)}</dd>
-          </div>
-        </dl>
-
-        {invoice.notes ? (
-          <div className="border-t border-line p-5">
-            <p className="text-meta text-ink-muted">Notes</p>
-            <p className="mt-1 whitespace-pre-line text-ui text-ink">{invoice.notes}</p>
-          </div>
-        ) : null}
-      </Card>
+      <InvoiceDocument
+        invoice={{
+          number: invoice.number,
+          issueDate: invoice.issueDate,
+          dueDate: invoice.dueDate,
+          currency: invoice.currency,
+          subtotalCents: invoice.subtotalCents,
+          taxCents: invoice.taxCents,
+          totalCents: invoice.totalCents,
+          notes: invoice.notes,
+          overdue,
+          from: {
+            name: org?.name ?? '',
+            logoUrl: org?.logoUrl ?? null,
+            details: org?.invoiceDetails ?? null,
+            footer: org?.invoiceFooter ?? null,
+          },
+          to: {
+            name: invoice.clientName,
+            address: client?.address ?? null,
+            taxId: client?.taxId ?? null,
+            href: `/clients/${invoice.clientId}`,
+          },
+          items,
+        }}
+      />
     </AppPage>
-  );
-}
-
-function Fact({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="min-w-0">
-      <dt className="text-meta text-ink-muted">{label}</dt>
-      <dd className="mt-0.5 text-ui font-medium text-ink [overflow-wrap:anywhere]">{children}</dd>
-    </div>
   );
 }

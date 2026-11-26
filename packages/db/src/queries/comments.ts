@@ -1,6 +1,7 @@
 import { and, asc, eq, isNull } from 'drizzle-orm';
 import { isUuid, type Visibility } from '@radiona/shared';
 import { db } from '../client';
+import { listCommentImages } from './attachments';
 import { clients, comments, pages, projects, tasks, users } from '../schema';
 
 export type CommentEntity = 'page' | 'task';
@@ -10,20 +11,23 @@ export interface CommentItem {
   parentCommentId: string | null;
   authorId: string | null;
   authorName: string | null;
+  authorAvatar: string | null;
   body: string;
   createdAt: Date;
+  images: { id: string; filename: string }[];
 }
 
 export async function listComments(
   entityType: CommentEntity,
   entityId: string,
 ): Promise<CommentItem[]> {
-  return db
+  const rows = await db
     .select({
       id: comments.id,
       parentCommentId: comments.parentCommentId,
       authorId: comments.authorId,
       authorName: users.name,
+      authorAvatar: users.avatarUrl,
       body: comments.body,
       createdAt: comments.createdAt,
     })
@@ -31,6 +35,13 @@ export async function listComments(
     .leftJoin(users, eq(users.id, comments.authorId))
     .where(and(eq(comments.entityType, entityType), eq(comments.entityId, entityId)))
     .orderBy(asc(comments.createdAt));
+  const images = await listCommentImages(rows.map((row) => row.id));
+  return rows.map((row) => ({
+    ...row,
+    images: images
+      .filter((image) => image.commentId === row.id)
+      .map(({ id, filename }) => ({ id, filename })),
+  }));
 }
 
 export interface CreateCommentInput {

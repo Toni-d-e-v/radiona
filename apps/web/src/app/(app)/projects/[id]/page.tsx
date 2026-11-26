@@ -208,8 +208,13 @@ export default async function ProjectOverviewPage({ params }: { params: Promise<
                   className="flex items-center justify-between gap-3 px-4 py-2 text-ui"
                 >
                   <span className="flex min-w-0 items-center gap-2">
-                    <Avatar name={member.name} size="md" />
-                    <span className="truncate text-ink">{member.name}</span>
+                    <Avatar name={member.name} src={member.avatarUrl} size="md" />
+                    <span className="min-w-0 truncate text-ink">
+                      {member.name}
+                      {member.title ? (
+                        <span className="ml-1.5 text-meta text-ink-muted">{member.title}</span>
+                      ) : null}
+                    </span>
                   </span>
                   <Badge tone={member.role === 'client_guest' ? 'accent' : 'neutral'}>
                     {roleLabel(member.role)}

@@ -7,6 +7,8 @@ import { auth } from '@/auth';
 export interface SignedInUser extends Actor {
   name: string;
   email: string;
+  avatarUrl: string | null;
+  emailNotifications: boolean;
 }
 
 /**
@@ -26,6 +28,8 @@ export const getSignedInUser = cache(async (): Promise<SignedInUser | null> => {
     orgRole: user.orgRole,
     name: user.name,
     email: user.email,
+    avatarUrl: user.avatarUrl,
+    emailNotifications: user.emailNotifications,
   };
 });
 

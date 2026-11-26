@@ -59,6 +59,7 @@ export default async function PageEditorPage({
           <PageActions
             pageId={page.id}
             visibility={page.visibility}
+            isAuthor={page.createdBy === actor.id}
             shareSlot={
               <ShareButton
                 pageId={page.id}

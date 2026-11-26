@@ -17,11 +17,13 @@ import { Topbar } from '@/components/shell/Topbar';
 export function AppShell({
   actor,
   userName,
+  avatarUrl,
   rail,
   children,
 }: {
   actor: Actor;
   userName: string;
+  avatarUrl: string | null;
   rail: RailData;
   children: React.ReactNode;
 }) {
@@ -34,6 +36,7 @@ export function AppShell({
             userSlot={
               <UserMenu
                 userName={userName}
+                avatarUrl={avatarUrl}
                 role={actor.orgRole ?? actor.kind}
                 onSignOut={logoutAction}
               />

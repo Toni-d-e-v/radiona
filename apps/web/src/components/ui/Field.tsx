@@ -49,7 +49,12 @@ export function Label({ className, ...props }: React.LabelHTMLAttributes<HTMLLab
   return <label className={cn('text-xs font-medium text-ink-muted', className)} {...props} />;
 }
 
-/** Label + control + optional hint/error, stacked. */
+/**
+ * Label + control + optional hint/error, stacked.
+ *
+ * The hint sits outside the `<label>`: inside it, it became part of the field's
+ * name, so a screen reader announced "New password At least 8 characters".
+ */
 export function Field({
   label,
   hint,
@@ -64,15 +69,17 @@ export function Field({
   className?: string;
 }) {
   return (
-    <label className={cn('flex flex-col gap-1.5', className)}>
-      {label ? <span className="text-meta font-medium text-ink-muted">{label}</span> : null}
-      {children}
+    <div className={cn('flex flex-col gap-1.5', className)}>
+      <label className="flex flex-col gap-1.5">
+        {label ? <span className="text-meta font-medium text-ink-muted">{label}</span> : null}
+        {children}
+      </label>
       {error ? (
-        <span className="text-xs text-danger">{error}</span>
+        <span className="text-label font-normal text-danger">{error}</span>
       ) : hint ? (
         <span className="text-label font-normal text-ink-subtle">{hint}</span>
       ) : null}
-    </label>
+    </div>
   );
 }
 

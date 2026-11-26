@@ -38,10 +38,13 @@ function tintOf(name: string): string {
  */
 export function Avatar({
   name,
+  src,
   size = 'md',
   className,
 }: {
   name: string | null | undefined;
+  /** Their photo, when they've added one. */
+  src?: string | null;
   size?: keyof typeof SIZES;
   className?: string;
 }) {
@@ -57,6 +60,18 @@ export function Avatar({
       >
         <span className="sr-only">Unassigned</span>
       </span>
+    );
+  }
+
+  if (src) {
+    return (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img
+        src={src}
+        alt={name}
+        title={name}
+        className={cn('shrink-0 rounded-full object-cover', SIZES[size], className)}
+      />
     );
   }
 

@@ -1,7 +1,7 @@
-import { and, desc, eq, isNotNull, isNull, sql } from 'drizzle-orm';
+import { and, desc, eq, gt, isNotNull, isNull, sql } from 'drizzle-orm';
 import { isUuid, type Actor } from '@radiona/shared';
 import { db } from '../client';
-import { clients, projectMembers, projects } from '../schema';
+import { clients, invitations, projectMembers, projects, users } from '../schema';
 
 export type ClientRow = typeof clients.$inferSelect;
 export interface ClientListItem extends ClientRow {
@@ -74,6 +74,11 @@ export interface CreateClientInput {
   contactName?: string;
   contactEmail?: string;
   notes?: string;
+  description?: string;
+  contactPhone?: string;
+  website?: string;
+  address?: string;
+  taxId?: string;
 }
 
 export async function createClient(input: CreateClientInput): Promise<ClientRow> {
@@ -85,6 +90,11 @@ export async function createClient(input: CreateClientInput): Promise<ClientRow>
       contactName: input.contactName || null,
       contactEmail: input.contactEmail || null,
       notes: input.notes || null,
+      description: input.description || null,
+      contactPhone: input.contactPhone || null,
+      website: input.website || null,
+      address: input.address || null,
+      taxId: input.taxId || null,
     })
     .returning();
   if (!row) throw new Error('failed to create client');
@@ -102,6 +112,11 @@ export async function updateClient(
       contactName: patch.contactName || null,
       contactEmail: patch.contactEmail || null,
       notes: patch.notes || null,
+      description: patch.description || null,
+      contactPhone: patch.contactPhone || null,
+      website: patch.website || null,
+      address: patch.address || null,
+      taxId: patch.taxId || null,
       updatedAt: new Date(),
     })
     .where(eq(clients.id, id));
@@ -112,4 +127,89 @@ export async function setClientArchived(id: string, archived: boolean): Promise<
     .update(clients)
     .set({ archivedAt: archived ? new Date() : null, updatedAt: new Date() })
     .where(eq(clients.id, id));
+}
+
+export async function setClientLogo(id: string, logoUrl: string | null): Promise<void> {
+  await db.update(clients).set({ logoUrl, updatedAt: new Date() }).where(eq(clients.id, id));
+}
+
+export interface ClientPortalUser {
+  userId: string;
+  name: string;
+  email: string;
+  avatarUrl: string | null;
+  lastLoginAt: Date | null;
+  projects: { id: string; name: string }[];
+}
+
+/** People who reach this client's projects through the portal, and which projects. */
+export async function listClientPortalUsers(clientId: string): Promise<ClientPortalUser[]> {
+  const rows = await db
+    .select({
+      userId: users.id,
+      name: users.name,
+      email: users.email,
+      avatarUrl: users.avatarUrl,
+      lastLoginAt: users.lastLoginAt,
+      projectId: projects.id,
+      projectName: projects.name,
+    })
+    .from(projectMembers)
+    .innerJoin(projects, eq(projects.id, projectMembers.projectId))
+    .innerJoin(users, eq(users.id, projectMembers.userId))
+    .where(and(eq(projects.clientId, clientId), eq(projectMembers.role, 'client_guest')))
+    .orderBy(users.name, projects.name);
+  const people = new Map<string, ClientPortalUser>();
+  for (const row of rows) {
+    const person = people.get(row.userId) ?? {
+      userId: row.userId,
+      name: row.name,
+      email: row.email,
+      avatarUrl: row.avatarUrl,
+      lastLoginAt: row.lastLoginAt,
+      projects: [],
+    };
+    person.projects.push({ id: row.projectId, name: row.projectName });
+    people.set(row.userId, person);
+  }
+  return [...people.values()];
+}
+
+export interface ClientPendingInvite {
+  email: string;
+  expiresAt: Date;
+  projects: string[];
+}
+
+/** Portal invitations sent for this client's projects and not yet accepted. */
+export async function listClientPendingInvites(clientId: string): Promise<ClientPendingInvite[]> {
+  const rows = await db
+    .select({
+      email: invitations.email,
+      expiresAt: invitations.expiresAt,
+      projectName: projects.name,
+    })
+    .from(invitations)
+    .innerJoin(projects, eq(projects.id, invitations.projectId))
+    .where(
+      and(
+        eq(projects.clientId, clientId),
+        eq(invitations.memberRole, 'client_guest'),
+        isNull(invitations.acceptedAt),
+        gt(invitations.expiresAt, new Date()),
+      ),
+    )
+    .orderBy(invitations.email);
+  const byEmail = new Map<string, ClientPendingInvite>();
+  for (const row of rows) {
+    const invite = byEmail.get(row.email) ?? {
+      email: row.email,
+      expiresAt: row.expiresAt,
+      projects: [],
+    };
+    invite.projects.push(row.projectName);
+    if (row.expiresAt > invite.expiresAt) invite.expiresAt = row.expiresAt;
+    byEmail.set(row.email, invite);
+  }
+  return [...byEmail.values()];
 }

@@ -128,6 +128,35 @@ export async function acceptInvitation(
 
     await tx.update(invitations).set({ acceptedAt: new Date() }).where(eq(invitations.id, inv.id));
 
+    // One invitation can cover several projects: the others for the same address,
+    // sent with it, are accepted together. Following this link proves the same
+    // inbox they were all sent to.
+    if (isClientGuest) {
+      const siblings = await tx
+        .select()
+        .from(invitations)
+        .where(
+          and(
+            eq(invitations.orgId, inv.orgId),
+            eq(invitations.email, inv.email),
+            eq(invitations.memberRole, 'client_guest'),
+            isNull(invitations.acceptedAt),
+            gt(invitations.expiresAt, new Date()),
+          ),
+        );
+      for (const sibling of siblings) {
+        if (!sibling.projectId) continue;
+        await tx
+          .insert(projectMembers)
+          .values({ projectId: sibling.projectId, userId: user.id, role: 'client_guest' })
+          .onConflictDoNothing();
+        await tx
+          .update(invitations)
+          .set({ acceptedAt: new Date() })
+          .where(eq(invitations.id, sibling.id));
+      }
+    }
+
     return { ok: true, user };
   });
 }

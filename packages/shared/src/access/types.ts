@@ -45,10 +45,17 @@ export interface TaskResource extends ProjectScoped {
   clientVisible: boolean;
 }
 
-/** An uploaded file. Guests may only download it when `clientVisible`. */
+/**
+ * An uploaded file. Guests may only download it when `clientVisible`.
+ *
+ * An image placed in a document or attached to a comment has a `container`, and
+ * is exactly as readable as that document or comment — including, for a
+ * published public page, by anyone.
+ */
 export interface AttachmentResource extends ProjectScoped {
   type: 'attachment';
   clientVisible: boolean;
+  container?: PageResource | CommentResource;
 }
 
 /** A project's member list. */

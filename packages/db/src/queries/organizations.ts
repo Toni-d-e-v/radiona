@@ -13,7 +13,16 @@ export async function updateOrganization(
   patch: Partial<
     Pick<
       OrganizationRow,
-      'name' | 'brandDomain' | 'logoUrl' | 'primaryColor' | 'defaultCurrency' | 'defaultRateCents'
+      | 'name'
+      | 'brandDomain'
+      | 'logoUrl'
+      | 'primaryColor'
+      | 'defaultCurrency'
+      | 'defaultRateCents'
+      | 'invoiceDetails'
+      | 'invoiceFooter'
+      | 'invoiceTaxPercent'
+      | 'invoiceDueDays'
     >
   >,
 ): Promise<void> {

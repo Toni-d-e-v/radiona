@@ -16,6 +16,8 @@ const nextConfig: NextConfig = {
   eslint: { ignoreDuringBuilds: true },
   // Server-side BlockNote HTML rendering uses jsdom; keep these external so Next
   // doesn't try to bundle them into the server build.
+  // Comments and logo uploads carry images through server actions (10 MB each).
+  experimental: { serverActions: { bodySizeLimit: '30mb' } },
   serverExternalPackages: ['@blocknote/server-util', 'jsdom', '@aws-sdk/client-s3', 'pdfkit'],
 };
 

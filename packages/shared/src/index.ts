@@ -27,7 +27,7 @@ export {
 } from './invoicing';
 export type { InvoiceTotals, InvoiceStatusName } from './invoicing';
 
-export { canAccess } from './access';
+export { canAccess, canSetPageVisibility } from './access';
 export type {
   Action,
   Actor,

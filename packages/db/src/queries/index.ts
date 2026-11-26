@@ -12,6 +12,7 @@ export * from './comments';
 export * from './notifications';
 export * from './activity';
 export * from './attachments';
+export * from './images';
 export * from './templates';
 export * from './time';
 export * from './invoices';
