@@ -79,9 +79,12 @@ const config: Config = {
         pop: '0 1px 2px hsl(var(--ink) / 0.04), 0 8px 24px -6px hsl(var(--ink) / 0.14)',
       },
       keyframes: {
+        // `scale` and `translate`, never `transform`: modals are centered with a
+        // transform, and animating that property replaced the centering for the
+        // length of the animation, so they flew in from the bottom right.
         'pop-in': {
-          from: { opacity: '0', transform: 'scale(0.97) translateY(-2px)' },
-          to: { opacity: '1', transform: 'scale(1) translateY(0)' },
+          from: { opacity: '0', scale: '0.97', translate: '0 -2px' },
+          to: { opacity: '1', scale: '1', translate: '0 0' },
         },
         'fade-in': {
           from: { opacity: '0' },
