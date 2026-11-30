@@ -64,7 +64,14 @@ export interface Copy {
     items: { q: string; a: string }[];
   };
   closing: { title: string; github: string; demo: string; ticker: string[] };
-  footer: { license: string; source: string; docs: string; issues: string };
+  footer: {
+    license: string;
+    source: string;
+    docs: string;
+    issues: string;
+    selfHost: string;
+    madeBy: string;
+  };
 }
 
 export const COPY: Record<Lang, Copy> = {
@@ -265,6 +272,8 @@ export const COPY: Record<Lang, Copy> = {
       source: 'Source code',
       docs: 'Documentation',
       issues: 'Report an issue',
+      selfHost: 'Self-hosting guide',
+      madeBy: 'Made by',
     },
   },
 
@@ -469,6 +478,8 @@ export const COPY: Record<Lang, Copy> = {
       source: 'Izvorni kod',
       docs: 'Dokumentacija',
       issues: 'Prijavi problem',
+      selfHost: 'Vodič za self-hosting',
+      madeBy: 'Izradio',
     },
   },
 };

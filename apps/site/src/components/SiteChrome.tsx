@@ -77,10 +77,20 @@ export function SiteFooter({ copy = COPY.en }: { copy?: Copy }) {
           {copy.footer.docs}
         </a>
         <a href={SELF_HOST_GUIDE} className="hover:text-white">
-          Self-hosting guide
+          {copy.footer.selfHost}
         </a>
         <a href={`${GITHUB_URL}/issues`} className="hover:text-white">
           {copy.footer.issues}
+        </a>
+        <a
+          href="https://www.dumancic.dev"
+          className="group flex items-center gap-1.5 sm:ml-auto"
+          title="Toni Dumančić"
+        >
+          <span>{copy.footer.madeBy}</span>
+          <span className="font-medium text-white underline decoration-white/30 underline-offset-4 transition-colors group-hover:decoration-white">
+            dumancic.dev
+          </span>
         </a>
       </div>
     </footer>
