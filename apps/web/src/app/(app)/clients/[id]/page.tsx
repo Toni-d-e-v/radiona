@@ -178,8 +178,9 @@ export default async function ClientDetailPage({ params }: { params: Promise<{ i
                 <NewFromTemplateButton
                   clientId={client.id}
                   templates={[
-                    ...STARTER_TEMPLATES.map(({ id, name }) => ({ id, name })),
+                    // The agency's own first: once it has some, they are the likely pick.
                     ...templates.map(({ id, name }) => ({ id, name })),
+                    ...STARTER_TEMPLATES.map(({ id, name }) => ({ id, name })),
                   ]}
                 />
                 <NewProjectButton clientId={client.id} />

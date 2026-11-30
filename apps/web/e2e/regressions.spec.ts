@@ -443,6 +443,7 @@ test('a template keeps document text and task order', async () => {
     .click();
   await owner.waitForLoadState('networkidle');
   await owner.getByRole('button', { name: 'From template' }).click();
+  await owner.getByRole('dialog').getByLabel('Template').selectOption({ label: 'Blueprint' });
   await owner.getByLabel('New project name').fill('Cloned');
   await owner.getByRole('button', { name: 'Create project' }).click();
   await owner.waitForURL((u) => u.pathname.startsWith('/projects/') && u.pathname !== projectUrl);
