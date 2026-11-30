@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { cleanNotionCode, looksLikeMarkdown, normalizeLineEndings } from './markdown-paste';
+import {
+  cleanNotionCode,
+  hasFencedCode,
+  looksLikeMarkdown,
+  normalizeLineEndings,
+} from './markdown-paste';
 
 const crlf = (text: string) => text.replace(/\n/g, '\r\n');
 
@@ -73,5 +78,12 @@ describe('cleanNotionCode', () => {
   it('leaves text outside code alone', () => {
     const text = 'First line \\\nsecond line';
     expect(cleanNotionCode(text)).toBe(text);
+  });
+});
+
+describe('hasFencedCode', () => {
+  it('finds a fence even with Notion’s markers', () => {
+    expect(hasFencedCode('Intro\n\n``` \\\nbackend/ \\\n```\n')).toBe(true);
+    expect(hasFencedCode('Use ``` to start code')).toBe(false);
   });
 });

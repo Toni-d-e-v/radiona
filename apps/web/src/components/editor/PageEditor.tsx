@@ -9,7 +9,12 @@ import { BlockNoteSchema } from '@blocknote/core';
 import { CollaborationExtension } from '@blocknote/core/yjs';
 import { COLLAB_FRAGMENT, pageRoom } from '@radiona/shared';
 import { codeBlock } from './code-highlight';
-import { cleanNotionCode, looksLikeMarkdown, normalizeLineEndings } from './markdown-paste';
+import {
+  cleanNotionCode,
+  hasFencedCode,
+  looksLikeMarkdown,
+  normalizeLineEndings,
+} from './markdown-paste';
 import '@blocknote/core/fonts/inter.css';
 import '@blocknote/ariakit/style.css';
 
@@ -208,11 +213,21 @@ function ConnectedEditor({
         const data = event.clipboardData;
         // BlockNote's own content, files, VS Code, and anything pasted inside a
         // code block keep the default handling.
-        const special = ['blocknote/html', 'Files', 'vscode-editor-data'].some((type) =>
-          data?.types.includes(type),
-        );
-        const inCode = target.transact((tr) => Boolean(tr.selection.$from.parent.type.spec.code));
         const text = normalizeLineEndings(data?.getData('text/plain') ?? '');
+        // Blocks copied from this editor paste as themselves, unless they are
+        // Markdown that was once pasted as plain lines: literal ``` fences in
+        // paragraphs. Those get a second chance to become real code blocks.
+        const ownHtml = data?.types.includes('blocknote/html')
+          ? data.getData('blocknote/html')
+          : null;
+        const literalFences =
+          ownHtml !== null &&
+          !ownHtml.includes('data-content-type="codeBlock"') &&
+          hasFencedCode(text);
+        const special =
+          (ownHtml !== null && !literalFences) ||
+          ['Files', 'vscode-editor-data'].some((type) => data?.types.includes(type));
+        const inCode = target.transact((tr) => Boolean(tr.selection.$from.parent.type.spec.code));
         if (special || inCode || !looksLikeMarkdown(text)) return defaultPasteHandler();
         target.pasteMarkdown(cleanNotionCode(text));
         return true;

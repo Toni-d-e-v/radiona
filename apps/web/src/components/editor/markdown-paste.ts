@@ -6,9 +6,11 @@
  * pasted ```jsx block lands as backticks and plain lines. These checks run on
  * text whose line endings are already normalized.
  */
+// A fenced code block, opened and closed.
+const FENCED_CODE = /(?:^|\n) {0,3}(```|~~~)[^\n`]*\n[\s\S]*?\n {0,3}\1[ \t]*(?:\n|$)/;
+
 const SIGNS: RegExp[] = [
-  // A fenced code block, opened and closed.
-  /(?:^|\n) {0,3}(```|~~~)[^\n`]*\n[\s\S]*?\n {0,3}\1[ \t]*(?:\n|$)/,
+  FENCED_CODE,
   // A heading.
   /(?:^|\n) {0,3}#{1,6}[ \t]+\S/,
   // Two bullet or numbered list items in a row.
@@ -70,6 +72,10 @@ export function cleanNotionCode(text: string): string {
     }
   }
   return out.join('\n');
+}
+
+export function hasFencedCode(text: string): boolean {
+  return FENCED_CODE.test(text);
 }
 
 export function looksLikeMarkdown(text: string): boolean {

@@ -5,6 +5,7 @@ import { canAccess } from '@radiona/shared';
 import { requireProject } from '@/lib/project-access';
 import { createPageAction, restorePageAction } from '@/server/page-actions';
 import { ActionForm } from '@/components/ui/ActionForm';
+import { ImportDocumentButton } from '@/components/pages/ImportDocumentButton';
 import {
   AppPage,
   Button,
@@ -90,6 +91,7 @@ export default async function ProjectDocsPage({
                 </Link>
               </Button>
             ) : null}
+            {canWrite && !showArchived ? <ImportDocumentButton projectId={project.id} /> : null}
             {newDocument}
           </>
         }

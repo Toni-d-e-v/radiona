@@ -17,10 +17,12 @@ import {
 import {
   canAccess,
   canSetPageVisibility,
+  importPageSchema,
   reorderPageSchema,
   type ReorderPageInput,
   type Visibility,
 } from '@radiona/shared';
+import { importDocument } from '@/lib/import-document';
 import { getActor } from '@/lib/session';
 import type { ActionState } from '@/lib/action-state';
 
@@ -58,6 +60,49 @@ export async function createPageAction(
     projectId,
     actorId: actor.id,
     action: 'created',
+    entityType: 'page',
+    entityId: page.id,
+  });
+  revalidatePath(`/projects/${projectId}`);
+  redirect(`/projects/${projectId}/pages/${page.id}`);
+}
+
+/** A new document built from an uploaded .md, .mdx or .txt file. */
+export async function importPageAction(
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const actor = await getActor();
+  if (!actor) return { error: SIGNED_OUT };
+
+  const file = formData.get('file');
+  if (!(file instanceof File)) return { error: 'Choose a file to import.' };
+  const parsed = importPageSchema.safeParse({
+    projectId: formData.get('projectId'),
+    fileName: file.name,
+    size: file.size,
+  });
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? 'Invalid input' };
+  const { projectId, fileName } = parsed.data;
+  if (!(await canUserAccessProject(actor.id, projectId, 'write'))) {
+    return { error: 'You can’t add pages to this project.' };
+  }
+
+  const raw = await file.text();
+  if (raw.includes('\u0000')) return { error: 'That file isn’t text.' };
+  const doc = await importDocument(fileName, raw);
+  const page = await createPage({
+    projectId,
+    createdBy: actor.id,
+    title: doc.title,
+    content: doc.content,
+    contentText: doc.text,
+  });
+  await recordActivity({
+    orgId: actor.orgId,
+    projectId,
+    actorId: actor.id,
+    action: 'imported',
     entityType: 'page',
     entityId: page.id,
   });

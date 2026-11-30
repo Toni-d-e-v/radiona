@@ -161,3 +161,21 @@ export const createFromTemplateSchema = z.object({
   templateId: z.string().uuid(),
   name: z.string().trim().min(1, 'Project name is required').max(120),
 });
+
+/** Files that can become a document. */
+export const IMPORT_EXTENSIONS = ['md', 'markdown', 'mdx', 'txt'] as const;
+export const IMPORT_MAX_BYTES = 2 * 1024 * 1024;
+
+export const importPageSchema = z.object({
+  projectId: z.string().uuid(),
+  fileName: z
+    .string()
+    .trim()
+    .min(1, 'Choose a file.')
+    .max(255)
+    .refine(
+      (name) => new RegExp(`\\.(${IMPORT_EXTENSIONS.join('|')})$`, 'i').test(name),
+      'Import a .md, .mdx or .txt file.',
+    ),
+  size: z.number().max(IMPORT_MAX_BYTES, 'That file is over 2 MB.'),
+});

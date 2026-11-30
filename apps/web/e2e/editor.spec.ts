@@ -97,3 +97,30 @@ test('typing ```jsx and a space starts a code block', async () => {
   const code = page.locator('.bn-editor [data-content-type="codeBlock"]');
   await expect(code).toContainText('const answer = 42;');
 });
+
+test('a Markdown file imports as a new document', async () => {
+  await page.goto('/dashboard');
+  const href = await page
+    .getByRole('main')
+    .getByRole('link', { name: /Website Redesign/ })
+    .first()
+    .getAttribute('href');
+  const project = /\/projects\/[0-9a-f-]{36}/.exec(href ?? '')?.[0] ?? '';
+  await page.goto(`${project}/pages`);
+  await page.waitForLoadState('networkidle');
+  await page.getByLabel('Markdown or text file to import').setInputFiles({
+    name: 'Launch notes.md',
+    mimeType: 'text/markdown',
+    buffer: Buffer.from(
+      '# Launch plan\r\n\r\n- First\r\n- Second\r\n\r\n```ts\r\nconst ready = true;\r\n```\r\n',
+    ),
+  });
+  await page.waitForURL(/\/pages\/[0-9a-f-]{36}/);
+  // The leading heading becomes the title instead of repeating in the text.
+  await expect(page.getByRole('main')).toContainText('Launch plan');
+  const editor = page.locator('.bn-editor');
+  await expect(editor.locator('[data-content-type="bulletListItem"]')).toHaveCount(2);
+  const code = editor.locator('[data-content-type="codeBlock"]');
+  await expect(code).toHaveAttribute('data-language', 'ts');
+  await expect(code).toContainText('const ready = true;');
+});
