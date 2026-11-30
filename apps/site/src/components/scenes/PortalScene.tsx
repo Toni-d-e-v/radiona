@@ -2,7 +2,7 @@
 
 import { Eye, Globe, Lock, Users } from 'lucide-react';
 import { cn } from '@/lib';
-import { Pointer, SceneFrame, typed, useAnchors, useSceneTime } from './kit';
+import { AppWindow, type Beat, Pointer, typed, useAnchors, useBeatTime } from './kit';
 
 const LEVELS = [
   { name: 'Private', Icon: Lock },
@@ -11,9 +11,15 @@ const LEVELS = [
   { name: 'Public', Icon: Globe },
 ] as const;
 
+export const PORTAL_BEATS: Beat[] = [
+  { text: 'Set a document to Client', from: 0, to: 3400 },
+  { text: 'It appears in Acme’s portal', from: 3400, to: 5400 },
+  { text: 'Everything else stays shut', from: 5400, to: 7900 },
+];
+
 /** Moving one document from Internal to Client puts it in the client's portal; the rest stays shut. */
-export function PortalScene() {
-  const [t, root] = useSceneTime(11500, 9800);
+export function PortalScene({ beat }: { beat: number }) {
+  const t = useBeatTime(PORTAL_BEATS, beat);
   const menu = t >= 1900 && t < 3300;
   const shared = t >= 3300;
   const url = typed('/portal/pages/budget', t, 5600, 7000);
@@ -29,16 +35,8 @@ export function PortalScene() {
     { id: 'contracts', title: 'Freelancer contracts', level: 'Private' },
   ];
 
-  const caption = !shared
-    ? 'Launch plan is internal: only the team can open it.'
-    : t < 5400
-      ? 'One click to Client, and it appears in Acme’s portal.'
-      : !blocked
-        ? 'Ivana tries the budget page’s address directly…'
-        : '…and the server answers as if it didn’t exist.';
-
   return (
-    <SceneFrame title="Who sees what" rootRef={root} stageRef={stage} caption={caption}>
+    <AppWindow crumb="Who sees what" stageRef={stage}>
       <div className="grid h-full sm:grid-cols-2">
         <div className="p-5">
           <p className="mb-3 text-[12px] text-graphite-faint">Your team</p>
@@ -120,6 +118,6 @@ export function PortalScene() {
         visible={t > 600 && t < 3700}
         pressed={(t > 1700 && t < 1900) || (t > 3100 && t < 3300)}
       />
-    </SceneFrame>
+    </AppWindow>
   );
 }

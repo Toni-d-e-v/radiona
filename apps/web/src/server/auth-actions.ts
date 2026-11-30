@@ -29,7 +29,7 @@ import type { ActionState } from '@/lib/action-state';
 
 import { sendEmail } from '@/lib/email';
 import { issueInvitation } from '@/lib/invitations';
-import { rateLimit, rateLimitByIp } from '@/lib/rate-limit';
+import { rateLimit, rateLimitByIp, resetRateLimit } from '@/lib/rate-limit';
 import { appUrl } from '@/lib/urls';
 
 function firstError(issues: { message: string }[]): string {
@@ -72,7 +72,8 @@ export async function loginAction(_prev: ActionState, formData: FormData): Promi
   if (!parsed.success) return { error: firstError(parsed.error.issues) };
 
   // Per account as well: the IP comes from a header a client may control.
-  if (!rateLimit(`login-account:${parsed.data.email}`, 10, 5 * 60_000).ok) {
+  const accountKey = `login-account:${parsed.data.email}`;
+  if (!rateLimit(accountKey, 10, 5 * 60_000).ok) {
     return { error: 'Too many attempts for this account. Please wait a few minutes.' };
   }
 
@@ -85,6 +86,9 @@ export async function loginAction(_prev: ActionState, formData: FormData): Promi
     return { ok: true };
   } catch (error) {
     if (error instanceof AuthError) return { error: 'Invalid email or password.' };
+    // Signed in: only failed attempts should count against the account, or a
+    // person signing in on a few devices would lock themselves out.
+    resetRateLimit(accountKey);
     throw error; // redirect signal
   }
 }

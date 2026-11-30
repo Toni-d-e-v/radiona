@@ -2,7 +2,7 @@
 
 import { Clock, Square } from 'lucide-react';
 import { cn } from '@/lib';
-import { Pointer, SceneFrame, useAnchors, useSceneTime } from './kit';
+import { AppWindow, type Beat, Pointer, useAnchors, useBeatTime } from './kit';
 
 const LINES = [
   { what: 'Homepage design, 6.5 h at €60', cents: 39000 },
@@ -12,9 +12,15 @@ const LINES = [
 const euro = (cents: number) =>
   new Intl.NumberFormat('en-IE', { style: 'currency', currency: 'EUR' }).format(cents / 100);
 
+export const MONEY_BEATS: Beat[] = [
+  { text: 'Stop the timer', from: 0, to: 2600 },
+  { text: 'The invoice fills itself', from: 2600, to: 7000 },
+  { text: 'Send it, get paid', from: 7000, to: 9900 },
+];
+
 /** The timer stops, the hours become invoice lines, the invoice goes out and gets paid. */
-export function MoneyScene() {
-  const [t, root] = useSceneTime(12500, 11000);
+export function MoneyScene({ beat }: { beat: number }) {
+  const t = useBeatTime(MONEY_BEATS, beat);
   const stopped = t >= 1800;
   const shownLines = t < 3400 ? 0 : t < 4000 ? 1 : t < 4600 ? 2 : 3;
   const status = t < 7600 ? 'Draft' : t < 9400 ? 'Sent' : 'Paid';
@@ -25,23 +31,8 @@ export function MoneyScene() {
   const seconds = stopped ? 2580 : 2520 + Math.floor(t / 1000) * 3;
   const pointer = t < 2600 ? at('stop') : at('send');
 
-  const caption = !stopped
-    ? 'The timer runs while Ana works on Mobile layouts.'
-    : t < 5200
-      ? 'Stop it, and the hours are waiting to be invoiced at the project’s rate.'
-      : t < 7600
-        ? 'Pick the client and the month: the invoice fills itself, tax included.'
-        : status === 'Sent'
-          ? 'Mark it sent; the PDF carries your details and logo.'
-          : 'Paid. Those hours can never be billed twice.';
-
   return (
-    <SceneFrame
-      title="Website redesign / Time and invoices"
-      rootRef={root}
-      stageRef={stage}
-      caption={caption}
-    >
+    <AppWindow crumb="Website redesign / Time and invoices" stageRef={stage}>
       <div className="grid h-full sm:grid-cols-[1fr_1.15fr]">
         <div className="p-5">
           <div
@@ -144,6 +135,6 @@ export function MoneyScene() {
         visible={(t > 700 && t < 2300) || (t > 6400 && t < 10000)}
         pressed={(t > 1600 && t < 1800) || (t > 7400 && t < 7600) || (t > 9200 && t < 9400)}
       />
-    </SceneFrame>
+    </AppWindow>
   );
 }

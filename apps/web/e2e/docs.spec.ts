@@ -14,7 +14,9 @@ test('documents can be filtered and dragged inside one another', async ({ browse
     .getByRole('link', { name: /Website Redesign/ })
     .first()
     .getAttribute('href');
-  await page.goto(`${href ?? ''}/pages`);
+  // The link may point at a tab; the project is its first two segments.
+  const project = /\/projects\/[0-9a-f-]{36}/.exec(href ?? '')?.[0] ?? '';
+  await page.goto(`${project}/pages`);
   await page.waitForLoadState('networkidle');
   const tree = page.getByRole('tree', { name: 'Documents' });
 

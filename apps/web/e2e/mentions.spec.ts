@@ -12,7 +12,9 @@ test('mentioning the client from the suggestions notifies them', async ({ browse
     .getByRole('link', { name: /Website Redesign/ })
     .first()
     .getAttribute('href');
-  await page.goto(`${href ?? ''}/pages`);
+  // The link may point at a tab; the project is its first two segments.
+  const project = /\/projects\/[0-9a-f-]{36}/.exec(href ?? '')?.[0] ?? '';
+  await page.goto(`${project}/pages`);
   await page.getByRole('tree').getByRole('link', { name: 'Client kickoff', exact: true }).click();
   await page.waitForURL(/\/pages\/[0-9a-f-]{36}/);
 

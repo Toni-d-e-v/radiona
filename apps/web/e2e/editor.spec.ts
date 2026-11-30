@@ -117,7 +117,7 @@ test('a Markdown file imports as a new document', async () => {
   });
   await page.waitForURL(/\/pages\/[0-9a-f-]{36}/);
   // The leading heading becomes the title instead of repeating in the text.
-  await expect(page.getByRole('main')).toContainText('Launch plan');
+  await expect(page.getByLabel('Page title')).toHaveValue('Launch plan');
   const editor = page.locator('.bn-editor');
   await expect(editor.locator('[data-content-type="bulletListItem"]')).toHaveCount(2);
   const code = editor.locator('[data-content-type="codeBlock"]');

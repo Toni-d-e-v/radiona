@@ -39,6 +39,11 @@ export function rateLimit(key: string, limit: number, windowMs: number): RateLim
   return { ok: true, remaining: limit - existing.count, retryAfterSeconds: 0 };
 }
 
+/** Forget a key's count, e.g. once a login has succeeded. */
+export function resetRateLimit(key: string): void {
+  buckets.delete(key);
+}
+
 /**
  * Best-effort client IP from proxy headers. A client can forge these when no proxy
  * overwrites them, so anything guessable must also be limited per account.

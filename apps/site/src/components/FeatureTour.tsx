@@ -1,146 +1,188 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { DocsScene } from './scenes/DocsScene';
-import { FilesScene } from './scenes/FilesScene';
-import { MoneyScene } from './scenes/MoneyScene';
-import { PortalScene } from './scenes/PortalScene';
-import { TasksScene } from './scenes/TasksScene';
+import { AtSign, FileText, Globe, LayoutTemplate, Search } from 'lucide-react';
+import { DOCS_BEATS, DocsScene } from './scenes/DocsScene';
+import { FILES_BEATS, FilesScene } from './scenes/FilesScene';
+import { MONEY_BEATS, MoneyScene } from './scenes/MoneyScene';
+import { PORTAL_BEATS, PortalScene } from './scenes/PortalScene';
+import { TASKS_BEATS, TasksScene } from './scenes/TasksScene';
+import type { Beat } from './scenes/kit';
 import { cn } from '@/lib';
 
-interface Stop {
+interface Tile {
   id: string;
   title: string;
   body: string;
-  Scene: () => React.ReactElement;
+  Scene: (props: { beat: number }) => React.ReactElement;
+  beats: Beat[];
+  /** Wide tiles take seven of twelve columns, narrow ones five. */
+  wide: boolean;
 }
 
-const STOPS: Stop[] = [
+const TILES: Tile[] = [
   {
     id: 'docs',
     title: 'Documents you write together',
-    body: 'Live cursors, nested pages, code with highlighting. Paste Markdown from anywhere, or drop .md files in and take them back out.',
+    body: 'Live cursors and nested pages. Paste Markdown from anywhere, export it back out.',
     Scene: DocsScene,
+    beats: DOCS_BEATS,
+    wide: true,
   },
   {
     id: 'portal',
-    title: 'A portal that shows clients only what you choose',
-    body: 'Every document, task and file says who can see it. Clients sign in to their own portal and never meet your internal notes.',
+    title: 'Clients see only what you share',
+    body: 'Each document says who can read it, checked on the server.',
     Scene: PortalScene,
+    beats: PORTAL_BEATS,
+    wide: false,
   },
   {
-    id: 'tasks',
-    title: 'Tasks across every project',
-    body: 'Board or list per project, one “My work” view across all of them, and tasks you can share with the client when they need to act.',
-    Scene: TasksScene,
+    id: 'files',
+    title: 'Docs that work like a file manager',
+    body: 'Filter, drag to nest, drop files in from your desktop.',
+    Scene: FilesScene,
+    beats: FILES_BEATS,
+    wide: false,
   },
   {
     id: 'money',
     title: 'Time that turns into invoices',
-    body: 'Start a timer or type 1:30. Rates per project. Pick a client and a month, and the invoice fills itself, with your tax, terms and PDF.',
+    body: 'Rates per project. Pick a client and a month; the invoice fills itself, tax and PDF included.',
     Scene: MoneyScene,
+    beats: MONEY_BEATS,
+    wide: true,
   },
   {
-    id: 'files',
-    title: 'Files and search that keep up',
-    body: 'Docs arranged like a file manager, images that open in place, and one search over documents, tasks and comments.',
-    Scene: FilesScene,
+    id: 'tasks',
+    title: 'Tasks the client can act on',
+    body: 'Boards per project, My work across all of them, and tasks you share when you need an answer.',
+    Scene: TasksScene,
+    beats: TASKS_BEATS,
+    wide: true,
   },
 ];
 
-/**
- * The tour follows the scroll: steps pass on the left while the scene on the
- * right stays put and changes to match. On small screens each step simply
- * carries its own scene.
- */
-export function FeatureTour() {
-  const [active, setActive] = useState(STOPS[0]!.id);
-  const steps = useRef(new Map<string, HTMLElement>());
-  const stop = STOPS.find((s) => s.id === active) ?? STOPS[0]!;
-  const index = STOPS.indexOf(stop);
+const MORE = [
+  { Icon: AtSign, text: 'Type @ to mention anyone who can read the thread' },
+  { Icon: Search, text: 'One search over documents, tasks and comments' },
+  { Icon: Globe, text: 'Public pages on your domain, with password and expiry' },
+  { Icon: LayoutTemplate, text: 'Start new projects from templates of your best ones' },
+  { Icon: FileText, text: 'Your logo, color and details on every invoice PDF' },
+];
 
-  // The step crossing the middle of the screen is the one on stage.
+/** A scene plays its steps by itself while it's on screen, pausing between them. */
+function useAutoBeat(beats: Beat[], ref: React.RefObject<HTMLElement | null>): number {
+  const [beat, setBeat] = useState(0);
+  const [seen, setSeen] = useState(false);
   useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
     const observer = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) {
-          const id = entry.target.getAttribute('data-step');
-          if (entry.isIntersecting && id) setActive(id);
-        }
-      },
-      { rootMargin: '-45% 0px -45% 0px' },
+      ([entry]) => setSeen(entry?.isIntersecting ?? false),
+      { threshold: 0.35 },
     );
-    for (const el of steps.current.values()) observer.observe(el);
+    observer.observe(el);
     return () => observer.disconnect();
-  }, []);
+  }, [ref]);
+  useEffect(() => {
+    if (!seen) return;
+    const step = beats[beat];
+    if (!step) return;
+    const id = window.setTimeout(
+      () => setBeat((b) => (b + 1) % beats.length),
+      step.to - step.from + 1800,
+    );
+    return () => window.clearTimeout(id);
+  }, [beats, beat, seen]);
+  return beat;
+}
+
+function SceneTile({ tile }: { tile: Tile }) {
+  const ref = useRef<HTMLElement>(null);
+  const beat = useAutoBeat(tile.beats, ref);
+  const step = tile.beats[beat];
 
   return (
-    <div className="grid gap-10 lg:grid-cols-[22rem_1fr] lg:gap-14">
-      <ol className="flex flex-col gap-14 lg:gap-0">
-        {STOPS.map((s, i) => {
-          const current = s.id === active;
-          return (
-            <li
-              key={s.id}
-              data-step={s.id}
-              ref={(el) => {
-                if (el) steps.current.set(s.id, el);
-                else steps.current.delete(s.id);
-              }}
-              className="flex flex-col justify-center lg:min-h-[78vh]"
-            >
-              <button
-                type="button"
-                onClick={() =>
-                  steps.current.get(s.id)?.scrollIntoView({ behavior: 'smooth', block: 'center' })
-                }
-                className={cn(
-                  'border-l-2 py-1 pl-5 text-left transition-[border-color,opacity] duration-300',
-                  current ? 'border-indigo' : 'border-rule lg:opacity-45 lg:hover:opacity-80',
-                )}
-              >
-                <span className="block text-[13px] tabular-nums text-graphite-faint">
-                  {i + 1} of {STOPS.length}
-                </span>
-                <span className="mt-1 block font-display text-[clamp(1.35rem,2vw,1.6rem)] font-semibold leading-snug tracking-[-0.015em]">
-                  {s.title}
-                </span>
-                <span className="mt-2.5 block text-[16px] leading-relaxed text-graphite-soft">
-                  {s.body}
-                </span>
-              </button>
-              {/* Small screens: the scene sits right under its step. */}
-              <div className="mt-6 h-[27rem] overflow-hidden rounded-[14px] border border-rule bg-paper lg:hidden">
-                <s.Scene />
-              </div>
-            </li>
-          );
-        })}
-      </ol>
-
-      <div className="hidden lg:block">
-        <div className="sticky top-[calc(50vh-14.5rem)]">
-          <div
-            aria-label={`${stop.title}, shown working`}
-            className="relative h-[27rem] overflow-hidden rounded-[14px] border border-rule bg-paper shadow-[0_30px_60px_-34px_rgba(28,31,37,0.4)]"
-          >
-            <div key={stop.id} className="h-full animate-fade">
-              <stop.Scene />
-            </div>
-          </div>
-          <div className="mt-4 flex gap-1.5" aria-hidden>
-            {STOPS.map((s, i) => (
+    <article
+      ref={ref}
+      aria-labelledby={`tile-${tile.id}`}
+      className={cn(
+        'flex flex-col overflow-hidden rounded-[18px] border border-rule bg-plaster-deep/60',
+        tile.wide ? 'lg:col-span-7' : 'lg:col-span-5',
+      )}
+    >
+      <div className="px-6 pb-5 pt-6 sm:px-7">
+        <h3
+          id={`tile-${tile.id}`}
+          className="font-display text-[21px] font-semibold leading-snug tracking-[-0.015em]"
+        >
+          {tile.title}
+        </h3>
+        <p className="mt-1.5 max-w-[34rem] text-[15px] leading-relaxed text-graphite-soft">
+          {tile.body}
+        </p>
+        <p className="mt-4 flex items-center gap-2.5 text-[13.5px]">
+          <span className="flex gap-1" aria-hidden>
+            {tile.beats.map((b, i) => (
               <span
-                key={s.id}
+                key={b.text}
                 className={cn(
-                  'h-1 flex-1 rounded-full transition-colors duration-300',
-                  i <= index ? 'bg-indigo' : 'bg-rule',
+                  'size-1.5 rounded-full transition-colors duration-300',
+                  i === beat ? 'bg-indigo' : 'bg-rule',
                 )}
               />
             ))}
-          </div>
+          </span>
+          <span key={step?.text} className="animate-fade font-medium text-graphite">
+            {step?.text}
+          </span>
+        </p>
+      </div>
+      {/* The window sits on the tile's floor, cut by its bottom edge. */}
+      <div className="mt-auto px-4 sm:px-6">
+        <div className="h-[23rem] overflow-hidden rounded-t-[12px] border border-b-0 border-rule bg-paper shadow-[0_-18px_40px_-28px_rgba(28,31,37,0.35)]">
+          <tile.Scene beat={beat} />
         </div>
       </div>
+    </article>
+  );
+}
+
+/** Every part of radiona at once, each tile showing its part working. */
+export function FeatureTour() {
+  return (
+    <div className="grid gap-4 lg:grid-cols-12 lg:gap-5">
+      {TILES.map((tile) => (
+        <SceneTile key={tile.id} tile={tile} />
+      ))}
+      <article
+        aria-labelledby="tile-more"
+        className="flex flex-col rounded-[18px] border border-rule bg-night p-6 text-paper sm:p-7 lg:col-span-5"
+      >
+        <h3
+          id="tile-more"
+          className="font-display text-[21px] font-semibold leading-snug tracking-[-0.015em]"
+        >
+          And the parts you’ll use every day
+        </h3>
+        <ul className="mt-6 flex flex-col gap-4 text-[15px] leading-snug text-[#C9CDD4]">
+          {MORE.map(({ Icon, text }) => (
+            <li key={text} className="flex items-start gap-3">
+              <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-white/10 text-white">
+                <Icon className="size-3.5" aria-hidden />
+              </span>
+              <span className="pt-1">{text}</span>
+            </li>
+          ))}
+        </ul>
+        <a
+          href="/docs"
+          className="mt-auto pt-8 text-[14.5px] font-medium text-white underline-offset-4 hover:underline"
+        >
+          Read how it all works in the docs
+        </a>
+      </article>
     </div>
   );
 }

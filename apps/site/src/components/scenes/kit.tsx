@@ -3,19 +3,16 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { cn } from '@/lib';
 
-/**
- * Milliseconds into a looping scene. Ticks only while the scene is on screen;
- * for reduced motion it holds at `still`, the one frame that tells the story.
- */
-export function useSceneTime(
-  period: number,
-  still: number,
-): [number, React.RefObject<HTMLDivElement | null>] {
-  const root = useRef<HTMLDivElement>(null);
-  const [t, setT] = useState(0);
-  const [reduced, setReduced] = useState(false);
-  const [visible, setVisible] = useState(true);
+export interface Beat {
+  /** What happens, in a few words, shown beside the scene. */
+  text: string;
+  /** The stretch of the scene's timeline this step plays, in ms. */
+  from: number;
+  to: number;
+}
 
+export function useReducedMotion(): boolean {
+  const [reduced, setReduced] = useState(false);
   useEffect(() => {
     const query = window.matchMedia('(prefers-reduced-motion: reduce)');
     setReduced(query.matches);
@@ -23,27 +20,40 @@ export function useSceneTime(
     query.addEventListener('change', update);
     return () => query.removeEventListener('change', update);
   }, []);
+  return reduced;
+}
 
+/**
+ * The scene's clock, steered by which step is current. Entering a step plays
+ * it once at natural speed, then holds on its last frame; going back replays
+ * from that step's start. Reduced motion jumps straight to the end of a step.
+ */
+export function useBeatTime(beats: Beat[], beat: number): number {
+  const reduced = useReducedMotion();
+  const [t, setT] = useState(beats[0]?.from ?? 0);
   useEffect(() => {
-    const el = root.current;
-    if (!el) return;
-    const observer = new IntersectionObserver(([entry]) =>
-      setVisible(entry?.isIntersecting ?? true),
-    );
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, []);
-
-  useEffect(() => {
-    if (reduced || !visible) return;
-    const started = performance.now() - t;
-    const id = window.setInterval(() => setT((performance.now() - started) % period), 80);
-    return () => window.clearInterval(id);
-    // Resume from where it paused, not from the start.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [reduced, visible, period]);
-
-  return [reduced ? still : t, root];
+    const step = beats[Math.max(0, Math.min(beat, beats.length - 1))];
+    if (!step) return;
+    if (reduced) {
+      setT(step.to);
+      return;
+    }
+    const started = performance.now();
+    let frame = 0;
+    let last = 0;
+    const tick = (now: number) => {
+      const next = Math.min(step.to, step.from + (now - started));
+      // About 30 frames a second is plenty for these scenes.
+      if (now - last > 32 || next === step.to) {
+        setT(next);
+        last = now;
+      }
+      if (next < step.to) frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [beats, beat, reduced]);
+  return t;
 }
 
 /** Characters of `text` typed between `from` and `to` ms. */
@@ -158,32 +168,77 @@ export function Pointer({
   );
 }
 
-/** A scene's frame: a title bar and a positioned stage for pointers. */
-export function SceneFrame({
-  title,
+const PEOPLE = [
+  ['A', 'bg-ana text-night'],
+  ['M', 'bg-marko text-white'],
+  ['I', 'bg-client text-white'],
+] as const;
+
+/** The same window as the hero: radiona's bar, where you are, who is here. */
+export function AppWindow({
+  crumb,
   stageRef,
-  rootRef,
-  caption,
   children,
 }: {
-  title: string;
+  crumb: string;
   stageRef?: React.Ref<HTMLDivElement>;
-  rootRef?: React.Ref<HTMLDivElement>;
-  /** What is happening right now, in words, for screen readers and skimmers. */
-  caption: string;
   children: React.ReactNode;
 }) {
   return (
-    <div ref={rootRef} className="flex h-full flex-col">
-      <div className="flex items-center justify-between gap-3 border-b border-rule-soft px-5 py-3 text-[13px] text-graphite-faint">
-        <span className="truncate">{title}</span>
+    <div className="flex h-full flex-col">
+      <div className="flex items-center gap-3 border-b border-rule-soft px-4 py-2.5 text-[13px]">
+        <span className="flex shrink-0 items-center gap-1.5 font-medium">
+          <span className="size-2 rotate-45 rounded-[1px] bg-indigo" aria-hidden />
+          radiona
+        </span>
+        <span className="truncate text-graphite-faint">{crumb}</span>
+        <span className="ml-auto flex shrink-0 -space-x-1.5" aria-hidden>
+          {PEOPLE.map(([initial, tone]) => (
+            <span
+              key={initial}
+              className={cn(
+                'grid size-6 place-items-center rounded-full text-[11px] font-semibold ring-2 ring-paper',
+                tone,
+              )}
+            >
+              {initial}
+            </span>
+          ))}
+        </span>
       </div>
       <div ref={stageRef} className="relative flex-1 overflow-hidden">
         {children}
       </div>
-      <p className="border-t border-rule-soft px-5 py-2.5 text-[13px] text-graphite-soft">
-        {caption}
-      </p>
+    </div>
+  );
+}
+
+/** A small left rail of documents, as in the app. */
+export function DocRail({
+  items,
+  active,
+}: {
+  items: { title: string; depth?: number }[];
+  active: string;
+}) {
+  return (
+    <div className="hidden w-44 shrink-0 border-r border-rule-soft bg-plaster/60 px-2 py-3 md:block">
+      <p className="px-2 pb-1.5 text-[12px] text-graphite-faint">Documents</p>
+      <ul className="flex flex-col gap-px text-[13px]">
+        {items.map((item) => (
+          <li
+            key={item.title}
+            className={cn(
+              'truncate rounded-md px-2 py-[5px]',
+              item.title === active &&
+                'bg-paper font-medium shadow-[0_0_0_1px_theme(colors.rule.soft)]',
+            )}
+            style={{ paddingLeft: 8 + (item.depth ?? 0) * 14 }}
+          >
+            {item.title}
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

@@ -2,7 +2,7 @@
 
 import { ChevronRight, FileText, Image as ImageIcon, Search, Upload, X } from 'lucide-react';
 import { cn } from '@/lib';
-import { Pointer, SceneFrame, typed, useAnchors, useSceneTime } from './kit';
+import { AppWindow, type Beat, Pointer, typed, useAnchors, useBeatTime } from './kit';
 
 const TREE = [
   { id: 'brief', title: 'Project brief', depth: 0 },
@@ -12,9 +12,15 @@ const TREE = [
   { id: 'notes', title: 'Meeting notes', depth: 0 },
 ];
 
+export const FILES_BEATS: Beat[] = [
+  { text: 'Filter by title', from: 0, to: 2600 },
+  { text: 'Drop a .md file onto a folder', from: 2600, to: 6300 },
+  { text: 'Open an image in place', from: 6300, to: 9800 },
+];
+
 /** Filter as you type, drop a Markdown file onto a folder, open an image in place. */
-export function FilesScene() {
-  const [t, root] = useSceneTime(11500, 6400);
+export function FilesScene({ beat }: { beat: number }) {
+  const t = useBeatTime(FILES_BEATS, beat);
   const query = t < 2800 ? typed('logo', t, 300, 1400) : '';
   const dragging = t >= 3200 && t < 5000;
   const over = t >= 4100 && t < 5000;
@@ -40,16 +46,8 @@ export function FilesScene() {
           ? at('brand', 0.6)
           : at('thumb');
 
-  const caption = query
-    ? 'Filter by title: matches stay with the folders they live in.'
-    : t < 5000
-      ? 'Drop a .md file from your computer straight onto a folder…'
-      : !viewer
-        ? '…and it becomes a document inside it.'
-        : 'Images open over the page instead of in a new tab.';
-
   return (
-    <SceneFrame title="Website redesign / Docs" rootRef={root} stageRef={stage} caption={caption}>
+    <AppWindow crumb="Website redesign / Docs" stageRef={stage}>
       <div ref={anchor('stage-top')} className="absolute inset-x-0 top-0 h-px" />
       <div className="flex flex-col gap-3 p-5 sm:p-6">
         <div
@@ -149,6 +147,6 @@ export function FilesScene() {
           ) : null
         }
       />
-    </SceneFrame>
+    </AppWindow>
   );
 }

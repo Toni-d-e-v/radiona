@@ -2,7 +2,7 @@
 
 import { MessageSquare } from 'lucide-react';
 import { cn } from '@/lib';
-import { Pointer, SceneFrame, useAnchors, useSceneTime } from './kit';
+import { AppWindow, type Beat, Pointer, useAnchors, useBeatTime } from './kit';
 
 type Who = 'A' | 'M' | 'I';
 const TONE: Record<Who, string> = {
@@ -11,9 +11,14 @@ const TONE: Record<Who, string> = {
   I: 'bg-client text-white',
 };
 
+export const TASKS_BEATS: Beat[] = [
+  { text: 'Drag a card to Done', from: 0, to: 3700 },
+  { text: 'The client answers on their task', from: 3700, to: 6200 },
+];
+
 /** A card dragged to Done; the client answers on the task they can see. */
-export function TasksScene() {
-  const [t, root] = useSceneTime(10500, 8800);
+export function TasksScene({ beat }: { beat: number }) {
+  const t = useBeatTime(TASKS_BEATS, beat);
   const grabbing = t >= 1500 && t < 3200;
   const done = t >= 3200;
   const reply = t >= 5000;
@@ -53,14 +58,9 @@ export function TasksScene() {
       : t < 3800
         ? at('col-done', 0.5, 0.25)
         : at('col-done', 0.8, 0.9);
-  const caption = !done
-    ? 'Ana drags Mobile layouts to Done.'
-    : !reply
-      ? 'Everyone sees the board change at once.'
-      : 'Ivana can see the one task meant for her, and answers on it from the portal.';
 
   return (
-    <SceneFrame title="Website redesign / Tasks" rootRef={root} stageRef={stage} caption={caption}>
+    <AppWindow crumb="Website redesign / Tasks" stageRef={stage}>
       <div className="grid gap-3 p-5 sm:grid-cols-3 sm:p-6">
         {columns.map((column) => (
           <div
@@ -141,6 +141,6 @@ export function TasksScene() {
           ) : null
         }
       />
-    </SceneFrame>
+    </AppWindow>
   );
 }
