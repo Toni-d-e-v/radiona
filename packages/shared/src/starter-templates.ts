@@ -444,6 +444,42 @@ Hours beyond the monthly amount are billed at the agreed rate and listed on the 
   },
 ];
 
+/** Turns Markdown into a stored document; supplied by whoever has a BlockNote editor. */
+export type MarkdownToDocument = (markdown: string) => Promise<{ content: unknown; text: string }>;
+
+/** A starter as the structure project creation clones; null for an unknown id. */
+export async function starterToStructure(
+  id: string,
+  convert: MarkdownToDocument,
+): Promise<{
+  pages: StarterStructurePage[];
+  tasks: StarterTask[];
+} | null> {
+  const starter = getStarterTemplate(id);
+  if (!starter) return null;
+  const toPage = async (page: StarterPage): Promise<StarterStructurePage> => {
+    const { content, text } = await convert(page.markdown);
+    return {
+      title: page.title,
+      icon: page.icon,
+      visibility: page.visibility,
+      content,
+      contentText: text,
+      children: await Promise.all((page.children ?? []).map(toPage)),
+    };
+  };
+  return { pages: await Promise.all(starter.pages.map(toPage)), tasks: starter.tasks };
+}
+
+export interface StarterStructurePage {
+  title: string;
+  icon: string | null;
+  visibility: StarterPage['visibility'];
+  content: unknown;
+  contentText: string;
+  children: StarterStructurePage[];
+}
+
 export function isStarterTemplateId(id: string): boolean {
   return /^starter-[a-z-]+$/.test(id);
 }

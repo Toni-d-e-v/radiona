@@ -18,3 +18,4 @@ export * from './time';
 export * from './invoices';
 export * from './search';
 export * from './access';
+export * from './demo';

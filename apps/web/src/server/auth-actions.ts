@@ -30,6 +30,7 @@ import type { ActionState } from '@/lib/action-state';
 import { sendEmail } from '@/lib/email';
 import { issueInvitation } from '@/lib/invitations';
 import { rateLimit, rateLimitByIp, resetRateLimit } from '@/lib/rate-limit';
+import { DEMO_ENABLED, isDemoAccount } from '@/lib/demo';
 import { appUrl } from '@/lib/urls';
 
 function firstError(issues: { message: string }[]): string {
@@ -73,7 +74,10 @@ export async function loginAction(_prev: ActionState, formData: FormData): Promi
 
   // Per account as well: the IP comes from a header a client may control.
   const accountKey = `login-account:${parsed.data.email}`;
-  if (!rateLimit(accountKey, 10, 5 * 60_000).ok) {
+  // In the demo, a stranger typing wrong passwords must not lock everyone out of
+  // the shared accounts; the per-IP limit above still applies.
+  const sharedDemoAccount = DEMO_ENABLED && isDemoAccount(parsed.data.email);
+  if (!sharedDemoAccount && !rateLimit(accountKey, 10, 5 * 60_000).ok) {
     return { error: 'Too many attempts for this account. Please wait a few minutes.' };
   }
 

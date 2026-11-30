@@ -9,6 +9,7 @@ import { signIn } from '@/auth';
 import type { ActionState } from '@/lib/action-state';
 import { rateLimit } from '@/lib/rate-limit';
 import { getActor } from '@/lib/session';
+import { DEMO_ENABLED, isDemoAccount } from '@/lib/demo';
 
 const SIGNED_OUT = 'You’re signed out. Sign in and try again.';
 
@@ -54,6 +55,10 @@ export async function changePasswordAction(
   if (!parsed.success) return { error: firstError(parsed.error.issues) };
 
   const user = await getUserById(actor.id);
+  // The demo's accounts are shared by everyone trying it; nobody may lock the others out.
+  if (DEMO_ENABLED && user && isDemoAccount(user.email)) {
+    return { error: 'The demo accounts keep their password, so everyone can sign in.' };
+  }
   if (!user?.passwordHash || !(await verifyPassword(parsed.data.current, user.passwordHash))) {
     return { error: 'Your current password isn’t right.' };
   }
