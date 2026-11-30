@@ -12,7 +12,8 @@ export async function markReadAction(_prev: ActionState, formData: FormData): Pr
   const id = String(formData.get('id'));
   if (!isUuid(id)) return { error: 'That notification no longer exists.' };
   await markNotificationRead(id, actor.id);
-  revalidatePath('/notifications');
+  // The unread count lives in the app shell's layout.
+  revalidatePath('/', 'layout');
   revalidatePath('/portal', 'layout');
   return { ok: true };
 }

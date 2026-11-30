@@ -2,9 +2,11 @@
 
 import { useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Download, Paperclip, Trash2, Upload } from 'lucide-react';
+import * as Ariakit from '@ariakit/react';
+import { Download, Image as ImageIcon, Paperclip, Trash2, Upload } from 'lucide-react';
 import { Badge, Button, Card, EmptyState, Section } from '@/components/ui';
 import { ActionForm } from '@/components/ui/ActionForm';
+import { ImageViewer, VIEWABLE_IMAGES } from '@/components/ui/ImageViewer';
 import { deleteFileAction, setFileVisibilityAction } from '@/server/file-actions';
 
 interface FileItem {
@@ -34,6 +36,10 @@ export function Attachments({
   const inputRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Pictures open in a viewer; everything else downloads.
+  const viewer = Ariakit.useDialogStore();
+  const images = files.filter((file) => VIEWABLE_IMAGES.includes(file.mimeType));
+  const [shown, setShown] = useState(0);
 
   async function onChange(event: React.ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
@@ -95,19 +101,40 @@ export function Attachments({
           <ul className="divide-y divide-line">
             {files.map((file) => (
               <li key={file.id} className="flex flex-wrap items-center justify-end gap-x-2 pr-3">
-                <a
-                  href={`/api/files/${file.id}`}
-                  className="flex min-w-0 flex-1 basis-56 items-center justify-between gap-3 px-4 py-2.5 text-ui transition-colors hover:bg-surface-sunken"
-                >
-                  <span className="flex min-w-0 items-center gap-2">
-                    <Download className="size-3.5 shrink-0 text-ink-subtle" />
-                    <span className="truncate text-ink">{file.filename}</span>
-                  </span>
-                  <span className="flex shrink-0 items-center gap-3 tabular text-meta text-ink-muted">
-                    {file.clientVisible ? <Badge tone="accent">Shared</Badge> : null}
-                    {humanSize(file.sizeBytes)}
-                  </span>
-                </a>
+                {images.includes(file) ? (
+                  <button
+                    type="button"
+                    aria-label={`View ${file.filename}`}
+                    onClick={() => {
+                      setShown(images.indexOf(file));
+                      viewer.show();
+                    }}
+                    className="flex min-w-0 flex-1 basis-56 items-center justify-between gap-3 px-4 py-2.5 text-ui transition-colors hover:bg-surface-sunken text-left"
+                  >
+                    <span className="flex min-w-0 items-center gap-2">
+                      <ImageIcon className="size-3.5 shrink-0 text-ink-subtle" />
+                      <span className="truncate text-ink">{file.filename}</span>
+                    </span>
+                    <span className="flex shrink-0 items-center gap-3 tabular text-meta text-ink-muted">
+                      {file.clientVisible ? <Badge tone="accent">Shared</Badge> : null}
+                      {humanSize(file.sizeBytes)}
+                    </span>
+                  </button>
+                ) : (
+                  <a
+                    href={`/api/files/${file.id}`}
+                    className="flex min-w-0 flex-1 basis-56 items-center justify-between gap-3 px-4 py-2.5 text-ui transition-colors hover:bg-surface-sunken"
+                  >
+                    <span className="flex min-w-0 items-center gap-2">
+                      <Download className="size-3.5 shrink-0 text-ink-subtle" />
+                      <span className="truncate text-ink">{file.filename}</span>
+                    </span>
+                    <span className="flex shrink-0 items-center gap-3 tabular text-meta text-ink-muted">
+                      {file.clientVisible ? <Badge tone="accent">Shared</Badge> : null}
+                      {humanSize(file.sizeBytes)}
+                    </span>
+                  </a>
+                )}
                 {canUpload ? (
                   <>
                     <ActionForm action={setFileVisibilityAction}>
@@ -157,6 +184,7 @@ export function Attachments({
         </Card>
       )}
       {error ? <p className="text-xs text-danger">{error}</p> : null}
+      <ImageViewer dialog={viewer} images={images} index={shown} onIndex={setShown} />
     </Section>
   );
 }

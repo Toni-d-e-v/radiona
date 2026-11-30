@@ -1,10 +1,10 @@
-import Link from 'next/link';
 import { Bell } from 'lucide-react';
 import type { NotificationRow } from '@radiona/db';
 import { markAllReadAction, markReadAction } from '@/server/notification-actions';
 import { AppPage, Button, Card, EmptyState, PageHeader, RelativeDate } from '@/components/ui';
 import { cn } from '@/lib/cn';
 import { ActionForm } from '@/components/ui/ActionForm';
+import { NotificationLink } from './NotificationLink';
 
 export function NotificationList({ items, title }: { items: NotificationRow[]; title: string }) {
   const unread = items.filter((n) => !n.readAt).length;
@@ -50,13 +50,9 @@ export function NotificationList({ items, title }: { items: NotificationRow[]; t
                 <div className="min-w-0">
                   <p className="text-ui font-medium text-ink">
                     {item.link ? (
-                      // The whole row opens it; Mark read sits above the link.
-                      <Link
-                        href={item.link}
-                        className="after:absolute after:inset-0 hover:underline"
-                      >
+                      <NotificationLink id={item.id} href={item.link} unread={!item.readAt}>
                         {item.title}
-                      </Link>
+                      </NotificationLink>
                     ) : (
                       item.title
                     )}
