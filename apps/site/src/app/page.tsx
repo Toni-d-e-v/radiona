@@ -1,76 +1,10 @@
-import { CopyCommand } from '@/components/CopyCommand';
+import { Everything } from '@/components/Everything';
 import { FeatureTour } from '@/components/FeatureTour';
+import { SelfHost } from '@/components/SelfHost';
+import { VisibilityLadder } from '@/components/VisibilityLadder';
 import { LiveWorkspace } from '@/components/LiveWorkspace';
 import { GitHubMark, SiteFooter, SiteHeader } from '@/components/SiteChrome';
-import { GITHUB_URL, LICENSE_URL, SELF_HOST_GUIDE } from '@/lib';
-
-const LADDER = [
-  { name: 'Private', who: 'Only the person who wrote it.', tone: 'bg-graphite' },
-  {
-    name: 'Internal',
-    who: 'Everyone on your team working on the project.',
-    tone: 'bg-graphite-faint',
-  },
-  { name: 'Client', who: 'Your team, plus the client in their portal.', tone: 'bg-marko' },
-  {
-    name: 'Public',
-    who: 'Anyone with the link. Add a password or an expiry date if you like.',
-    tone: 'bg-indigo',
-  },
-];
-
-const EVERYTHING: { group: string; items: string[] }[] = [
-  {
-    group: 'Documents',
-    items: [
-      'Real-time editing with everyone’s cursor',
-      'Pages inside pages, arranged by drag and drop',
-      'Markdown paste, import (.md, .mdx, .txt) and export',
-      'Code blocks with syntax highlighting',
-      'Images, comments with images, and @mentions',
-      'Search across documents, tasks and comments',
-    ],
-  },
-  {
-    group: 'Clients',
-    items: [
-      'Client records with contacts, address and tax ID',
-      'Invite clients by email to their own portal',
-      'Per item visibility, enforced on the server',
-      'Public pages with password and expiry',
-      'Your logo, your color, your domain',
-    ],
-  },
-  {
-    group: 'Tasks and projects',
-    items: [
-      'Board and list views, assignees, priorities, due dates',
-      'My work: your tasks across every project',
-      'Project templates with their documents and tasks',
-      'Activity log and an inbox for mentions and replies',
-    ],
-  },
-  {
-    group: 'Time and invoices',
-    items: [
-      'Timer or typed hours, like 1:30 or 1.5',
-      'Default and per-project hourly rates',
-      'Invoices from tracked time, fixed hours or your own lines',
-      'Drafts you can edit, tax, payment terms, numbering',
-      'PDF invoices with your details and logo',
-    ],
-  },
-  {
-    group: 'Running it',
-    items: [
-      'One Docker Compose file',
-      'PostgreSQL 16, your disk or any S3-compatible bucket',
-      'Email through your own SMTP server',
-      'Owner, admin and member roles, titles per project',
-      'AGPL-3.0, no account with us, nothing reports back',
-    ],
-  },
-];
+import { GITHUB_URL } from '@/lib';
 
 const QUESTIONS = [
   {
@@ -158,86 +92,33 @@ export default function LandingPage() {
 
         {/* Visibility ladder */}
         <section id="visibility" className="scroll-mt-20 border-t border-rule bg-paper">
-          <div className="mx-auto grid max-w-page gap-12 px-5 py-24 sm:px-8 lg:grid-cols-[1fr_1.3fr] lg:gap-20">
-            <div>
-              <h2 className="font-display text-[clamp(2rem,4vw,3rem)] font-semibold leading-[1.02] tracking-[-0.03em]">
-                Four steps from private to public.
-              </h2>
-              <p className="mt-5 max-w-[30rem] text-[17px] leading-relaxed text-graphite-soft">
-                Everything you make starts with your team. Move it one step at a time when the
-                client should see it, or when the whole world should.
-              </p>
+          <div className="mx-auto max-w-page px-5 py-24 sm:px-8">
+            <h2 className="max-w-[34rem] font-display text-[clamp(2rem,4vw,3rem)] font-semibold leading-[1.02] tracking-[-0.03em]">
+              Four steps from private to public.
+            </h2>
+            <p className="mt-4 max-w-[38rem] text-[17px] leading-relaxed text-graphite-soft">
+              Everything you make starts with your team. Move it one step at a time when the client
+              should see it, or when the whole world should.
+            </p>
+            <div className="mt-14">
+              <VisibilityLadder />
             </div>
-            <ol className="relative flex flex-col">
-              {LADDER.map((step, index) => (
-                <li key={step.name} className="relative flex gap-5 pb-9 last:pb-0">
-                  {index < LADDER.length - 1 ? (
-                    <span
-                      aria-hidden
-                      className="absolute left-[11px] top-7 h-[calc(100%-1.25rem)] w-px bg-rule"
-                    />
-                  ) : null}
-                  <span
-                    className={`relative mt-1 grid size-[23px] shrink-0 place-items-center rounded-full text-[12px] font-semibold text-white ${step.tone}`}
-                  >
-                    {index + 1}
-                  </span>
-                  <div>
-                    <p className="font-display text-[22px] font-semibold tracking-[-0.015em]">
-                      {step.name}
-                    </p>
-                    <p className="mt-1 text-[16px] leading-relaxed text-graphite-soft">
-                      {step.who}
-                    </p>
-                  </div>
-                </li>
-              ))}
-            </ol>
           </div>
         </section>
 
         {/* Self-host */}
         <section id="self-host" className="scroll-mt-20 border-t border-rule bg-plaster">
-          <div className="mx-auto grid max-w-page items-start gap-12 px-5 py-24 sm:px-8 lg:grid-cols-[1fr_1.2fr] lg:gap-20">
-            <div>
-              <h2 className="font-display text-[clamp(2rem,4vw,3rem)] font-semibold leading-[1.02] tracking-[-0.03em]">
-                Free for every agency. Yours to run.
-              </h2>
-              <p className="mt-5 max-w-[32rem] text-[17px] leading-relaxed text-graphite-soft">
-                No sign-up, no per-seat price, no trial that ends. Any machine with Docker and about
-                2 GB of memory will do. Your clients, documents and invoices never leave it.
-              </p>
-              <ul className="mt-7 flex max-w-[32rem] flex-col gap-2.5 text-[15.5px]">
-                <li>Next.js app and a live-editing server, in one compose file</li>
-                <li>PostgreSQL 16 for everything you write</li>
-                <li>Uploads on disk, or MinIO, R2, S3</li>
-                <li>Your SMTP for invites and notifications</li>
-              </ul>
-              <div className="mt-8 flex flex-wrap gap-x-6 gap-y-2 text-[15px]">
-                <a
-                  href={SELF_HOST_GUIDE}
-                  className="font-medium text-indigo underline-offset-4 hover:underline"
-                >
-                  Read the self-hosting guide
-                </a>
-                <a
-                  href={LICENSE_URL}
-                  className="text-graphite-soft underline-offset-4 hover:text-graphite hover:underline"
-                >
-                  AGPL-3.0 license
-                </a>
-              </div>
+          <div className="mx-auto max-w-page px-5 py-24 sm:px-8">
+            <h2 className="max-w-[34rem] font-display text-[clamp(2rem,4vw,3rem)] font-semibold leading-[1.02] tracking-[-0.03em]">
+              Free for every agency. Yours to run.
+            </h2>
+            <p className="mt-4 max-w-[38rem] text-[17px] leading-relaxed text-graphite-soft">
+              Three commands on any machine with Docker and about 2 GB of memory. Your clients,
+              documents and invoices never leave it.
+            </p>
+            <div className="mt-14">
+              <SelfHost />
             </div>
-            <CopyCommand
-              lines={[
-                { text: `git clone ${GITHUB_URL}.git`, note: 'get the code' },
-                {
-                  text: 'cd radiona && cp .env.example .env',
-                  note: 'set your domain and secrets in .env',
-                },
-                { text: 'docker compose -f docker/docker-compose.yml up -d', note: 'start it' },
-              ]}
-            />
           </div>
         </section>
 
@@ -247,19 +128,8 @@ export default function LandingPage() {
             <h2 className="max-w-[34rem] font-display text-[clamp(2rem,4vw,3rem)] font-semibold leading-[1.02] tracking-[-0.03em]">
               Everything in the box.
             </h2>
-            <div className="mt-12 grid gap-x-12 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
-              {EVERYTHING.map((section) => (
-                <div key={section.group}>
-                  <h3 className="border-b border-rule pb-2 font-display text-[18px] font-semibold">
-                    {section.group}
-                  </h3>
-                  <ul className="mt-3 flex flex-col gap-2 text-[15px] leading-snug text-graphite-soft">
-                    {section.items.map((item) => (
-                      <li key={item}>{item}</li>
-                    ))}
-                  </ul>
-                </div>
-              ))}
+            <div className="mt-12">
+              <Everything />
             </div>
           </div>
         </section>
