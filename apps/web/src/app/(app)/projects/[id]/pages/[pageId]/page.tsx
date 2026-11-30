@@ -82,6 +82,7 @@ export default async function PageEditorPage({
         <div className="mt-6">
           <PageEditorLoader
             pageId={page.id}
+            title={page.title}
             canWrite={canWrite}
             initialToken={collabToken}
             userName={user?.name ?? 'Anonymous'}

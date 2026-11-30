@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { CheckSquare, Clock, FileText, Users } from 'lucide-react';
+import { CheckSquare, Clock, FileText, MoreHorizontal, Trash2, Users } from 'lucide-react';
 import {
   getOrganizationById,
   listPagesForProject,
@@ -12,13 +12,17 @@ import { canAccess } from '@radiona/shared';
 import { isOwnerAdmin } from '@/lib/guards';
 import { requireProject } from '@/lib/project-access';
 import { EditProjectButton } from '@/components/workspace/forms';
+import { deleteProjectAction } from '@/server/workspace-actions';
 import { SaveTemplateButton } from '@/components/templates/forms';
 import {
+  ActionMenuItem,
   AppPage,
   Avatar,
   Badge,
+  Button,
   Card,
   DurationText,
+  Menu,
   Metric,
   PageHeader,
   RelativeDate,
@@ -114,6 +118,30 @@ export default async function ProjectOverviewPage({ params }: { params: Promise<
               />
             ) : null}
             {isOwnerAdmin(actor) ? <SaveTemplateButton projectId={project.id} /> : null}
+            {isOwnerAdmin(actor) ? (
+              <Menu
+                trigger={
+                  <Button type="button" variant="ghost" aria-label="More project actions">
+                    <MoreHorizontal />
+                  </Button>
+                }
+              >
+                <ActionMenuItem
+                  action={deleteProjectAction}
+                  fields={{ projectId: project.id }}
+                  className="text-danger"
+                  confirm={{
+                    title: `Delete ${project.name}?`,
+                    body: 'Its documents, tasks, comments, files and tracked time are removed for good. Invoices stay. To keep everything but hide it, set the status to Archived instead.',
+                    confirmLabel: 'Delete project',
+                    typeToConfirm: project.name,
+                  }}
+                >
+                  <Trash2 />
+                  Delete project
+                </ActionMenuItem>
+              </Menu>
+            ) : null}
           </>
         }
       />

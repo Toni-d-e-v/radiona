@@ -43,6 +43,7 @@ export function PreloadEditor() {
 
 export function PageEditorLoader(props: {
   pageId: string;
+  title: string;
   canWrite: boolean;
   userName: string;
   initialToken: string;

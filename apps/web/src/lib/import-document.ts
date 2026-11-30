@@ -1,6 +1,6 @@
 import 'server-only';
 import { ServerBlockNoteEditor } from '@blocknote/server-util';
-import { prepareImport } from './import-text';
+import { literalMarkdown, prepareImport } from './import-text';
 
 const editor = ServerBlockNoteEditor.create();
 
@@ -61,21 +61,4 @@ export async function importDocument(fileName: string, raw: string): Promise<Imp
   }
 
   return { title, content, text: plainText(content) };
-}
-
-/**
- * Plain text as Markdown that reads back literally: its asterisks and hashes are
- * not formatting, blank lines split paragraphs, and single line breaks stay.
- */
-function literalMarkdown(text: string): string {
-  return text
-    .split(/\n{2,}/)
-    .map((paragraph) =>
-      paragraph
-        .split('\n')
-        .map((line) => line.trimEnd().replace(/([\\`*_{}[\]()#+\-.!|<>~])/g, '\\$1'))
-        // A Markdown hard break (`\\`) would come back with a stray leading space.
-        .join('<br>'),
-    )
-    .join('\n\n');
 }

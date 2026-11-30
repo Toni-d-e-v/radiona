@@ -123,5 +123,7 @@ const ACTIVITY_ENTITIES: Record<string, string> = {
 /** "created a task", "uploaded a file" — an activity row as a sentence. */
 export function activityText(action: string, entityType: string): string {
   if (entityType === 'member' && action === 'added') return 'added someone to the team';
+  // Says which project, since the project itself is gone.
+  if (action.startsWith('deleted project')) return action;
   return `${action} ${ACTIVITY_ENTITIES[entityType] ?? entityType}`;
 }

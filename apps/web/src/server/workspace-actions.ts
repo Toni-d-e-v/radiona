@@ -12,6 +12,7 @@ import {
   getClientById,
   getInvitationById,
   getMembershipRole,
+  deleteProject,
   getProjectById,
   getUserByEmail,
   getUserById,
@@ -38,6 +39,7 @@ import type { ActionState } from '@/lib/action-state';
 import { issueClientInvitation, issueInvitation } from '@/lib/invitations';
 import { notifyUser } from '@/lib/notify';
 import { getActor } from '@/lib/session';
+import { getStorage } from '@/lib/storage';
 
 const SIGNED_OUT = 'You’re signed out. Sign in and try again.';
 
@@ -210,6 +212,36 @@ export async function updateProjectAction(
   });
   revalidatePath(`/projects/${projectId}`, 'layout');
   return { ok: true, message: 'Project saved.' };
+}
+
+/** Permanently remove a project and its documents, tasks, files and time. */
+export async function deleteProjectAction(
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const actor = await getActor();
+  if (!actor) return { error: SIGNED_OUT };
+  const projectId = String(formData.get('projectId'));
+  if (!(await canUserAccessProject(actor.id, projectId, 'delete'))) {
+    return { error: 'Only owners and admins can delete a project.' };
+  }
+  const project = await getProjectById(projectId);
+  if (!project) return { error: 'Project not found.' };
+
+  const result = await deleteProject(project.id);
+  if (!result) return { error: 'Project not found.' };
+  // The rows are gone; the files are only clutter now, so a failure here is not the user's problem.
+  const storage = getStorage();
+  await Promise.all(result.storageKeys.map((key) => storage.delete(key).catch(() => undefined)));
+  await recordActivity({
+    orgId: actor.orgId,
+    actorId: actor.id,
+    action: `deleted project “${project.name}”`,
+    entityType: 'client',
+    entityId: project.clientId,
+  });
+  revalidatePath('/', 'layout');
+  redirect(`/clients/${project.clientId}`);
 }
 
 /** True when changing this person would leave the project without a lead. */

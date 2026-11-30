@@ -1,7 +1,7 @@
 import { and, desc, eq, isNull } from 'drizzle-orm';
 import { isUuid, type Actor, type MemberRole } from '@radiona/shared';
 import { db } from '../client';
-import { clients, projectMembers, projects } from '../schema';
+import { attachments, clients, projectMembers, projects } from '../schema';
 
 export type ProjectRow = typeof projects.$inferSelect;
 
@@ -163,4 +163,24 @@ export async function updateProject(
       updatedAt: new Date(),
     })
     .where(eq(projects.id, id));
+}
+
+/**
+ * Remove a project and everything in it: documents, tasks, comments, files and
+ * time. Invoices stay, as records. Returns the stored files' keys so the caller
+ * can remove them from storage too.
+ */
+export async function deleteProject(id: string): Promise<{ storageKeys: string[] } | null> {
+  return db.transaction(async (tx) => {
+    const files = await tx
+      .select({ key: attachments.storageKey })
+      .from(attachments)
+      .where(eq(attachments.projectId, id));
+    const removed = await tx
+      .delete(projects)
+      .where(eq(projects.id, id))
+      .returning({ id: projects.id });
+    if (removed.length === 0) return null;
+    return { storageKeys: files.map((file) => file.key) };
+  });
 }

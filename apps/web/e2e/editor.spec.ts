@@ -124,3 +124,29 @@ test('a Markdown file imports as a new document', async () => {
   await expect(code).toHaveAttribute('data-language', 'ts');
   await expect(code).toContainText('const ready = true;');
 });
+
+test('a document imports a file in place and exports Markdown', async () => {
+  await newDocument();
+  await page.getByLabel('File to import into this document').setInputFiles({
+    name: 'Notes.md',
+    mimeType: 'text/markdown',
+    buffer: Buffer.from('# Kickoff\n\n- Scope\n- Budget\n\n```sql\nselect 1;\n```\n'),
+  });
+  const editor = page.locator('.bn-editor');
+  await expect(editor.locator('[data-content-type="bulletListItem"]')).toHaveCount(2);
+  await expect(editor.locator('[data-content-type="codeBlock"]')).toContainText('select 1;');
+  // An untitled document takes the file's own heading as its title.
+  await expect(page.getByLabel('Page title')).toHaveValue('Kickoff');
+
+  await page.getByRole('button', { name: 'Export' }).click();
+  const [file] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('menuitem', { name: 'Markdown (.md)' }).click(),
+  ]);
+  expect(file.suggestedFilename()).toBe('kickoff.md');
+  const stream = await file.createReadStream();
+  let text = '';
+  for await (const chunk of stream) text += String(chunk);
+  expect(text).toMatch(/[*-] Scope/);
+  expect(text).toContain('```sql');
+});

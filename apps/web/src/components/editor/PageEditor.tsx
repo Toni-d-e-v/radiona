@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import * as Y from 'yjs';
 import { HocuspocusProvider } from '@hocuspocus/provider';
 import { useCreateBlockNote } from '@blocknote/react';
@@ -8,7 +9,11 @@ import { BlockNoteView } from '@blocknote/ariakit';
 import { BlockNoteSchema } from '@blocknote/core';
 import { CollaborationExtension } from '@blocknote/core/yjs';
 import { COLLAB_FRAGMENT, pageRoom } from '@radiona/shared';
+import { renamePageAction } from '@/server/page-actions';
+import { formDataOf } from '@/lib/use-action';
+import { literalMarkdown, prepareImport } from '@/lib/import-text';
 import { codeBlock } from './code-highlight';
+import { DocumentTools, type DocumentIO } from './DocumentTools';
 import {
   cleanNotionCode,
   hasFencedCode,
@@ -64,17 +69,21 @@ interface Session {
  */
 export function PageEditor({
   pageId,
+  title,
   canWrite,
   userName,
   initialToken,
 }: {
   pageId: string;
+  /** For export file names, and replaced on import while still "Untitled". */
+  title: string;
   canWrite: boolean;
   userName: string;
   /** Signed by the server with the page; used once, then refreshed per reconnect. */
   initialToken: string;
 }) {
   const [session, setSession] = useState<Session | null>(null);
+  const [io, setIo] = useState<DocumentIO | null>(null);
   const [synced, setSynced] = useState(false);
   const [status, setStatus] = useState<Status>('connecting');
 
@@ -130,23 +139,30 @@ export function PageEditor({
 
   return (
     <div>
-      <p
-        role="status"
-        data-editor-status={status}
-        className={
-          status === 'offline' || status === 'denied'
-            ? 'mb-2 text-meta text-danger'
-            : 'mb-2 text-meta text-ink-subtle'
-        }
-      >
-        {STATUS_TEXT[status]}
-      </p>
+      <div className="mb-2 flex min-h-8 flex-wrap items-center justify-between gap-2">
+        <p
+          role="status"
+          data-editor-status={status}
+          className={
+            status === 'offline' || status === 'denied'
+              ? 'text-meta text-danger'
+              : 'text-meta text-ink-subtle'
+          }
+        >
+          {STATUS_TEXT[status]}
+        </p>
+        {io ? (
+          <DocumentTools io={io} title={title} canWrite={canWrite && status !== 'denied'} />
+        ) : null}
+      </div>
       {session && synced ? (
         <ConnectedEditor
           pageId={pageId}
           session={session}
           editable={canWrite && status !== 'denied'}
           userName={userName}
+          title={title}
+          onIO={setIo}
         />
       ) : null}
     </div>
@@ -199,12 +215,17 @@ function ConnectedEditor({
   session,
   editable,
   userName,
+  title,
+  onIO,
 }: {
   pageId: string;
   session: Session;
   editable: boolean;
   userName: string;
+  title: string;
+  onIO: (io: DocumentIO | null) => void;
 }) {
+  const router = useRouter();
   const editor = useCreateBlockNote(
     {
       schema,
@@ -242,6 +263,63 @@ function ConnectedEditor({
     },
     [session, pageId],
   );
+
+  useEffect(() => {
+    const inline = (content: unknown): string =>
+      Array.isArray(content)
+        ? content
+            .map((node: unknown) =>
+              node && typeof node === 'object' && 'text' in node && typeof node.text === 'string'
+                ? node.text
+                : '',
+            )
+            .join('')
+        : '';
+
+    onIO({
+      toMarkdown: () => editor.blocksToMarkdownLossy(editor.document),
+      toHtml: () => Promise.resolve(editor.blocksToHTMLLossy(editor.document)),
+      importFile: async (file) => {
+        const prepared = prepareImport(file.name, await file.text());
+        let blocks = await editor.tryParseMarkdownToBlocks(
+          prepared.kind === 'markdown' ? prepared.body : literalMarkdown(prepared.body),
+        );
+        const untitled = !title.trim() || title === 'Untitled';
+        let newTitle = untitled ? prepared.title : null;
+        // A file that opens with its own title names an untitled document.
+        const first = blocks[0];
+        if (untitled && first?.type === 'heading' && first.props.level === 1) {
+          const heading = inline(first.content).trim();
+          if (heading && first.children.length === 0) {
+            newTitle = heading.slice(0, 200);
+            blocks = blocks.slice(1);
+          }
+        }
+        if (blocks.length === 0 && !newTitle) throw new Error('That file is empty.');
+
+        const doc = editor.document;
+        const only = doc[0];
+        const empty =
+          doc.length === 1 &&
+          only?.type === 'paragraph' &&
+          inline(only.content) === '' &&
+          only.children.length === 0;
+        if (blocks.length > 0) {
+          if (empty) editor.replaceBlocks(doc, blocks);
+          else {
+            const last = doc[doc.length - 1];
+            if (last) editor.insertBlocks(blocks, last, 'after');
+          }
+        }
+        if (newTitle) {
+          const result = await renamePageAction({}, formDataOf({ pageId, title: newTitle }));
+          if (result.ok) router.refresh();
+        }
+        return empty ? `Imported ${file.name}.` : `Added ${file.name} at the end.`;
+      },
+    });
+    return () => onIO(null);
+  }, [editor, onIO, pageId, router, title]);
 
   const theme = useAppTheme();
   return (

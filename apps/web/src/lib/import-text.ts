@@ -59,3 +59,20 @@ export function prepareImport(fileName: string, raw: string): PreparedImport {
     body: markdown ? cleanNotionCode(text) : text,
   };
 }
+
+/**
+ * Plain text as Markdown that reads back literally: its asterisks and hashes are
+ * not formatting, blank lines split paragraphs, and single line breaks stay.
+ */
+export function literalMarkdown(text: string): string {
+  return text
+    .split(/\n{2,}/)
+    .map((paragraph) =>
+      paragraph
+        .split('\n')
+        .map((line) => line.trimEnd().replace(/([\\`*_{}[\]()#+\-.!|<>~])/g, '\\$1'))
+        // A Markdown hard break (`\\`) would come back with a stray leading space.
+        .join('<br>'),
+    )
+    .join('\n\n');
+}
