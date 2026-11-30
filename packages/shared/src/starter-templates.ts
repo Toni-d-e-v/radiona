@@ -48,11 +48,11 @@ const MEETING_NOTES: StarterPage = {
 
 ### Agenda
 
--
+- …
 
 ### Decisions
 
--
+- …
 
 ### Next steps
 
@@ -73,7 +73,7 @@ export const STARTER_TEMPLATES: StarterTemplate[] = [
 
 What should the new site achieve? Pick two or three that can be measured.
 
--
+- …
 
 ## Audience
 
@@ -87,7 +87,7 @@ Who visits, and what do they come to do?
 
 ## Out of scope
 
--
+- …
 
 ## Timeline
 
@@ -216,8 +216,8 @@ Brands you admire, inside or outside your industry, and why.
 
 ## Directions to explore
 
-1.
-2.
+1. …
+2. …
 3.`,
       },
       {
@@ -371,7 +371,7 @@ Hours beyond the monthly amount are billed at the agreed rate and listed on the 
 
 ## Done this month
 
--
+- …
 
 ## Hours
 
