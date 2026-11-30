@@ -1,4 +1,5 @@
 import { GITHUB_URL, SELF_HOST_GUIDE } from '@/lib';
+import { COPY, type Copy } from '@/copy';
 
 export function GitHubMark({ className }: { className?: string }) {
   return (
@@ -21,7 +22,9 @@ function Logo() {
 }
 
 /** The bar at the top of every page of the site. */
-export function SiteHeader() {
+export function SiteHeader({ copy = COPY.en }: { copy?: Copy }) {
+  // Section links stay on the page in the reader's language.
+  const base = copy.lang === 'hr' ? '/hr' : '';
   return (
     <header className="sticky top-0 z-40 border-b border-rule/70 bg-plaster/85 backdrop-blur">
       <nav
@@ -30,19 +33,26 @@ export function SiteHeader() {
       >
         <Logo />
         <span className="ml-auto hidden gap-6 text-[14.5px] text-graphite-soft md:flex">
-          <a href="/#tour" className="hover:text-graphite">
-            Features
+          <a href={`${base}/#tour`} className="hover:text-graphite">
+            {copy.nav.features}
           </a>
-          <a href="/#visibility" className="hover:text-graphite">
-            Client portal
+          <a href={`${base}/#visibility`} className="hover:text-graphite">
+            {copy.nav.portal}
           </a>
-          <a href="/#self-host" className="hover:text-graphite">
-            Self-host
+          <a href={`${base}/#self-host`} className="hover:text-graphite">
+            {copy.nav.selfHost}
           </a>
           <a href="/docs" className="hover:text-graphite">
-            Docs
+            {copy.nav.docs}
           </a>
         </span>
+        <a
+          href={copy.nav.otherHref}
+          hrefLang={copy.lang === 'hr' ? 'en' : 'hr'}
+          className="hidden rounded-md px-2 py-1 text-[13.5px] text-graphite-soft hover:bg-plaster-deep hover:text-graphite sm:block"
+        >
+          {copy.nav.other}
+        </a>
         <a
           href={GITHUB_URL}
           className="ml-auto flex items-center gap-2 rounded-lg bg-graphite px-3.5 py-2 text-[14px] font-medium text-paper transition-colors hover:bg-night md:ml-0"
@@ -55,22 +65,22 @@ export function SiteHeader() {
   );
 }
 
-export function SiteFooter() {
+export function SiteFooter({ copy = COPY.en }: { copy?: Copy }) {
   return (
     <footer className="bg-night text-[#9AA0AA]">
       <div className="mx-auto flex max-w-page flex-wrap items-center gap-x-6 gap-y-2 border-t border-white/10 px-5 py-6 text-[13.5px] sm:px-8">
-        <span>radiona is free software under AGPL-3.0.</span>
+        <span>{copy.footer.license}</span>
         <a href={GITHUB_URL} className="hover:text-white">
-          Source code
+          {copy.footer.source}
         </a>
         <a href="/docs" className="hover:text-white">
-          Documentation
+          {copy.footer.docs}
         </a>
         <a href={SELF_HOST_GUIDE} className="hover:text-white">
           Self-hosting guide
         </a>
         <a href={`${GITHUB_URL}/issues`} className="hover:text-white">
-          Report an issue
+          {copy.footer.issues}
         </a>
       </div>
     </footer>

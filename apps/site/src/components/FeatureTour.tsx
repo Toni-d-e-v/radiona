@@ -9,9 +9,10 @@ import { PORTAL_BEATS, PortalScene } from './scenes/PortalScene';
 import { TASKS_BEATS, TasksScene } from './scenes/TasksScene';
 import type { Beat } from './scenes/kit';
 import { cn } from '@/lib';
+import type { Copy } from '@/copy';
 
 interface Tile {
-  id: string;
+  id: keyof Copy['tour']['tiles'];
   title: string;
   body: string;
   Scene: (props: { beat: number }) => React.ReactElement;
@@ -63,13 +64,7 @@ const TILES: Tile[] = [
   },
 ];
 
-const MORE = [
-  { Icon: AtSign, text: 'Type @ to mention anyone who can read the thread' },
-  { Icon: Search, text: 'One search over documents, tasks and comments' },
-  { Icon: Globe, text: 'Public pages on your domain, with password and expiry' },
-  { Icon: LayoutTemplate, text: 'Start new projects from templates of your best ones' },
-  { Icon: FileText, text: 'Your logo, color and details on every invoice PDF' },
-];
+const MORE_ICONS = [AtSign, Search, Globe, LayoutTemplate, FileText];
 
 /** A scene plays its steps by itself while it's on screen, pausing between them. */
 function useAutoBeat(beats: Beat[], ref: React.RefObject<HTMLElement | null>): number {
@@ -98,10 +93,10 @@ function useAutoBeat(beats: Beat[], ref: React.RefObject<HTMLElement | null>): n
   return beat;
 }
 
-function SceneTile({ tile }: { tile: Tile }) {
+function SceneTile({ tile, copy }: { tile: Tile; copy: Copy['tour']['tiles'][Tile['id']] }) {
   const ref = useRef<HTMLElement>(null);
   const beat = useAutoBeat(tile.beats, ref);
-  const step = tile.beats[beat];
+  const stepText = copy.beats[beat] ?? tile.beats[beat]?.text;
 
   return (
     <article
@@ -117,10 +112,10 @@ function SceneTile({ tile }: { tile: Tile }) {
           id={`tile-${tile.id}`}
           className="font-display text-[21px] font-semibold leading-snug tracking-[-0.015em]"
         >
-          {tile.title}
+          {copy.title}
         </h3>
         <p className="mt-1.5 max-w-[34rem] text-[15px] leading-relaxed text-graphite-soft">
-          {tile.body}
+          {copy.body}
         </p>
         <p className="mt-4 flex items-center gap-2.5 text-[13.5px]">
           <span className="flex gap-1" aria-hidden>
@@ -134,8 +129,8 @@ function SceneTile({ tile }: { tile: Tile }) {
               />
             ))}
           </span>
-          <span key={step?.text} className="animate-fade font-medium text-graphite">
-            {step?.text}
+          <span key={stepText} className="animate-fade font-medium text-graphite">
+            {stepText}
           </span>
         </p>
       </div>
@@ -150,11 +145,11 @@ function SceneTile({ tile }: { tile: Tile }) {
 }
 
 /** Every part of radiona at once, each tile showing its part working. */
-export function FeatureTour() {
+export function FeatureTour({ copy }: { copy: Copy['tour'] }) {
   return (
     <div className="grid gap-4 lg:grid-cols-12 lg:gap-5">
       {TILES.map((tile) => (
-        <SceneTile key={tile.id} tile={tile} />
+        <SceneTile key={tile.id} tile={tile} copy={copy.tiles[tile.id]} />
       ))}
       <article
         aria-labelledby="tile-more"
@@ -164,23 +159,26 @@ export function FeatureTour() {
           id="tile-more"
           className="font-display text-[21px] font-semibold leading-snug tracking-[-0.015em]"
         >
-          And the parts you’ll use every day
+          {copy.moreTitle}
         </h3>
         <ul className="mt-6 flex flex-col gap-4 text-[15px] leading-snug text-[#C9CDD4]">
-          {MORE.map(({ Icon, text }) => (
-            <li key={text} className="flex items-start gap-3">
-              <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-white/10 text-white">
-                <Icon className="size-3.5" aria-hidden />
-              </span>
-              <span className="pt-1">{text}</span>
-            </li>
-          ))}
+          {copy.more.map((text, i) => {
+            const Icon = MORE_ICONS[i] ?? FileText;
+            return (
+              <li key={text} className="flex items-start gap-3">
+                <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-white/10 text-white">
+                  <Icon className="size-3.5" aria-hidden />
+                </span>
+                <span className="pt-1">{text}</span>
+              </li>
+            );
+          })}
         </ul>
         <a
           href="/docs"
           className="mt-auto pt-8 text-[14.5px] font-medium text-white underline-offset-4 hover:underline"
         >
-          Read how it all works in the docs
+          {copy.moreLink}
         </a>
       </article>
     </div>

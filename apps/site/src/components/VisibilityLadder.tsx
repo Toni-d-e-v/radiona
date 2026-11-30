@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Check, Eye, Globe, Link2, Lock, Users } from 'lucide-react';
 import { AppWindow, Pointer, useAnchors, useReducedMotion } from './scenes/kit';
 import { cn } from '@/lib';
+import type { Copy } from '@/copy';
 
 const LEVELS = [
   {
@@ -69,11 +70,12 @@ function useLadder(root: React.RefObject<HTMLElement | null>) {
   }, [root]);
 
   useEffect(() => {
-    if (reduced) {
-      setLevel(3);
-      return;
-    }
     if (!seen) return;
+    // Reduced motion: still step through the ladder, just without the pointer.
+    if (reduced) {
+      const id = window.setTimeout(() => setLevel((l) => (l + 1) % LEVELS.length), HOLD + PICK);
+      return () => window.clearTimeout(id);
+    }
     const id = window.setTimeout(
       () => {
         if (!picking) setPicking(true);
@@ -91,7 +93,7 @@ function useLadder(root: React.RefObject<HTMLElement | null>) {
 }
 
 /** The ladder in words on the left, and one document climbing it on the right. */
-export function VisibilityLadder() {
+export function VisibilityLadder({ copy }: { copy: Copy['ladder'] }) {
   const root = useRef<HTMLDivElement>(null);
   const { level, picking } = useLadder(root);
   const next = (level + 1) % LEVELS.length;
@@ -129,7 +131,9 @@ export function VisibilityLadder() {
                 <p className="font-display text-[22px] font-semibold tracking-[-0.015em]">
                   {step.name}
                 </p>
-                <p className="mt-1 text-[16px] leading-relaxed text-graphite-soft">{step.who}</p>
+                <p className="mt-1 text-[16px] leading-relaxed text-graphite-soft">
+                  {copy.who[index] ?? step.who}
+                </p>
               </div>
             </li>
           );
@@ -139,7 +143,7 @@ export function VisibilityLadder() {
       <div
         className="h-[27rem] overflow-hidden rounded-[14px] border border-rule bg-paper shadow-[0_1px_0_#fff_inset,0_30px_60px_-30px_rgba(28,31,37,0.35)]"
         role="img"
-        aria-label="A document moving from private to internal, client and public, and who can open it at each step."
+        aria-label={copy.windowLabel}
       >
         <AppWindow crumb="Acme Inc / Website redesign / Launch plan" stageRef={stage}>
           <div className="flex h-full flex-col p-6">

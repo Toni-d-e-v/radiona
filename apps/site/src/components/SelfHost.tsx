@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Check, Copy, Database, HardDrive, Mail, Radio, Server } from 'lucide-react';
 import { useReducedMotion } from './scenes/kit';
 import { GITHUB_URL, LICENSE_URL, SELF_HOST_GUIDE, cn } from '@/lib';
+import type { Copy as SiteCopy } from '@/copy';
 
 type Line = { kind: 'cmd'; text: string } | { kind: 'out'; text: string; tone?: 'ok' | 'dim' };
 
@@ -73,7 +74,7 @@ function useTerminal(root: React.RefObject<HTMLElement | null>) {
   return { shown, chars, typing: !reduced && shown < SCRIPT.length };
 }
 
-function Terminal() {
+function Terminal({ copy }: { copy: SiteCopy['selfHost'] }) {
   const root = useRef<HTMLDivElement>(null);
   const { shown, chars, typing } = useTerminal(root);
   const [copied, setCopied] = useState(false);
@@ -101,7 +102,7 @@ function Terminal() {
           className="ml-auto flex items-center gap-1.5 rounded-md px-2 py-1 text-[#C7CBD2] transition-colors hover:bg-white/10 hover:text-white"
         >
           {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
-          {copied ? 'Copied' : 'Copy commands'}
+          {copied ? copy.copied : copy.copy}
         </button>
       </div>
       {/* The full script for screen readers; the animation is for eyes only. */}
@@ -147,60 +148,60 @@ function Terminal() {
 }
 
 const STACK = [
-  { Icon: Server, name: 'radiona', note: 'the app, port 3000' },
-  { Icon: Radio, name: 'Live editing', note: 'websockets, port 1234' },
-  { Icon: Database, name: 'PostgreSQL 16', note: 'everything you write' },
-  { Icon: HardDrive, name: 'Uploads', note: 'disk, or any S3 bucket' },
+  { Icon: Server, name: 'radiona' },
+  { Icon: Radio, name: 'Live editing' },
+  { Icon: Database, name: 'PostgreSQL 16' },
+  { Icon: HardDrive, name: 'Uploads' },
 ];
 
 /** Install, what runs where, and what it costs, as one bento row. */
-export function SelfHost() {
+export function SelfHost({ copy }: { copy: SiteCopy['selfHost'] }) {
   return (
     <div className="grid gap-4 lg:grid-cols-12 lg:gap-5">
       <div className="lg:col-span-7 lg:row-span-2">
-        <Terminal />
+        <Terminal copy={copy} />
       </div>
 
       <div className="rounded-[18px] border border-rule bg-paper p-6 lg:col-span-5">
         <p className="font-display text-[19px] font-semibold tracking-[-0.01em]">
-          Everything runs on your server
+          {copy.runsTitle}
         </p>
         <div className="mt-4 rounded-xl border border-dashed border-rule p-3">
           <ul className="grid grid-cols-2 gap-2">
-            {STACK.map(({ Icon, name, note }) => (
+            {STACK.map(({ Icon, name }, i) => (
               <li key={name} className="rounded-lg bg-plaster px-3 py-2.5">
                 <span className="flex items-center gap-1.5 text-[13.5px] font-medium">
                   <Icon className="size-3.5 text-indigo" aria-hidden />
                   {name}
                 </span>
-                <span className="mt-0.5 block text-[12px] text-graphite-faint">{note}</span>
+                <span className="mt-0.5 block text-[12px] text-graphite-faint">
+                  {copy.stack[i]}
+                </span>
               </li>
             ))}
           </ul>
         </div>
         <p className="mt-3 flex items-center gap-1.5 text-[13px] text-graphite-soft">
-          <Mail className="size-3.5" aria-hidden /> Email goes out through your own SMTP.
+          <Mail className="size-3.5" aria-hidden /> {copy.smtp}
         </p>
       </div>
 
       <div className="flex flex-col justify-between gap-6 rounded-[18px] bg-indigo p-6 text-white lg:col-span-5">
         <div>
           <p className="font-display text-[26px] font-semibold leading-tight tracking-[-0.02em]">
-            No seats. No plans. No trial that ends.
+            {copy.freeTitle}
           </p>
-          <p className="mt-2 text-[15px] leading-relaxed text-white/80">
-            Free under AGPL-3.0, for 3 people or 300. You pay for your server, nothing else.
-          </p>
+          <p className="mt-2 text-[15px] leading-relaxed text-white/80">{copy.freeBody}</p>
         </div>
         <div className="flex flex-wrap gap-x-5 gap-y-2 text-[14.5px]">
           <a href={SELF_HOST_GUIDE} className="font-medium underline-offset-4 hover:underline">
-            Self-hosting guide
+            {copy.guide}
           </a>
           <a
             href={LICENSE_URL}
             className="text-white/80 underline-offset-4 hover:text-white hover:underline"
           >
-            Read the license
+            {copy.license}
           </a>
         </div>
       </div>

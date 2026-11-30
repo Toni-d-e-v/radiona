@@ -81,7 +81,7 @@ function clock(seconds: number): string {
   return `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
 }
 
-export function LiveWorkspace() {
+export function LiveWorkspace({ label }: { label: string }) {
   const reduced = useReducedMotion();
   const [frame, setFrame] = useState<Frame>(START);
   const [seconds, setSeconds] = useState(5047);
@@ -162,7 +162,7 @@ export function LiveWorkspace() {
       ref={root}
       className="relative overflow-hidden rounded-[14px] border border-rule bg-paper shadow-[0_1px_0_#fff_inset,0_30px_60px_-30px_rgba(28,31,37,0.35)]"
       role="img"
-      aria-label="radiona in use: Ana writes the launch plan, Marko moves the press kit under brand guidelines, the client comments from the portal, and tracked time becomes ready to invoice."
+      aria-label={label}
     >
       {/* Window bar */}
       <div className="flex items-center gap-3 border-b border-rule-soft px-4 py-2.5 text-[13px]">
