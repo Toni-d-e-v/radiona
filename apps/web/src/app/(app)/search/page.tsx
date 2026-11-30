@@ -61,12 +61,16 @@ export default async function SearchPage({
         <Card>
           <ul className="divide-y divide-line">
             {results.map((result) => (
-              <li key={`${result.type}-${result.id}`} className="px-4 py-3">
+              <li
+                key={`${result.type}-${result.id}`}
+                // The whole row opens the result, not just the title's text.
+                className="relative px-4 py-3 transition-colors hover:bg-surface-sunken"
+              >
                 <div className="flex min-w-0 items-center gap-2">
                   <Badge tone={TONE[result.type]}>{KIND[result.type]}</Badge>
                   <Link
                     href={result.link}
-                    className="min-w-0 truncate text-ui font-medium text-ink hover:underline"
+                    className="min-w-0 truncate text-ui font-medium text-ink after:absolute after:inset-0 hover:underline"
                   >
                     {result.title}
                   </Link>

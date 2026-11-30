@@ -120,6 +120,33 @@ const ACTIVITY_ENTITIES: Record<string, string> = {
   member: 'someone on the team',
 };
 
+/** Where an activity row leads, when what it names still exists somewhere to look. */
+export function activityLink(item: {
+  action: string;
+  entityType: string;
+  entityId: string | null;
+  projectId: string | null;
+}): string | null {
+  if (/^deleted\b/.test(item.action)) return null;
+  const project = item.projectId ? `/projects/${item.projectId}` : null;
+  switch (item.entityType) {
+    case 'page':
+      return project && item.entityId ? `${project}/pages/${item.entityId}` : null;
+    case 'task':
+      return project && item.entityId ? `${project}/tasks?task=${item.entityId}` : null;
+    case 'file':
+      return project ? `${project}/files` : null;
+    case 'member':
+      return project ? `${project}/members` : null;
+    case 'invoice':
+      return item.entityId ? `/invoices/${item.entityId}` : null;
+    case 'client':
+      return item.entityId ? `/clients/${item.entityId}` : null;
+    default:
+      return project;
+  }
+}
+
 /** "created a task", "uploaded a file" — an activity row as a sentence. */
 export function activityText(action: string, entityType: string): string {
   if (entityType === 'member' && action === 'added') return 'added someone to the team';

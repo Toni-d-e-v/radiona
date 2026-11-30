@@ -29,6 +29,7 @@ export interface ActivityItem {
   actorName: string | null;
   action: string;
   entityType: string;
+  entityId: string | null;
   createdAt: Date;
   projectId: string | null;
 }
@@ -40,6 +41,7 @@ export async function listProjectActivity(projectId: string): Promise<ActivityIt
       actorName: users.name,
       action: activityLog.action,
       entityType: activityLog.entityType,
+      entityId: activityLog.entityId,
       createdAt: activityLog.createdAt,
       projectId: activityLog.projectId,
     })
@@ -57,6 +59,7 @@ export async function listOrgActivity(orgId: string): Promise<ActivityItem[]> {
       actorName: users.name,
       action: activityLog.action,
       entityType: activityLog.entityType,
+      entityId: activityLog.entityId,
       createdAt: activityLog.createdAt,
       projectId: activityLog.projectId,
     })

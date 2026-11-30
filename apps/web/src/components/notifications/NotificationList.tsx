@@ -42,14 +42,19 @@ export function NotificationList({ items, title }: { items: NotificationRow[]; t
               <li
                 key={item.id}
                 className={cn(
-                  'flex items-start justify-between gap-3 px-4 py-3',
+                  'relative flex items-start justify-between gap-3 px-4 py-3',
+                  item.link && 'transition-colors hover:bg-surface-sunken',
                   !item.readAt && 'bg-accent-weak/40',
                 )}
               >
                 <div className="min-w-0">
                   <p className="text-ui font-medium text-ink">
                     {item.link ? (
-                      <Link href={item.link} className="hover:underline">
+                      // The whole row opens it; Mark read sits above the link.
+                      <Link
+                        href={item.link}
+                        className="after:absolute after:inset-0 hover:underline"
+                      >
                         {item.title}
                       </Link>
                     ) : (
@@ -62,7 +67,7 @@ export function NotificationList({ items, title }: { items: NotificationRow[]; t
                   <RelativeDate date={item.createdAt} className="mt-1 block text-meta" />
                 </div>
                 {!item.readAt ? (
-                  <ActionForm action={markReadAction}>
+                  <ActionForm action={markReadAction} className="relative z-10">
                     <input type="hidden" name="id" value={item.id} />
                     <Button type="submit" variant="ghost" size="sm">
                       Mark read

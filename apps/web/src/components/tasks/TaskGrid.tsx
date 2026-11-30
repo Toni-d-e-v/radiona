@@ -17,6 +17,8 @@ export interface TaskGridProps {
   canWrite: boolean;
   /** Show which project each task belongs to (cross-project views). */
   showProject?: boolean;
+  /** Open a task on its own project's page instead of in a panel here. */
+  openInProject?: boolean;
   /** Board is only meaningful within one project. */
   allowBoard?: boolean;
   emptyTitle: string;
@@ -41,6 +43,7 @@ export function TaskGrid({
   assignees,
   canWrite,
   showProject = false,
+  openInProject = false,
   allowBoard = false,
   emptyTitle,
   emptyDescription,
@@ -58,6 +61,12 @@ export function TaskGrid({
   });
 
   function openTask(taskId: string): void {
+    const projectId = tasks.find((task) => task.id === taskId)?.projectId;
+    if (openInProject && projectId) {
+      // Across projects, a task opens where it lives: its project's tasks, panel open.
+      router.push(`/projects/${projectId}/tasks?task=${taskId}`);
+      return;
+    }
     const next = new URLSearchParams(searchParams.toString());
     next.set('task', taskId);
     router.replace(`${pathname}?${next.toString()}`, { scroll: false });

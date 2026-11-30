@@ -107,6 +107,7 @@ export default async function MyWorkPage({
         assignees={assignees}
         canWrite
         showProject
+        openInProject
         emptyTitle={allForOptions.length === 0 ? 'No tasks yet' : 'Nothing matches those filters'}
         emptyDescription={
           allForOptions.length === 0

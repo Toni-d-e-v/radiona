@@ -2,8 +2,8 @@ import { redirect } from 'next/navigation';
 import { Activity } from 'lucide-react';
 import { listOrgActivity } from '@radiona/db';
 import { requireStaff, isOwnerAdmin } from '@/lib/guards';
-import { AppPage, Card, EmptyState, PageHeader, RelativeDate } from '@/components/ui';
-import { activityText } from '@/lib/status';
+import { AppPage, Card, EmptyState, PageHeader } from '@/components/ui';
+import { ActivityRow } from '@/components/workspace/ActivityRow';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Activity' };
@@ -31,11 +31,7 @@ export default async function OrgActivityPage() {
         <Card>
           <ul className="divide-y divide-line">
             {activity.map((item) => (
-              <li key={item.id} className="flex items-baseline gap-2 px-4 py-2.5 text-ui">
-                <span className="font-medium text-ink">{item.actorName ?? 'Someone'}</span>
-                <span className="text-ink-muted">{activityText(item.action, item.entityType)}</span>
-                <RelativeDate date={item.createdAt} className="ml-auto shrink-0 text-meta" />
-              </li>
+              <ActivityRow key={item.id} item={item} />
             ))}
           </ul>
         </Card>
