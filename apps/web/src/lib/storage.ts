@@ -118,17 +118,25 @@ export function s3Storage(cfg: S3Config): Storage {
   }
   return {
     async put(key, data, contentType) {
-      const { PutObjectCommand } = await import('@aws-sdk/client-s3');
-      await (
-        await client()
-      ).send(
-        new PutObjectCommand({
-          Bucket: cfg.bucket,
-          Key: key,
-          Body: data,
-          ContentType: contentType,
-        }),
-      );
+      const { CreateBucketCommand, PutObjectCommand } = await import('@aws-sdk/client-s3');
+      const s3 = await client();
+      const put = () =>
+        s3.send(
+          new PutObjectCommand({
+            Bucket: cfg.bucket,
+            Key: key,
+            Body: data,
+            ContentType: contentType,
+          }),
+        );
+      try {
+        await put();
+      } catch (error) {
+        // A fresh bucket that was never created: make it once, then retry.
+        if (!(error instanceof Error) || error.name !== 'NoSuchBucket') throw error;
+        await s3.send(new CreateBucketCommand({ Bucket: cfg.bucket }));
+        await put();
+      }
     },
     async get(key) {
       const { GetObjectCommand } = await import('@aws-sdk/client-s3');

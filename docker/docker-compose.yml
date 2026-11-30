@@ -69,22 +69,22 @@ services:
     ports:
       - '1234:1234'
 
-  # Optional S3-compatible storage. Enable with:  --profile storage
-  minio:
-    image: minio/minio:latest
+  # Optional S3-compatible storage (RustFS, Apache-2.0). Enable with:  --profile storage
+  # MinIO no longer publishes free container images, so it is not the default here;
+  # any S3-compatible service works through the same settings.
+  s3:
+    image: rustfs/rustfs:latest
     profiles: ['storage']
     restart: unless-stopped
-    command: server /data --console-address ":9001"
     environment:
-      MINIO_ROOT_USER: minio
-      MINIO_ROOT_PASSWORD: minio123
+      RUSTFS_ACCESS_KEY: ${S3_ACCESS_KEY:-radiona}
+      RUSTFS_SECRET_KEY: ${S3_SECRET_KEY:-change-me-too}
     volumes:
-      - miniodata:/data
+      - s3data:/data
     ports:
-      - '9000:9000'
-      - '9001:9001'
+      - '127.0.0.1:9000:9000'
 
 volumes:
   pgdata:
   uploads:
-  miniodata:
+  s3data:

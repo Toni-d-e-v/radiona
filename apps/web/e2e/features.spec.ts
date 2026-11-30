@@ -213,7 +213,8 @@ test('your account: name, photo and password are yours alone', async () => {
     buffer: PNG,
   });
   const photo = owner.getByRole('img', { name: 'Current photo' });
-  await expect(photo).toBeVisible();
+  // Upload, resize and refresh: slower than 5 s when the whole suite shares the machine.
+  await expect(photo).toBeVisible({ timeout: 15_000 });
   const src = (await photo.getAttribute('src')) ?? '';
   expect((await guest.request.get(src)).status()).toBe(200);
   expect((await anon.request.get(src)).status()).toBe(404);

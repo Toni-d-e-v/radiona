@@ -46,16 +46,18 @@ cp .env.example .env
 | `LOCAL_STORAGE_PATH`                                                          | Volume path for uploads when `local`. |
 | `S3_ENDPOINT` / `S3_REGION` / `S3_BUCKET` / `S3_ACCESS_KEY` / `S3_SECRET_KEY` | S3 or MinIO settings when `s3`.       |
 
-To run MinIO alongside the app, start compose with the bundled profile:
+To run S3-compatible storage alongside the app, start compose with the bundled
+profile. It uses [RustFS](https://rustfs.com), because MinIO no longer publishes
+free container images:
 
 ```bash
 docker compose -f docker/docker-compose.yml --profile storage up -d
 ```
 
-Then set `STORAGE_DRIVER=s3`, `S3_ENDPOINT=http://minio:9000`,
-`S3_BUCKET=radiona`, and the MinIO root credentials. The owner can also choose
-storage in the app under **Settings → Storage**, which takes priority over these
-variables once saved.
+Then set `STORAGE_DRIVER=s3`, `S3_ENDPOINT=http://s3:9000`, `S3_BUCKET=radiona`,
+and the same `S3_ACCESS_KEY` / `S3_SECRET_KEY` the profile was started with. radiona
+creates the bucket on the first upload if it doesn't exist yet. The owner can also choose storage in the app under
+**Settings → Storage**, which takes priority over these variables once saved.
 
 ### Email (SMTP)
 
