@@ -1,7 +1,7 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import { Download, FileCode, FileText, Upload } from 'lucide-react';
+import { Download, FileCode, FileText, Printer, Upload } from 'lucide-react';
 import { IMPORT_EXTENSIONS, IMPORT_MAX_BYTES } from '@radiona/shared';
 import { Button, Menu, MenuItem } from '@/components/ui';
 import { useToast } from '@/components/ui/Toast';
@@ -131,6 +131,12 @@ export function DocumentTools({
         >
           <FileCode />
           HTML (.html)
+        </MenuItem>
+        <MenuItem
+          onClick={() => window.open(`/print/pages/${pageId}?auto=1`, '_blank', 'noopener')}
+        >
+          <Printer />
+          PDF (print)
         </MenuItem>
       </Menu>
     </div>

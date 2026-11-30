@@ -311,3 +311,35 @@
 .bn-root.radiona-editor[data-color-scheme='dark'] [data-content-type='codeBlock'] .shiki {
   color: var(--shiki-dark);
 }
+
+/* Documents printed to paper or PDF: light, whatever theme the app is in. */
+.prose-print,
+.prose-print * {
+  color: #16181d;
+}
+.prose-print pre,
+.prose-print code {
+  background: #f2f3ef;
+}
+@media print {
+  @page {
+    margin: 18mm 16mm;
+  }
+  html,
+  body {
+    background: #fff !important;
+  }
+  .print-hide {
+    display: none !important;
+  }
+  .prose-print h1,
+  .prose-print h2,
+  .prose-print h3 {
+    break-after: avoid;
+  }
+  .prose-print pre,
+  .prose-print table,
+  .prose-print img {
+    break-inside: avoid;
+  }
+}
