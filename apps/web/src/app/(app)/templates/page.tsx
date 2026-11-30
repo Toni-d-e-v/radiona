@@ -1,7 +1,13 @@
 import { redirect } from 'next/navigation';
 import { CheckSquare, FileText, LibraryBig, MoreHorizontal, Trash2 } from 'lucide-react';
 import { listClientsForActor, listProjectsForActor, listTemplates } from '@radiona/db';
-import { canAccess, templateStructureSchema, type TemplatePage } from '@radiona/shared';
+import {
+  canAccess,
+  STARTER_TEMPLATES,
+  templateStructureSchema,
+  type StarterPage,
+  type TemplatePage,
+} from '@radiona/shared';
 import { requireStaff } from '@/lib/guards';
 import { deleteTemplateAction } from '@/server/template-actions';
 import { NewTemplateButton, UseTemplateButton } from '@/components/templates/forms';
@@ -20,6 +26,10 @@ export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Templates' };
 
 const PREVIEW = 4;
+
+function flattenStarter(pages: StarterPage[]): string[] {
+  return pages.flatMap((page) => [page.title, ...flattenStarter(page.children ?? [])]);
+}
 
 function flatten(pages: TemplatePage[]): string[] {
   return pages.flatMap((page) => [page.title, ...flatten(page.children)]);
@@ -62,8 +72,50 @@ export default async function TemplatesPage() {
             Start a project with its documents and tasks already in place.
           </span>
         }
-        actions={templates.length > 0 ? newTemplate : null}
+        actions={newTemplate}
       />
+
+      <section aria-labelledby="starters" className="flex flex-col gap-3">
+        <div>
+          <h2 id="starters" className="text-h3 text-ink">
+            Starter templates
+          </h2>
+          <p className="mt-0.5 text-meta text-ink-muted">
+            Built in, with documents already written. Make a project from one, adjust it, and save
+            it as your own.
+          </p>
+        </div>
+        <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+          {STARTER_TEMPLATES.map((starter) => (
+            <li key={starter.id} className="min-w-0">
+              <Card className="flex h-full flex-col">
+                <div className="px-4 pt-4">
+                  <h3 className="text-h3 text-ink">{starter.name}</h3>
+                  <p className="mt-0.5 text-meta text-ink-muted">{starter.description}</p>
+                </div>
+                <div className="grid flex-1 grid-cols-2 gap-4 p-4">
+                  <Contents icon={FileText} one="document" items={flattenStarter(starter.pages)} />
+                  <Contents
+                    icon={CheckSquare}
+                    one="task"
+                    items={starter.tasks.map((task) => task.title)}
+                  />
+                </div>
+                {clientOptions.length > 0 ? (
+                  <div className="border-t border-line px-4 py-3">
+                    <UseTemplateButton
+                      template={{ id: starter.id, name: starter.name }}
+                      clients={clientOptions}
+                    />
+                  </div>
+                ) : null}
+              </Card>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <h2 className="text-h3 text-ink">Your templates</h2>
 
       {templates.length === 0 ? (
         <EmptyState

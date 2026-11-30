@@ -54,3 +54,4 @@ export type {
   OrgSecretsResource,
   BillingResource,
 } from './access';
+export * from './starter-templates';

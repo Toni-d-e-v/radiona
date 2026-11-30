@@ -338,9 +338,13 @@ test('guests comment in the portal and staff reply; the guest is notified', asyn
   await panel.getByLabel('Reply').fill('Answer from staff');
   await panel.getByRole('button', { name: 'Post reply' }).click();
   await expect(panel.getByText('Answer from staff')).toBeVisible();
+  // The reply form closes once the server has finished, notifications included.
+  await expect(panel.getByRole('button', { name: 'Post reply' })).toHaveCount(0);
 
-  await guest.goto('/portal/notifications');
-  await expect(guest.getByText('Someone replied to your comment')).toBeVisible();
+  await expect(async () => {
+    await guest.goto('/portal/notifications');
+    await expect(guest.getByText('Someone replied to your comment')).toBeVisible({ timeout: 1000 });
+  }).toPass({ timeout: 10_000 });
 });
 
 test('a client can be invited, and only as a guest', async ({ browser }) => {

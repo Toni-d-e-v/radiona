@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import {
+  createProjectFromStructure,
   createProjectFromTemplate,
   deleteTemplate,
   getClientById,
@@ -10,8 +11,14 @@ import {
   getTemplateById,
   saveProjectAsTemplate,
 } from '@radiona/db';
-import { canAccess, createFromTemplateSchema, saveTemplateSchema } from '@radiona/shared';
+import {
+  canAccess,
+  createFromTemplateSchema,
+  isStarterTemplateId,
+  saveTemplateSchema,
+} from '@radiona/shared';
 import { getActor } from '@/lib/session';
+import { starterStructure } from '@/lib/starter-templates';
 import type { ActionState } from '@/lib/action-state';
 
 export async function saveTemplateAction(
@@ -62,19 +69,30 @@ export async function createFromTemplateAction(
   });
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? 'Invalid input' };
 
-  const [client, template] = await Promise.all([
-    getClientById(parsed.data.clientId),
-    getTemplateById(parsed.data.templateId),
-  ]);
+  const client = await getClientById(parsed.data.clientId);
   if (!client || client.orgId !== actor.orgId) return { error: 'Client not found.' };
-  if (!template || template.orgId !== actor.orgId) return { error: 'Template not found.' };
 
-  const { projectId } = await createProjectFromTemplate({
-    clientId: parsed.data.clientId,
-    templateId: parsed.data.templateId,
-    name: parsed.data.name,
-    createdBy: actor.id,
-  });
+  let projectId: string;
+  if (isStarterTemplateId(parsed.data.templateId)) {
+    // Built in: the same for every workspace, so there is no org to check.
+    const structure = await starterStructure(parsed.data.templateId);
+    if (!structure) return { error: 'Template not found.' };
+    ({ projectId } = await createProjectFromStructure({
+      clientId: client.id,
+      name: parsed.data.name,
+      createdBy: actor.id,
+      structure,
+    }));
+  } else {
+    const template = await getTemplateById(parsed.data.templateId);
+    if (!template || template.orgId !== actor.orgId) return { error: 'Template not found.' };
+    ({ projectId } = await createProjectFromTemplate({
+      clientId: client.id,
+      templateId: template.id,
+      name: parsed.data.name,
+      createdBy: actor.id,
+    }));
+  }
   revalidatePath(`/clients/${parsed.data.clientId}`);
   redirect(`/projects/${projectId}`);
 }

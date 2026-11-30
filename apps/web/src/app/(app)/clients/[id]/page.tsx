@@ -24,7 +24,7 @@ import {
   listProjectRates,
   listUnbilledEntries,
 } from '@radiona/db';
-import { canAccess, formatMoney } from '@radiona/shared';
+import { canAccess, formatMoney, STARTER_TEMPLATES } from '@radiona/shared';
 import { requireStaff } from '@/lib/guards';
 import {
   EditClientButton,
@@ -175,7 +175,13 @@ export default async function ClientDetailPage({ params }: { params: Promise<{ i
               </ActionForm>
             ) : (
               <>
-                <NewFromTemplateButton clientId={client.id} templates={templates} />
+                <NewFromTemplateButton
+                  clientId={client.id}
+                  templates={[
+                    ...STARTER_TEMPLATES.map(({ id, name }) => ({ id, name })),
+                    ...templates.map(({ id, name }) => ({ id, name })),
+                  ]}
+                />
                 <NewProjectButton clientId={client.id} />
                 <Menu
                   trigger={

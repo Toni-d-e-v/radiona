@@ -93,7 +93,20 @@ export async function createProjectFromTemplate(input: {
 }): Promise<{ projectId: string }> {
   const template = await getTemplateById(input.templateId);
   if (!template) throw new Error('template not found');
-  const structure = templateStructureSchema.parse(template.structure);
+  return createProjectFromStructure({
+    ...input,
+    structure: templateStructureSchema.parse(template.structure),
+  });
+}
+
+/** Create a project from a structure: a saved template's, or a built-in starter's. */
+export async function createProjectFromStructure(input: {
+  clientId: string;
+  name: string;
+  createdBy: string;
+  structure: TemplateStructure;
+}): Promise<{ projectId: string }> {
+  const { structure } = input;
 
   const project = await createProject({
     clientId: input.clientId,

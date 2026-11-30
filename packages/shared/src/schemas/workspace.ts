@@ -158,7 +158,11 @@ export const saveTemplateSchema = z.object({
 
 export const createFromTemplateSchema = z.object({
   clientId: z.string().uuid(),
-  templateId: z.string().uuid(),
+  /** A saved template's id, or a built-in starter such as `starter-website`. */
+  templateId: z
+    .string()
+    .uuid()
+    .or(z.string().regex(/^starter-[a-z-]+$/)),
   name: z.string().trim().min(1, 'Project name is required').max(120),
 });
 

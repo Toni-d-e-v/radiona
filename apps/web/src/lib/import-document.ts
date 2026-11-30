@@ -62,3 +62,11 @@ export async function importDocument(fileName: string, raw: string): Promise<Imp
 
   return { title, content, text: plainText(content) };
 }
+
+/** Markdown as a stored document: BlockNote blocks plus search text. */
+export async function markdownToDocument(
+  markdown: string,
+): Promise<{ content: Blocks; text: string }> {
+  const content = await editor.tryParseMarkdownToBlocks(markdown);
+  return { content, text: plainText(content) };
+}
