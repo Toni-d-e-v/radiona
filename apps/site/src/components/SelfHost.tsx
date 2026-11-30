@@ -37,7 +37,7 @@ function useTerminal(root: React.RefObject<HTMLElement | null>) {
     if (!el) return;
     const observer = new IntersectionObserver(
       ([entry]) => setSeen(entry?.isIntersecting ?? false),
-      { threshold: 0.4 },
+      { threshold: 0.12 },
     );
     observer.observe(el);
     return () => observer.disconnect();
@@ -55,7 +55,7 @@ function useTerminal(root: React.RefObject<HTMLElement | null>) {
       id = window.setTimeout(() => {
         setShown(0);
         setChars(0);
-      }, 5000);
+      }, 2500);
     } else if (line.kind === 'cmd' && chars < line.text.length) {
       id = window.setTimeout(() => setChars((c) => c + 2), 28);
     } else {

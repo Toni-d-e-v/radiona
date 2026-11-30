@@ -80,7 +80,7 @@ function useAutoBeat(beats: Beat[], ref: React.RefObject<HTMLElement | null>): n
     if (!el) return;
     const observer = new IntersectionObserver(
       ([entry]) => setSeen(entry?.isIntersecting ?? false),
-      { threshold: 0.35 },
+      { threshold: 0.12 },
     );
     observer.observe(el);
     return () => observer.disconnect();
@@ -91,7 +91,7 @@ function useAutoBeat(beats: Beat[], ref: React.RefObject<HTMLElement | null>): n
     if (!step) return;
     const id = window.setTimeout(
       () => setBeat((b) => (b + 1) % beats.length),
-      step.to - step.from + 1800,
+      step.to - step.from + 900,
     );
     return () => window.clearTimeout(id);
   }, [beats, beat, seen]);

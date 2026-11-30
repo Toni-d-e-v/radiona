@@ -7,6 +7,9 @@ const config: NextConfig = {
   trailingSlash: true,
   images: { unoptimized: true },
   reactStrictMode: true,
+  // Lets a release build run next to a dev server without sharing `.next`;
+  // with a custom folder the static export lands in it instead of `out/`.
+  distDir: process.env.SITE_DIST_DIR ?? '.next',
 };
 
 export default config;

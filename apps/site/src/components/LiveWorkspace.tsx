@@ -139,8 +139,8 @@ export function LiveWorkspace() {
       at(typedBy + 3300, (f) => ({ ...f, pointer: { ...f.pointer, visible: false } }));
       at(typedBy + 3700, (f) => ({ ...f, comment: true }));
       at(typedBy + 5600, (f) => ({ ...f, billed: true }));
-      at(typedBy + 9800, () => START);
-      timers.push(window.setTimeout(run, typedBy + 10200));
+      at(typedBy + 8200, () => START);
+      timers.push(window.setTimeout(run, typedBy + 8500));
     };
     run();
     return () => timers.forEach((t) => window.clearTimeout(t));

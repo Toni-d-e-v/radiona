@@ -48,7 +48,7 @@ const AUDIENCE = [
 ] as const;
 
 /** Each level holds for a while; in between, a pointer opens the menu and picks the next. */
-const HOLD = 2600;
+const HOLD = 2000;
 const PICK = 1400;
 
 function useLadder(root: React.RefObject<HTMLElement | null>) {
@@ -62,7 +62,7 @@ function useLadder(root: React.RefObject<HTMLElement | null>) {
     if (!el) return;
     const observer = new IntersectionObserver(
       ([entry]) => setSeen(entry?.isIntersecting ?? false),
-      { threshold: 0.4 },
+      { threshold: 0.12 },
     );
     observer.observe(el);
     return () => observer.disconnect();
