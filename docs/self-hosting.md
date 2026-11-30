@@ -53,7 +53,9 @@ docker compose -f docker/docker-compose.yml --profile storage up -d
 ```
 
 Then set `STORAGE_DRIVER=s3`, `S3_ENDPOINT=http://minio:9000`,
-`S3_BUCKET=radiona`, and the MinIO root credentials.
+`S3_BUCKET=radiona`, and the MinIO root credentials. The owner can also choose
+storage in the app under **Settings → Storage**, which takes priority over these
+variables once saved.
 
 ### Email (SMTP)
 
@@ -62,7 +64,8 @@ Then set `STORAGE_DRIVER=s3`, `S3_ENDPOINT=http://minio:9000`,
 | `SMTP_HOST` / `SMTP_PORT` / `SMTP_USER` / `SMTP_PASS` / `SMTP_FROM` | Your provider's settings. |
 
 If `SMTP_HOST` is unset, radiona logs emails to the container output instead of
-sending — handy for evaluation, not for production.
+sending — handy for evaluation, not for production. The owner can also set SMTP
+in the app under **Settings → Email**; those values take priority.
 
 ### Secrets at rest
 

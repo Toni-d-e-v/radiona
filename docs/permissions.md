@@ -1,0 +1,48 @@
+# Who sees what
+
+radiona is built so that a client can be given access without any risk of
+seeing internal work. Every read and every change is checked on the server, by
+the same rules, whether it comes from a page, an API call or the live editor.
+Hiding a button is never the only protection.
+
+## People in the workspace
+
+| Role       | Can do                                                                                        |
+| ---------- | --------------------------------------------------------------------------------------------- |
+| **Owner**  | Everything, including email and storage settings. The person who installed radiona.           |
+| **Admin**  | Everything except deleting the workspace and changing email or storage secrets.               |
+| **Member** | Works on the projects they have been added to. Sees nothing of other projects.                |
+| **Client** | Signs in to the portal. Sees only what is shared with them, on projects they were invited to. |
+
+Owners and admins also handle money: rates, time reports and invoices.
+
+On each project, team members are a **Lead** or a **Member**, and can be given a
+title such as "Art director". The title is for display; access comes from the
+role.
+
+## The four visibility steps
+
+Every document has one of four levels. Moving it up shows it to more people.
+
+1. **Private**: only its author. Only the author can make a document private.
+2. **Internal**: everyone on the project team. This is where new documents start.
+3. **Client**: the team, plus the client's people in their portal.
+4. **Public**: anyone with the link, after you publish it. You can add a
+   password and an expiry date.
+
+Tasks and files are internal unless you share them: a task has a
+**Visible to the client** switch, and a file has **Share with client**.
+
+## What a client can do
+
+In the portal, a client can read the documents, tasks and files shared with
+them and comment on them. They cannot see internal or private documents, other
+projects, tracked time, invoices or the team's settings.
+
+If a client tries to open something they may not see, even by typing its
+address, radiona answers exactly as if it did not exist.
+
+## Mentions follow the same rules
+
+When you type **@** in a comment, radiona only suggests people who can read
+that comment. A client is never notified about a thread they could not open.

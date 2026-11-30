@@ -39,3 +39,61 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Documentation text: rendered from the repo's Markdown. */
+.doc-prose {
+  @apply max-w-[46rem] text-[16.5px] leading-[1.75] text-graphite-soft;
+}
+.doc-prose > * + * {
+  @apply mt-5;
+}
+.doc-prose h2 {
+  @apply mt-12 scroll-mt-24 font-display text-[26px] font-semibold leading-tight tracking-[-0.02em] text-graphite;
+}
+.doc-prose h3 {
+  @apply mt-9 scroll-mt-24 font-display text-[19px] font-semibold text-graphite;
+}
+.doc-prose h2 a,
+.doc-prose h3 a {
+  @apply text-inherit no-underline;
+}
+.doc-prose a {
+  @apply font-medium text-indigo underline decoration-indigo/30 underline-offset-4 hover:decoration-indigo;
+}
+.doc-prose strong {
+  @apply font-semibold text-graphite;
+}
+.doc-prose ul,
+.doc-prose ol {
+  @apply flex flex-col gap-1.5 pl-6;
+}
+.doc-prose ul {
+  @apply list-disc marker:text-rule;
+}
+.doc-prose ol {
+  @apply list-decimal marker:font-semibold marker:text-graphite-faint;
+}
+.doc-prose li > ul,
+.doc-prose li > ol {
+  @apply mt-1.5;
+}
+.doc-prose :not(pre) > code {
+  @apply rounded-[5px] bg-plaster-deep px-1.5 py-0.5 font-mono text-[0.86em] text-graphite;
+}
+.doc-prose pre {
+  @apply overflow-x-auto rounded-xl bg-night px-5 py-4 font-mono text-[13.5px] leading-[1.75] text-[#D9DCE1];
+}
+.doc-prose table {
+  @apply block w-full overflow-x-auto text-[14.5px];
+  border-collapse: collapse;
+}
+.doc-prose th {
+  @apply border-b border-rule px-3 py-2 text-left font-semibold text-graphite;
+}
+.doc-prose td {
+  @apply border-b border-rule-soft px-3 py-2 align-top;
+}
+.doc-prose th:first-child,
+.doc-prose td:first-child {
+  @apply pl-0;
+}
