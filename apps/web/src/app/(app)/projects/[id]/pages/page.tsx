@@ -7,13 +7,7 @@ import { createPageAction, deletePageAction, restorePageAction } from '@/server/
 import { ActionForm } from '@/components/ui/ActionForm';
 import { DocsManager } from '@/components/pages/DocsManager';
 import { ImportDocumentButton } from '@/components/pages/ImportDocumentButton';
-import {
-  AppPage,
-  Button,
-  Card,
-  EmptyState,
-  PageHeader,
-} from '@/components/ui';
+import { AppPage, Button, Card, EmptyState, PageHeader } from '@/components/ui';
 
 export const dynamic = 'force-dynamic';
 

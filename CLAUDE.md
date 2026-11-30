@@ -34,6 +34,7 @@ pnpm workspaces · Vitest + Playwright · Docker.
 
 - `apps/web` — Next.js UI, server actions, route handlers.
 - `apps/collab` — Hocuspocus Yjs websocket server.
+- `apps/site` — public landing page; static export, no DB or auth.
 - `packages/db` — Drizzle schema, client, migrations, seed. **All DB access
   lives behind this package's query layer.**
 - `packages/shared` — zod schemas, permission logic (`canAccess`), shared
@@ -89,6 +90,7 @@ pnpm workspaces · Vitest + Playwright · Docker.
 ## Commands (define in package scripts, keep this list current)
 
 - `pnpm dev` — run web + collab + db locally.
+- `pnpm dev:site` / `pnpm build:site` — landing page (:3100) / static export to `apps/site/out`.
 - `pnpm build` — build all apps.
 - `pnpm typecheck` / `pnpm lint` / `pnpm format`.
 - `pnpm db:generate` / `pnpm db:migrate` / `pnpm db:seed`.

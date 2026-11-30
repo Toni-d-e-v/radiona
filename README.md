@@ -51,6 +51,7 @@ pnpm workspaces · Vitest + Playwright · Docker.
 apps/
   web/        Next.js UI, server actions, route handlers
   collab/     Hocuspocus Yjs websocket server
+  site/       Public landing page (static export to apps/site/out)
 packages/
   db/         Drizzle schema, client, migrations, seed (all DB access lives here)
   shared/     zod schemas, permission logic (canAccess), shared types/constants
@@ -106,6 +107,7 @@ The seed creates:
 | Command                                       | What it does                          |
 | --------------------------------------------- | ------------------------------------- |
 | `pnpm dev`                                    | Run web + collab locally              |
+| `pnpm dev:site` / `pnpm build:site`           | Landing page on :3100 / static export |
 | `pnpm build`                                  | Build all apps/packages               |
 | `pnpm typecheck`                              | TypeScript check across the workspace |
 | `pnpm lint`                                   | ESLint across the workspace           |

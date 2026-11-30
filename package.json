@@ -10,6 +10,8 @@
   },
   "scripts": {
     "dev": "pnpm --parallel --filter @radiona/web --filter @radiona/collab run dev",
+    "dev:site": "pnpm --filter @radiona/site run dev",
+    "build:site": "pnpm --filter @radiona/site run build",
     "build": "pnpm -r --if-present run build",
     "typecheck": "pnpm -r --if-present run typecheck",
     "lint": "eslint .",
