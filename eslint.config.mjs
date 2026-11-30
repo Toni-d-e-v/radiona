@@ -45,8 +45,8 @@ export default tseslint.config(
   },
 
   {
-    // Next.js app: React + browser globals + Next core-web-vitals rules.
-    files: ['apps/web/**/*.{ts,tsx}'],
+    // Next.js apps: React + browser globals + Next core-web-vitals rules.
+    files: ['apps/web/**/*.{ts,tsx}', 'apps/site/**/*.{ts,tsx}'],
     languageOptions: {
       globals: { ...globals.browser, ...globals.node },
       parserOptions: { ecmaFeatures: { jsx: true } },
