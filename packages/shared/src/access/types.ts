@@ -5,6 +5,32 @@ export type OrgRole = 'owner' | 'admin' | 'member';
 export type MemberRole = 'lead' | 'member' | 'client_guest';
 export type UserKind = 'staff' | 'client';
 
+/**
+ * What a project member (role `member`) may do on that project. Owners, admins
+ * and leads always may; client guests never get these. Absent means the
+ * defaults, which match how members worked before grants existed.
+ */
+export interface MemberGrants {
+  /** Write documents, tasks, files and the project itself. Off: read only. */
+  edit: boolean;
+  /** Show things to the client: Client/Public visibility, publishing, client-visible tasks and files. */
+  share: boolean;
+  /** Archive and delete documents, tasks and files. */
+  delete: boolean;
+  /** See everyone's tracked time on the project, not only their own. */
+  seeTime: boolean;
+  /** Add people to the project and invite clients to it. */
+  invite: boolean;
+}
+
+export const DEFAULT_MEMBER_GRANTS: MemberGrants = {
+  edit: true,
+  share: true,
+  delete: true,
+  seeTime: true,
+  invite: false,
+};
+
 /** What the caller is trying to do to a resource. */
 export type Action = 'read' | 'write' | 'delete';
 
@@ -26,6 +52,8 @@ interface ProjectScoped {
   projectId: string;
   /** The acting user's role in THIS project, or null if not a member. */
   membership: MemberRole | null;
+  /** That member's grants; only consulted for role `member`. */
+  grants?: MemberGrants;
 }
 
 /** A block-editor page, gated by the visibility ladder. */
@@ -63,6 +91,7 @@ export interface MembersResource {
   type: 'members';
   orgId: string;
   membership: MemberRole | null;
+  grants?: MemberGrants;
 }
 
 /** A comment; access follows the parent entity it hangs off of. */
@@ -79,6 +108,7 @@ export interface ProjectResource {
   type: 'project';
   orgId: string;
   membership: MemberRole | null;
+  grants?: MemberGrants;
 }
 
 /** An agency client. `actorHasProjectInClient` lets staff members see clients they work under. */

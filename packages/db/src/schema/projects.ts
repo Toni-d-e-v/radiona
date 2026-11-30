@@ -1,4 +1,13 @@
-import { index, integer, pgTable, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
+import {
+  boolean,
+  index,
+  integer,
+  pgTable,
+  text,
+  timestamp,
+  unique,
+  uuid,
+} from 'drizzle-orm/pg-core';
 import { memberRole, projectStatus } from './enums';
 import { clients } from './clients';
 import { users } from './users';
@@ -45,6 +54,12 @@ export const projectMembers = pgTable(
     role: memberRole('role').notNull(),
     /** What this person does on the project ("Designer"). Display only: `role` grants access. */
     title: text('title'),
+    /** Grants for role `member` (leads and admins always have all). See MemberGrants. */
+    canEdit: boolean('can_edit').notNull().default(true),
+    canShare: boolean('can_share').notNull().default(true),
+    canDelete: boolean('can_delete').notNull().default(true),
+    canSeeTime: boolean('can_see_time').notNull().default(true),
+    canInvite: boolean('can_invite').notNull().default(false),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [

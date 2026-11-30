@@ -1,6 +1,13 @@
-import { canAccess, type Action, type CommentResource, type PageResource } from '@radiona/shared';
+import {
+  canAccess,
+  canSeeProjectTime,
+  canShareWithClient,
+  type Action,
+  type CommentResource,
+  type PageResource,
+} from '@radiona/shared';
 import { getUserById } from './users';
-import { getMembershipRole, getProjectOrg } from './projects';
+import { getMembership, getProjectOrg } from './projects';
 import { getPageAuthContext, getPageById } from './pages';
 import { getTaskAuthContext } from './tasks';
 import { getAttachmentWithOrg } from './attachments';
@@ -24,7 +31,7 @@ export async function canUserAccessPage(
   if (ctx.archived && !allowArchived) return false;
   if (user.orgId !== ctx.orgId) return false;
 
-  const membership = await getMembershipRole(ctx.projectId, user.id);
+  const { role: membership, grants } = await getMembership(ctx.projectId, user.id);
   return canAccess(
     { id: user.id, orgId: user.orgId, kind: user.kind, orgRole: user.orgRole },
     {
@@ -32,6 +39,7 @@ export async function canUserAccessPage(
       orgId: ctx.orgId,
       projectId: ctx.projectId,
       membership,
+      grants,
       visibility: ctx.visibility,
       published: ctx.published,
       authorId: ctx.authorId,
@@ -50,7 +58,7 @@ export async function canUserAccessTask(
   if (!user || !ctx) return false;
   if (user.orgId !== ctx.orgId) return false;
 
-  const membership = await getMembershipRole(ctx.projectId, user.id);
+  const { role: membership, grants } = await getMembership(ctx.projectId, user.id);
   return canAccess(
     { id: user.id, orgId: user.orgId, kind: user.kind, orgRole: user.orgRole },
     {
@@ -58,6 +66,7 @@ export async function canUserAccessTask(
       orgId: ctx.orgId,
       projectId: ctx.projectId,
       membership,
+      grants,
       clientVisible: ctx.clientVisible,
     },
     action,
@@ -83,7 +92,7 @@ export async function canUserAccessComment(
   if (!user || !parent) return false;
   if (user.orgId !== parent.orgId) return false;
 
-  const membership = await getMembershipRole(parent.projectId, user.id);
+  const { role: membership, grants } = await getMembership(parent.projectId, user.id);
   const actor = { id: user.id, orgId: user.orgId, kind: user.kind, orgRole: user.orgRole };
 
   return canAccess(
@@ -93,6 +102,7 @@ export async function canUserAccessComment(
       orgId: parent.orgId,
       projectId: parent.projectId,
       membership,
+      grants,
       authorId: commentAuthorId,
       parent:
         parent.kind === 'page'
@@ -117,10 +127,10 @@ export async function canUserAccessProject(
   const [user, ctx] = await Promise.all([getUserById(userId), getProjectOrg(projectId)]);
   if (!user || !ctx) return false;
   if (user.orgId !== ctx.orgId) return false;
-  const membership = await getMembershipRole(projectId, user.id);
+  const { role: membership, grants } = await getMembership(projectId, user.id);
   return canAccess(
     { id: user.id, orgId: user.orgId, kind: user.kind, orgRole: user.orgRole },
-    { type: 'project', orgId: ctx.orgId, membership },
+    { type: 'project', orgId: ctx.orgId, membership, grants },
     action,
   );
 }
@@ -150,8 +160,10 @@ export async function canUserAccessAttachment(
   const actor = user
     ? { id: user.id, orgId: user.orgId, kind: user.kind, orgRole: user.orgRole }
     : null;
-  const membership = user ? await getMembershipRole(file.projectId, user.id) : null;
-  const base = { orgId: file.orgId, projectId: file.projectId, membership };
+  const { role: membership, grants } = user
+    ? await getMembership(file.projectId, user.id)
+    : { role: null, grants: undefined };
+  const base = { orgId: file.orgId, projectId: file.projectId, membership, grants };
 
   let container: PageResource | CommentResource | undefined;
   if (file.pageId) {
@@ -204,10 +216,32 @@ export async function canUserAccessMembers(
 ): Promise<boolean> {
   const [user, ctx] = await Promise.all([getUserById(userId), getProjectOrg(projectId)]);
   if (!user || !ctx) return false;
-  const membership = await getMembershipRole(projectId, user.id);
+  const { role: membership, grants } = await getMembership(projectId, user.id);
   return canAccess(
     { id: user.id, orgId: user.orgId, kind: user.kind, orgRole: user.orgRole },
-    { type: 'members', orgId: ctx.orgId, membership },
+    { type: 'members', orgId: ctx.orgId, membership, grants },
     action,
   );
+}
+
+async function memberContext(userId: string, projectId: string) {
+  const [user, ctx] = await Promise.all([getUserById(userId), getProjectOrg(projectId)]);
+  if (!user || !ctx || user.orgId !== ctx.orgId) return null;
+  const { role, grants } = await getMembership(projectId, user.id);
+  return {
+    actor: { id: user.id, orgId: user.orgId, kind: user.kind, orgRole: user.orgRole },
+    resource: { orgId: ctx.orgId, membership: role, grants },
+  };
+}
+
+/** May this user show things on the project to its client (Client/Public, publish, share)? */
+export async function canUserShareInProject(userId: string, projectId: string): Promise<boolean> {
+  const c = await memberContext(userId, projectId);
+  return c ? canShareWithClient(c.actor, c.resource) : false;
+}
+
+/** Does this user see everyone's tracked time on the project, or only their own? */
+export async function canUserSeeProjectTime(userId: string, projectId: string): Promise<boolean> {
+  const c = await memberContext(userId, projectId);
+  return c ? canSeeProjectTime(c.actor, c.resource) : false;
 }

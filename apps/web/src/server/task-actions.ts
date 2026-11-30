@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache';
 import {
   canUserAccessProject,
   canUserAccessTask,
+  canUserShareInProject,
   createTask,
   deleteTask,
   getUserById,
@@ -104,11 +105,18 @@ export async function patchTaskAction(formData: FormData): Promise<ActionState> 
   const { taskId, ...patch } = parsed.data;
   const before = await getTaskById(taskId);
   if (!before) return { error: 'That task no longer exists.' };
+  if (
+    patch.clientVisible !== undefined &&
+    patch.clientVisible !== before.clientVisible &&
+    !(await canUserShareInProject(actor.id, before.projectId))
+  ) {
+    return { error: 'You can’t change what the client sees on this project.' };
+  }
 
   // An assignee has to be staff who can actually open the task.
   if (patch.assigneeId) {
     const assignee = await getUserById(patch.assigneeId);
-    if (assignee?.kind !== 'staff' || !(await canUserAccessTask(assignee.id, taskId, 'write'))) {
+    if (assignee?.kind !== 'staff' || !(await canUserAccessTask(assignee.id, taskId, 'read'))) {
       return { error: 'That person isn’t on this project. Add them to the team first.' };
     }
   }

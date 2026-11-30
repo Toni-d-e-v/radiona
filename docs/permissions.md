@@ -20,6 +20,21 @@ On each project, team members are a **Lead** or a **Member**, and can be given a
 title such as "Art director". The title is for display; access comes from the
 role.
 
+A lead can do everything on the project, including adding people. What a
+member may do is set per person on the project's **Team** page, by an owner,
+an admin or a lead:
+
+| Permission                | Without it                                                                                  |
+| ------------------------- | ------------------------------------------------------------------------------------------- |
+| **Edit**                  | Reads documents, tasks and files, changes nothing.                                          |
+| **Share with the client** | Can't set a document to Client or Public, publish it, or show a task or file in the portal. |
+| **Delete**                | Can't archive or delete documents, tasks and files.                                         |
+| **See everyone's time**   | Sees only the hours they logged themselves.                                                 |
+| **Invite people**         | Can't add teammates or invite clients to the project.                                       |
+
+New members get everything except inviting. The server checks each of these on
+every request, the live editor included.
+
 ## The four visibility steps
 
 Every document has one of four levels. Moving it up shows it to more people.

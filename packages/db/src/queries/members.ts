@@ -1,5 +1,5 @@
 import { and, eq, ne } from 'drizzle-orm';
-import type { MemberRole } from '@radiona/shared';
+import type { MemberGrants, MemberRole } from '@radiona/shared';
 import { db } from '../client';
 import { projectMembers, users } from '../schema';
 
@@ -12,6 +12,11 @@ export interface ProjectMemberItem {
   /** What they do here, e.g. "Designer". Display only. */
   title: string | null;
   avatarUrl: string | null;
+  canEdit: boolean;
+  canShare: boolean;
+  canDelete: boolean;
+  canSeeTime: boolean;
+  canInvite: boolean;
 }
 
 export async function listProjectMembers(projectId: string): Promise<ProjectMemberItem[]> {
@@ -24,6 +29,11 @@ export async function listProjectMembers(projectId: string): Promise<ProjectMemb
       role: projectMembers.role,
       title: projectMembers.title,
       avatarUrl: users.avatarUrl,
+      canEdit: projectMembers.canEdit,
+      canShare: projectMembers.canShare,
+      canDelete: projectMembers.canDelete,
+      canSeeTime: projectMembers.canSeeTime,
+      canInvite: projectMembers.canInvite,
     })
     .from(projectMembers)
     .innerJoin(users, eq(users.id, projectMembers.userId))
@@ -94,5 +104,23 @@ export async function setMemberTitle(
   await db
     .update(projectMembers)
     .set({ title })
+    .where(and(eq(projectMembers.projectId, projectId), eq(projectMembers.userId, userId)));
+}
+
+/** Set what a project member (role `member`) may do on the project. */
+export async function setMemberGrants(
+  projectId: string,
+  userId: string,
+  grants: MemberGrants,
+): Promise<void> {
+  await db
+    .update(projectMembers)
+    .set({
+      canEdit: grants.edit,
+      canShare: grants.share,
+      canDelete: grants.delete,
+      canSeeTime: grants.seeTime,
+      canInvite: grants.invite,
+    })
     .where(and(eq(projectMembers.projectId, projectId), eq(projectMembers.userId, userId)));
 }

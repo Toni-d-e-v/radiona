@@ -183,3 +183,14 @@ export const importPageSchema = z.object({
     ),
   size: z.number().max(IMPORT_MAX_BYTES, 'That file is over 2 MB.'),
 });
+
+/** What a project member may do: see MemberGrants. Checkboxes arrive as 'on' or absent. */
+export const memberGrantsSchema = z.object({
+  projectId: z.string().uuid(),
+  userId: z.string().uuid(),
+  edit: z.boolean(),
+  share: z.boolean(),
+  delete: z.boolean(),
+  seeTime: z.boolean(),
+  invite: z.boolean(),
+});

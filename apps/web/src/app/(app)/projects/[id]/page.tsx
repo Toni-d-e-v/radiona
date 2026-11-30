@@ -36,7 +36,7 @@ const money = (cents: number | null): string | null => (cents ? (cents / 100).to
 
 export default async function ProjectOverviewPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const { actor, project, membership, canWrite } = await requireProject(id);
+  const { actor, project, membership, grants, canWrite, canSeeTime } = await requireProject(id);
 
   const canBill = canAccess(actor, { type: 'billing', orgId: actor.orgId }, 'write');
   const [members, allTasks, pages, entries, activity, org] = await Promise.all([
@@ -44,7 +44,7 @@ export default async function ProjectOverviewPage({ params }: { params: Promise<
     listTasksForProject(project.id),
     listPagesForProject(project.id),
     // Guests of a project see neither its time nor its internal activity.
-    canWrite ? listTimeEntries(project.id) : [],
+    canWrite ? listTimeEntries(project.id, canSeeTime ? undefined : actor.id) : [],
     canWrite ? listProjectActivity(project.id) : [],
     canBill ? getOrganizationById(actor.orgId) : undefined,
   ]);
@@ -57,6 +57,7 @@ export default async function ProjectOverviewPage({ params }: { params: Promise<
         orgId: actor.orgId,
         projectId: project.id,
         membership,
+        grants,
         clientVisible: task.clientVisible,
       },
       'read',
@@ -70,6 +71,7 @@ export default async function ProjectOverviewPage({ params }: { params: Promise<
         orgId: actor.orgId,
         projectId: project.id,
         membership,
+        grants,
         visibility: page.visibility,
         published: page.published,
         authorId: page.authorId,

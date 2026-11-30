@@ -1,4 +1,11 @@
-export { canAccess, canSetPageVisibility } from './canAccess';
+export {
+  canAccess,
+  canSetPageVisibility,
+  canShareWithClient,
+  canSeeProjectTime,
+  grantsFor,
+} from './canAccess';
+export { DEFAULT_MEMBER_GRANTS } from './types';
 export type {
   Action,
   Actor,
@@ -6,6 +13,7 @@ export type {
   Resource,
   OrgRole,
   MemberRole,
+  MemberGrants,
   UserKind,
   Visibility,
   PageResource,

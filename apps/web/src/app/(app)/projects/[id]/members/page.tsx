@@ -8,6 +8,7 @@ import {
   MemberRoleSelect,
   MemberTitleInput,
 } from '@/components/workspace/forms';
+import { MemberPermissions } from '@/components/workspace/MemberPermissions';
 import { PendingInvitations } from '@/components/workspace/PendingInvitations';
 import { removeMemberAction } from '@/server/workspace-actions';
 import { ActionForm } from '@/components/ui/ActionForm';
@@ -18,10 +19,15 @@ export const dynamic = 'force-dynamic';
 
 export default async function MembersPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const { actor, project, membership } = await requireProject(id);
-  const resource = { type: 'members' as const, orgId: actor.orgId, membership };
+  const { actor, project, membership, grants } = await requireProject(id);
+  const resource = { type: 'members' as const, orgId: actor.orgId, membership, grants };
   if (!canAccess(actor, resource, 'read')) notFound();
   const canManage = canAccess(actor, resource, 'write');
+  // Roles, titles, removals and grants are for owners, admins and leads; a member
+  // allowed to invite may only add people.
+  const managesTeam =
+    canManage &&
+    (membership === 'lead' || canAccess(actor, { type: 'org', orgId: actor.orgId }, 'write'));
   const [members, candidates, invitations] = await Promise.all([
     listProjectMembers(project.id),
     canManage ? listAddableUsers(actor.orgId, project.id) : [],
@@ -39,8 +45,12 @@ export default async function MembersPage({ params }: { params: Promise<{ id: st
         actions={
           canManage ? (
             <>
-              <InviteToProjectButton projectId={project.id} />
-              <AddMemberButton projectId={project.id} candidates={candidates} />
+              <InviteToProjectButton projectId={project.id} canAddLead={managesTeam} />
+              <AddMemberButton
+                projectId={project.id}
+                candidates={candidates}
+                canAddLead={managesTeam}
+              />
             </>
           ) : null
         }
@@ -60,7 +70,7 @@ export default async function MembersPage({ params }: { params: Promise<{ id: st
                     {member.name}
                     <span className="ml-2 text-meta text-ink-muted">{member.email}</span>
                   </p>
-                  {canManage ? (
+                  {managesTeam ? (
                     <MemberTitleInput
                       projectId={project.id}
                       userId={member.userId}
@@ -72,8 +82,22 @@ export default async function MembersPage({ params }: { params: Promise<{ id: st
                   ) : null}
                 </div>
               </div>
-              <div className="flex shrink-0 items-center gap-3">
-                {canManage && member.kind === 'staff' ? (
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                {managesTeam && member.role === 'member' && member.kind === 'staff' ? (
+                  <MemberPermissions
+                    projectId={project.id}
+                    userId={member.userId}
+                    name={member.name}
+                    grants={{
+                      edit: member.canEdit,
+                      share: member.canShare,
+                      delete: member.canDelete,
+                      seeTime: member.canSeeTime,
+                      invite: member.canInvite,
+                    }}
+                  />
+                ) : null}
+                {managesTeam && member.kind === 'staff' ? (
                   <MemberRoleSelect
                     projectId={project.id}
                     userId={member.userId}
@@ -85,7 +109,7 @@ export default async function MembersPage({ params }: { params: Promise<{ id: st
                     {roleLabel(member.role)}
                   </Badge>
                 )}
-                {canManage && member.userId !== actor.id ? (
+                {managesTeam && member.userId !== actor.id ? (
                   <ActionForm
                     action={removeMemberAction}
                     confirm={{

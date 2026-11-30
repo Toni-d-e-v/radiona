@@ -10,7 +10,7 @@ import {
   canUserAccessPage,
   createPage,
   deleteArchivedPage,
-  getMembershipRole,
+  getMembership,
   getPageAuthContext,
   getPageById,
   getUserById,
@@ -185,12 +185,13 @@ export async function setVisibilityAction(
   if (!ctx || ctx.archived || ctx.orgId !== actor.orgId) {
     return { error: 'You don’t have permission to edit this page.' };
   }
-  const membership = await getMembershipRole(ctx.projectId, actor.id);
+  const { role: membership, grants } = await getMembership(ctx.projectId, actor.id);
   const resource = {
     type: 'page' as const,
     orgId: ctx.orgId,
     projectId: ctx.projectId,
     membership,
+    grants,
     visibility: ctx.visibility,
     published: ctx.published,
     authorId: ctx.authorId,
@@ -200,7 +201,10 @@ export async function setVisibilityAction(
       error:
         visibility === 'private' && canAccess(actor, resource, 'write')
           ? 'Only the person who created this page can make it private.'
-          : 'You don’t have permission to edit this page.',
+          : (visibility === 'client' || visibility === 'public') &&
+              canAccess(actor, resource, 'write')
+            ? 'You can’t share documents with the client on this project. Ask a lead or an admin.'
+            : 'You don’t have permission to edit this page.',
     };
   }
 
@@ -214,9 +218,13 @@ export async function archivePageAction(
   _prev: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
+  const actor = await getActor();
+  if (!actor) return { error: SIGNED_OUT };
   const pageId = String(formData.get('pageId'));
-  const denied = await assertPageWrite(pageId);
-  if (denied) return { error: denied };
+  // Archiving takes a document away from everyone: it needs the right to delete.
+  if (!(await canUserAccessPage(actor.id, pageId, 'delete'))) {
+    return { error: 'You can’t archive documents on this project.' };
+  }
 
   const ctx = await getPageAuthContext(pageId);
   await archivePage(pageId);

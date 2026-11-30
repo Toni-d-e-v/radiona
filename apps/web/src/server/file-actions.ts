@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import {
   canUserAccessAttachment,
+  canUserShareInProject,
   deleteAttachment,
   getAttachmentWithOrg,
   recordActivity,
@@ -26,9 +27,13 @@ export async function setFileVisibilityAction(
     return { error: 'You can’t change this file.' };
   }
   const visible = formData.get('clientVisible') === 'true';
-  await setAttachmentClientVisible(id, visible);
   const file = await getAttachmentWithOrg(id);
-  if (file) revalidatePath(`/projects/${file.projectId}/files`);
+  if (!file) return { error: 'That file no longer exists.' };
+  if (!(await canUserShareInProject(actor.id, file.projectId))) {
+    return { error: 'You can’t change what the client sees on this project.' };
+  }
+  await setAttachmentClientVisible(id, visible);
+  revalidatePath(`/projects/${file.projectId}/files`);
   return { ok: true, message: visible ? 'Shared with the client.' : 'Hidden from the client.' };
 }
 

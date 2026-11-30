@@ -44,12 +44,13 @@ export default async function TimePage({
 }) {
   const { id } = await params;
   const { range } = await searchParams;
-  const { actor, project, client } = await requireProject(id, 'write');
+  const { actor, project, client, canWrite, canSeeTime } = await requireProject(id);
   const canBill = canAccess(actor, { type: 'billing', orgId: actor.orgId }, 'write');
 
   const [running, allEntries, org, defaultRate, unbilled] = await Promise.all([
     getRunningTimer(actor.id),
-    listTimeEntries(project.id),
+    // Without the grant, a member sees only their own hours.
+    listTimeEntries(project.id, canSeeTime ? undefined : actor.id),
     getOrganizationById(actor.orgId),
     getDefaultRate(project.id),
     canBill ? listUnbilledEntries(actor.orgId, project.id) : [],
@@ -94,14 +95,16 @@ export default async function TimePage({
           </>
         }
         actions={
-          <>
-            <AddEntryButton projectId={project.id} defaultRateCents={defaultRate} />
-            <TimerControl
-              projectId={project.id}
-              running={runningHere}
-              defaultRateCents={defaultRate}
-            />
-          </>
+          canWrite ? (
+            <>
+              <AddEntryButton projectId={project.id} defaultRateCents={defaultRate} />
+              <TimerControl
+                projectId={project.id}
+                running={runningHere}
+                defaultRateCents={defaultRate}
+              />
+            </>
+          ) : null
         }
       />
 

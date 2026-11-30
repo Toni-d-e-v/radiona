@@ -1,5 +1,5 @@
 import { and, desc, eq, isNull } from 'drizzle-orm';
-import { isUuid, type Actor, type MemberRole } from '@radiona/shared';
+import { isUuid, type Actor, type MemberGrants, type MemberRole } from '@radiona/shared';
 import { db } from '../client';
 import { attachments, clients, projectMembers, projects } from '../schema';
 
@@ -94,6 +94,28 @@ export async function getMembershipRole(
     where: and(eq(projectMembers.projectId, projectId), eq(projectMembers.userId, userId)),
   });
   return row?.role ?? null;
+}
+
+/** A user's role on a project and, for role `member`, what they may do there. */
+export async function getMembership(
+  projectId: string,
+  userId: string,
+): Promise<{ role: MemberRole | null; grants: MemberGrants | undefined }> {
+  if (!isUuid(projectId) || !isUuid(userId)) return { role: null, grants: undefined };
+  const row = await db.query.projectMembers.findFirst({
+    where: and(eq(projectMembers.projectId, projectId), eq(projectMembers.userId, userId)),
+  });
+  if (!row) return { role: null, grants: undefined };
+  return {
+    role: row.role,
+    grants: {
+      edit: row.canEdit,
+      share: row.canShare,
+      delete: row.canDelete,
+      seeTime: row.canSeeTime,
+      invite: row.canInvite,
+    },
+  };
 }
 
 function slugify(name: string): string {

@@ -19,14 +19,26 @@ export function PageActions({
   pageId,
   visibility,
   isAuthor,
+  canShare = true,
+  canDelete = true,
   shareSlot,
 }: {
   pageId: string;
   visibility: Visibility;
   /** Only the page's creator may make it private. */
   isAuthor: boolean;
+  /** May set Client or Public (the server checks this too). */
+  canShare?: boolean;
+  /** May archive (the server checks this too). */
+  canDelete?: boolean;
   shareSlot?: React.ReactNode;
 }) {
+  const locked = (level: Visibility): string | null =>
+    level === 'private' && !isAuthor
+      ? 'Only the person who created it can make it private'
+      : (level === 'client' || level === 'public') && !canShare && level !== visibility
+        ? 'You can’t share with the client on this project'
+        : null;
   return (
     <div className="flex items-center gap-1.5">
       <Menu
@@ -38,14 +50,12 @@ export function PageActions({
       >
         <MenuLabel>Who can see this</MenuLabel>
         {LEVELS.map((level) =>
-          level === 'private' && !isAuthor ? (
+          locked(level) ? (
             <MenuItem key={level} disabled className="cursor-not-allowed opacity-60">
               <VisibilityChip visibility={level} compact />
               <span className="flex-1">
-                <span className="block">Private</span>
-                <span className="block text-label text-ink-subtle">
-                  Only the person who created it can make it private
-                </span>
+                <span className="block capitalize">{level}</span>
+                <span className="block text-label text-ink-subtle">{locked(level)}</span>
               </span>
             </MenuItem>
           ) : (
@@ -65,29 +75,31 @@ export function PageActions({
         )}
       </Menu>
 
-      {shareSlot}
+      {canShare ? shareSlot : null}
 
-      <Menu
-        trigger={
-          <Button type="button" variant="ghost" size="sm" aria-label="More actions">
-            <MoreHorizontal />
-          </Button>
-        }
-      >
-        <ActionMenuItem
-          action={archivePageAction}
-          fields={{ pageId }}
-          className="text-danger"
-          confirm={{
-            title: 'Archive this document?',
-            body: 'It and any documents nested under it leave the sidebar, and public links stop working. You can restore them from Docs → Archived.',
-            confirmLabel: 'Archive document',
-          }}
+      {canDelete ? (
+        <Menu
+          trigger={
+            <Button type="button" variant="ghost" size="sm" aria-label="More actions">
+              <MoreHorizontal />
+            </Button>
+          }
         >
-          <Archive />
-          Archive document
-        </ActionMenuItem>
-      </Menu>
+          <ActionMenuItem
+            action={archivePageAction}
+            fields={{ pageId }}
+            className="text-danger"
+            confirm={{
+              title: 'Archive this document?',
+              body: 'It and any documents nested under it leave the sidebar, and public links stop working. You can restore them from Docs → Archived.',
+              confirmLabel: 'Archive document',
+            }}
+          >
+            <Archive />
+            Archive document
+          </ActionMenuItem>
+        </Menu>
+      ) : null}
     </div>
   );
 }

@@ -26,7 +26,7 @@ export default async function ProjectLayout({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const { actor, project, client, membership, canWrite } = await requireProject(id);
+  const { actor, project, client, membership, grants, canWrite } = await requireProject(id);
 
   const allPages = await listPagesForProject(project.id);
   const pages = allPages.filter((page) =>
@@ -37,6 +37,7 @@ export default async function ProjectLayout({
         orgId: actor.orgId,
         projectId: project.id,
         membership,
+        grants,
         visibility: page.visibility,
         published: page.published,
         authorId: page.authorId,

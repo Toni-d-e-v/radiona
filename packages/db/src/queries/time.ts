@@ -141,7 +141,11 @@ export async function createManualEntry(input: {
   return row;
 }
 
-export async function listTimeEntries(projectId: string): Promise<TimeEntryItem[]> {
+/** A project's time, newest first; `onlyUserId` limits it to one person's own entries. */
+export async function listTimeEntries(
+  projectId: string,
+  onlyUserId?: string,
+): Promise<TimeEntryItem[]> {
   return db
     .select({
       id: timeEntries.id,
@@ -158,7 +162,11 @@ export async function listTimeEntries(projectId: string): Promise<TimeEntryItem[
     .from(timeEntries)
     .leftJoin(users, eq(users.id, timeEntries.userId))
     .leftJoin(tasks, eq(tasks.id, timeEntries.taskId))
-    .where(eq(timeEntries.projectId, projectId))
+    .where(
+      onlyUserId
+        ? and(eq(timeEntries.projectId, projectId), eq(timeEntries.userId, onlyUserId))
+        : eq(timeEntries.projectId, projectId),
+    )
     .orderBy(desc(timeEntries.startedAt));
 }
 

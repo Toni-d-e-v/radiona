@@ -34,7 +34,14 @@ export {
 } from './invoicing';
 export type { InvoiceTotals, InvoiceStatusName } from './invoicing';
 
-export { canAccess, canSetPageVisibility } from './access';
+export {
+  canAccess,
+  canSetPageVisibility,
+  canShareWithClient,
+  canSeeProjectTime,
+  grantsFor,
+  DEFAULT_MEMBER_GRANTS,
+} from './access';
 export type {
   Action,
   Actor,
@@ -42,6 +49,7 @@ export type {
   Resource,
   OrgRole,
   MemberRole,
+  MemberGrants,
   UserKind,
   PageResource,
   TaskResource,

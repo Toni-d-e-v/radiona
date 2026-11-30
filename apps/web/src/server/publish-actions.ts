@@ -5,6 +5,7 @@ import { cookies } from 'next/headers';
 import { revalidatePath } from 'next/cache';
 import {
   canUserAccessPage,
+  canUserShareInProject,
   getPageAuthContext,
   getPublicPageBySlug,
   publishPage,
@@ -37,6 +38,11 @@ export async function publishPageAction(
 
   if (!(await canUserAccessPage(actor.id, parsed.data.pageId, 'write'))) {
     return { error: 'You cannot publish this page.' };
+  }
+  // Publishing shows the page to the world.
+  const publishCtx = await getPageAuthContext(parsed.data.pageId);
+  if (!publishCtx || !(await canUserShareInProject(actor.id, publishCtx.projectId))) {
+    return { error: 'You can’t publish documents on this project. Ask a lead or an admin.' };
   }
 
   // undefined keeps the current password — an untouched field must never unlock a page.

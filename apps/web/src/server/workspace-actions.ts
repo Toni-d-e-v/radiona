@@ -11,7 +11,9 @@ import {
   deleteInvitation,
   getClientById,
   getInvitationById,
+  getMembership,
   getMembershipRole,
+  setMemberGrants,
   deleteProject,
   getProjectById,
   getUserByEmail,
@@ -28,8 +30,10 @@ import {
 import {
   addMemberSchema,
   canAccess,
+  type Actor,
   clientInviteSchema,
   clientSchema,
+  memberGrantsSchema,
   memberTitleSchema,
   moneyInputSchema,
   projectInviteSchema,
@@ -252,6 +256,16 @@ async function isOnlyLead(projectId: string, userId: string): Promise<boolean> {
   );
 }
 
+/**
+ * Owners, admins and the project's leads run the team. A member who was only
+ * allowed to invite people may add someone new, never as a lead, and may not
+ * change or remove anyone already there.
+ */
+async function managesTeam(actor: Actor, projectId: string): Promise<boolean> {
+  if (canAccess(actor, { type: 'org', orgId: actor.orgId }, 'write')) return true;
+  return (await getMembershipRole(projectId, actor.id)) === 'lead';
+}
+
 /** Add someone, or change the role they already have. */
 export async function addMemberAction(
   _prev: ActionState,
@@ -287,6 +301,9 @@ export async function addMemberAction(
   }
 
   const existed = (await getMembershipRole(projectId, userId)) !== null;
+  if (!(await managesTeam(actor, projectId)) && (existed || role === 'lead')) {
+    return { error: 'Only owners, admins and the project’s leads can change roles.' };
+  }
   await addProjectMember(projectId, userId, role);
   if (!existed) {
     await recordActivity({
@@ -330,6 +347,9 @@ export async function inviteToProjectAction(
   if (!(await canUserAccessMembers(actor.id, projectId, 'write'))) {
     return { error: 'You cannot manage members on this project.' };
   }
+  if (memberRole === 'lead' && !(await managesTeam(actor, projectId))) {
+    return { error: 'Only owners, admins and the project’s leads can add a lead.' };
+  }
 
   const existing = await getUserByEmail(email);
   if (existing) {
@@ -368,7 +388,10 @@ export async function setMemberTitleAction(
   });
   if (!parsed.success) return { error: firstError(parsed.error.issues) };
   const { projectId, userId, title } = parsed.data;
-  if (!(await canUserAccessMembers(actor.id, projectId, 'write'))) {
+  if (
+    !(await canUserAccessMembers(actor.id, projectId, 'write')) ||
+    !(await managesTeam(actor, projectId))
+  ) {
     return { error: 'You cannot manage members on this project.' };
   }
   if ((await getMembershipRole(projectId, userId)) === null) {
@@ -377,6 +400,51 @@ export async function setMemberTitleAction(
   await setMemberTitle(projectId, userId, title || null);
   revalidatePath(`/projects/${projectId}`, 'layout');
   return { ok: true, message: title ? `Role set to ${title}.` : 'Role cleared.' };
+}
+
+/**
+ * What a member may do on a project. Only owners, admins and the project's leads
+ * decide this; a member allowed to invite people may not hand out grants.
+ */
+export async function setMemberGrantsAction(
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const actor = await getActor();
+  if (!actor) return { error: SIGNED_OUT };
+  const parsed = memberGrantsSchema.safeParse({
+    projectId: formData.get('projectId'),
+    userId: formData.get('userId'),
+    edit: formData.get('edit') === 'on',
+    share: formData.get('share') === 'on',
+    delete: formData.get('delete') === 'on',
+    seeTime: formData.get('seeTime') === 'on',
+    invite: formData.get('invite') === 'on',
+  });
+  if (!parsed.success) return { error: firstError(parsed.error.issues) };
+  const { projectId, userId, ...grants } = parsed.data;
+
+  if (
+    !(await canUserAccessMembers(actor.id, projectId, 'write')) ||
+    !(await managesTeam(actor, projectId))
+  ) {
+    return { error: 'Only owners, admins and the project’s leads can change permissions.' };
+  }
+  const target = await getMembership(projectId, userId);
+  if (target.role !== 'member') {
+    return { error: 'Permissions apply to members. Leads and admins can always do everything.' };
+  }
+  await setMemberGrants(projectId, userId, grants);
+  await recordActivity({
+    orgId: actor.orgId,
+    projectId,
+    actorId: actor.id,
+    action: 'changed permissions of',
+    entityType: 'member',
+    entityId: userId,
+  });
+  revalidatePath(`/projects/${projectId}`, 'layout');
+  return { ok: true, message: 'Permissions saved.' };
 }
 
 /**
@@ -467,7 +535,10 @@ export async function removeMemberAction(
 
   const projectId = String(formData.get('projectId'));
   const userId = String(formData.get('userId'));
-  if (!(await canUserAccessMembers(actor.id, projectId, 'write'))) {
+  if (
+    !(await canUserAccessMembers(actor.id, projectId, 'write')) ||
+    !(await managesTeam(actor, projectId))
+  ) {
     return { error: 'Only owners, admins, and project leads can remove members.' };
   }
   if ((await getMembershipRole(projectId, userId)) === null) {

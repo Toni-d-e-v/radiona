@@ -28,7 +28,7 @@ export default async function ProjectDocsPage({
 }) {
   const { id } = await params;
   const { archived: archivedParam } = await searchParams;
-  const { actor, project, membership, canWrite } = await requireProject(id);
+  const { actor, project, membership, grants, canWrite } = await requireProject(id);
   const showArchived = archivedParam === '1' && canWrite;
 
   const all = showArchived
@@ -42,6 +42,7 @@ export default async function ProjectDocsPage({
         orgId: actor.orgId,
         projectId: project.id,
         membership,
+        grants,
         visibility: page.visibility,
         published: page.published,
         authorId: page.authorId,
@@ -116,6 +117,7 @@ export default async function ProjectDocsPage({
                       orgId: actor.orgId,
                       projectId: project.id,
                       membership,
+                      grants,
                       visibility: page.visibility,
                       published: page.published,
                       authorId: page.authorId,

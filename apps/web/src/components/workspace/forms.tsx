@@ -104,10 +104,12 @@ export function NewProjectButton({ clientId }: { clientId: string }) {
 function AddMemberForm({
   projectId,
   candidates,
+  canAddLead,
   onDone,
 }: {
   projectId: string;
   candidates: { id: string; name: string; email: string; kind: 'staff' | 'client' }[];
+  canAddLead: boolean;
   onDone?: () => void;
 }) {
   const [state, form, pending] = useFormAction(addMemberAction);
@@ -150,7 +152,7 @@ function AddMemberForm({
           </Select>
         ) : (
           <Select name="role" key="staff" defaultValue="member">
-            <option value="lead">Lead</option>
+            {canAddLead ? <option value="lead">Lead</option> : null}
             <option value="member">Member</option>
           </Select>
         )}
@@ -168,18 +170,34 @@ function AddMemberForm({
 export function AddMemberButton({
   projectId,
   candidates,
+  canAddLead = true,
 }: {
   projectId: string;
   candidates: { id: string; name: string; email: string; kind: 'staff' | 'client' }[];
+  /** Only owners, admins and leads may add a lead (the server checks this too). */
+  canAddLead?: boolean;
 }) {
   return (
     <FormDialog label="Add member" icon={<UserPlus />} title="Add someone to this project">
-      {(close) => <AddMemberForm projectId={projectId} candidates={candidates} onDone={close} />}
+      {(close) => (
+        <AddMemberForm
+          projectId={projectId}
+          candidates={candidates}
+          canAddLead={canAddLead}
+          onDone={close}
+        />
+      )}
     </FormDialog>
   );
 }
 
-function InviteToProjectForm({ projectId }: { projectId: string }) {
+function InviteToProjectForm({
+  projectId,
+  canAddLead,
+}: {
+  projectId: string;
+  canAddLead: boolean;
+}) {
   const [state, form, pending] = useFormAction(inviteToProjectAction);
   useRefreshOnSuccess(state, { quiet: true });
   return (
@@ -192,7 +210,7 @@ function InviteToProjectForm({ projectId }: { projectId: string }) {
         <Select name="memberRole" defaultValue="client_guest">
           <option value="client_guest">Client guest</option>
           <option value="member">Team member</option>
-          <option value="lead">Team lead</option>
+          {canAddLead ? <option value="lead">Team lead</option> : null}
         </Select>
       </Field>
       <FormMessage error={state.error} message={state.message} />
@@ -205,7 +223,13 @@ function InviteToProjectForm({ projectId }: { projectId: string }) {
   );
 }
 
-export function InviteToProjectButton({ projectId }: { projectId: string }) {
+export function InviteToProjectButton({
+  projectId,
+  canAddLead = true,
+}: {
+  projectId: string;
+  canAddLead?: boolean;
+}) {
   return (
     <FormDialog
       label="Invite by email"
@@ -213,7 +237,7 @@ export function InviteToProjectButton({ projectId }: { projectId: string }) {
       variant="secondary"
       title="Invite someone to this project"
     >
-      {() => <InviteToProjectForm projectId={projectId} />}
+      {() => <InviteToProjectForm projectId={projectId} canAddLead={canAddLead} />}
     </FormDialog>
   );
 }

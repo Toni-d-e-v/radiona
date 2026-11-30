@@ -8,6 +8,7 @@ import { getSignedInUser } from '@/lib/session';
 import { PageEditorLoader } from '@/components/editor/PageEditorLoader';
 import { DocumentTools } from '@/components/editor/DocumentTools';
 import { listMentionCandidates } from '@/lib/mention-candidates';
+import { renderSnapshotHtml } from '@/lib/public-page';
 import { PageTitle } from '@/components/editor/PageTitle';
 import { PageActions } from '@/components/editor/PageActions';
 import { Comments } from '@/components/comments/Comments';
@@ -22,7 +23,7 @@ export default async function PageEditorPage({
   params: Promise<{ id: string; pageId: string }>;
 }) {
   const { id, pageId } = await params;
-  const { actor, project, membership } = await requireProject(id);
+  const { actor, project, membership, grants, canShare } = await requireProject(id);
 
   const page = await getPageById(pageId);
   if (!page || page.projectId !== project.id || page.archivedAt) notFound();
@@ -32,6 +33,7 @@ export default async function PageEditorPage({
     orgId: actor.orgId,
     projectId: project.id,
     membership,
+    grants,
     visibility: page.visibility,
     published: page.published,
     authorId: page.createdBy,
@@ -66,6 +68,8 @@ export default async function PageEditorPage({
             pageId={page.id}
             visibility={page.visibility}
             isAuthor={page.createdBy === actor.id}
+            canShare={canShare}
+            canDelete={canAccess(actor, pageResource, 'delete')}
             shareSlot={
               <ShareButton
                 pageId={page.id}
@@ -86,14 +90,25 @@ export default async function PageEditorPage({
         <PageTitle pageId={page.id} title={page.title} canWrite={canWrite} />
 
         <div className="mt-6">
-          <PageEditorLoader
-            pageId={page.id}
-            title={page.title}
-            people={mentionPeople}
-            canWrite={canWrite}
-            initialToken={collabToken}
-            userName={user?.name ?? 'Anonymous'}
-          />
+          {canWrite ? (
+            <PageEditorLoader
+              pageId={page.id}
+              title={page.title}
+              people={mentionPeople}
+              canWrite={canWrite}
+              initialToken={collabToken}
+              userName={user?.name ?? 'Anonymous'}
+            />
+          ) : (
+            // Read only: the live editor needs write access to connect, so show
+            // the saved document, as the client portal does.
+            <article
+              className="prose-radiona"
+              dangerouslySetInnerHTML={{
+                __html: await renderSnapshotHtml(page.content, page.contentText),
+              }}
+            />
+          )}
         </div>
 
         <div className="mt-16 border-t border-line pt-8">

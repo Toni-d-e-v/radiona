@@ -3,6 +3,7 @@ import type {
   Actor,
   AttachmentResource,
   CommentResource,
+  MemberGrants,
   MemberRole,
   PageResource,
   Resource,
@@ -10,6 +11,7 @@ import type {
   TaskResource,
   Visibility,
 } from './types';
+import { DEFAULT_MEMBER_GRANTS } from './types';
 
 /**
  * The single authorization gate. Every server read and mutation — in the web
@@ -46,11 +48,11 @@ export function canAccess(subject: Subject, resource: Resource, action: Action):
     case 'attachment':
       return canAccessAttachment(subject, resource, action);
     case 'members':
-      return canManageMembers(subject, resource.membership, action);
+      return canManageMembers(subject, resource.membership, action, resource.grants);
     case 'comment':
       return canAccessComment(subject, resource, action);
     case 'project':
-      return canAccessProject(subject, resource.membership, action);
+      return canAccessProject(subject, resource.membership, action, resource.grants);
     case 'client':
       return canAccessClient(subject, resource.actorHasProjectInClient ?? false, action);
     case 'org':
@@ -111,6 +113,7 @@ function canReadPageAs(subject: Actor, page: PageResource): boolean {
 function canWritePageAs(subject: Actor, page: PageResource): boolean {
   if (isOwnerAdmin(subject)) return true;
   if (!isStaffMember(subject, page.membership)) return false; // guests never write pages
+  if (!grantsFor(page.membership, page.grants).edit) return false;
   if (page.visibility === 'private') {
     return page.authorId !== null && subject.id === page.authorId;
   }
@@ -118,7 +121,11 @@ function canWritePageAs(subject: Actor, page: PageResource): boolean {
 }
 
 function canAccessPage(subject: Actor, page: PageResource, action: Action): boolean {
-  return action === 'read' ? canReadPageAs(subject, page) : canWritePageAs(subject, page);
+  if (action === 'read') return canReadPageAs(subject, page);
+  if (!canWritePageAs(subject, page)) return false;
+  return (
+    action !== 'delete' || isOwnerAdmin(subject) || grantsFor(page.membership, page.grants).delete
+  );
 }
 
 /**
@@ -131,6 +138,10 @@ export function canSetPageVisibility(
   target: Visibility,
 ): boolean {
   if (!canAccess(subject, page, 'write')) return false;
+  // Client and Public show the page to people outside the team.
+  if ((target === 'client' || target === 'public') && !canShareWithClient(subject, page)) {
+    return false;
+  }
   if (target !== 'private') return true;
   return subject !== null && page.authorId !== null && subject.id === page.authorId;
 }
@@ -144,8 +155,9 @@ function canAccessTask(subject: Actor, task: TaskResource, action: Action): bool
   if (action === 'read') {
     return staffMember || (guest && task.clientVisible);
   }
-  // write / delete
-  return staffMember;
+  if (!staffMember) return false;
+  const grants = grantsFor(task.membership, task.grants);
+  return action === 'delete' ? grants.edit && grants.delete : grants.edit;
 }
 
 // --- comments -------------------------------------------------------------
@@ -209,31 +221,88 @@ function canAccessContained(
 
 function canAccessAttachment(subject: Actor, file: AttachmentResource, action: Action): boolean {
   if (isOwnerAdmin(subject)) return true;
-  if (isStaffMember(subject, file.membership)) return true;
+  if (isStaffMember(subject, file.membership)) {
+    if (action === 'read') return true;
+    const grants = grantsFor(file.membership, file.grants);
+    return action === 'delete' ? grants.edit && grants.delete : grants.edit;
+  }
   return action === 'read' && isClientGuest(file.membership) && file.clientVisible;
 }
 
 // --- project membership ---------------------------------------------------
 
 /** Members list: staff on the project may read it; owner/admin and leads change it. */
-function canManageMembers(subject: Actor, membership: MemberRole | null, action: Action): boolean {
+function canManageMembers(
+  subject: Actor,
+  membership: MemberRole | null,
+  action: Action,
+  grants?: MemberGrants,
+): boolean {
   if (isOwnerAdmin(subject)) return true;
   if (!isStaffMember(subject, membership)) return false;
-  return action === 'read' || membership === 'lead';
+  return action === 'read' || membership === 'lead' || grantsFor(membership, grants).invite;
 }
 
-function canAccessProject(subject: Actor, membership: MemberRole | null, action: Action): boolean {
+function canAccessProject(
+  subject: Actor,
+  membership: MemberRole | null,
+  action: Action,
+  grants?: MemberGrants,
+): boolean {
   if (isOwnerAdmin(subject)) return true;
   if (action === 'read') {
     return isStaffMember(subject, membership) || isClientGuest(membership);
   }
   if (action === 'delete') return false; // only owner/admin, handled above
   // write: staff project members (leads and members) may edit their project.
-  return isStaffMember(subject, membership);
+  return isStaffMember(subject, membership) && grantsFor(membership, grants).edit;
 }
 
 function canAccessClient(subject: Actor, hasProjectInClient: boolean, action: Action): boolean {
   if (isOwnerAdmin(subject)) return true;
   if (subject.kind !== 'staff') return false; // client guests get no client-level access
   return action === 'read' && hasProjectInClient;
+}
+
+// --- member grants ----------------------------------------------------------
+
+const ALL_GRANTS: MemberGrants = {
+  edit: true,
+  share: true,
+  delete: true,
+  seeTime: true,
+  invite: true,
+};
+
+/** The grants that apply: leads have all, members their own (or the defaults). */
+export function grantsFor(membership: MemberRole | null, grants?: MemberGrants): MemberGrants {
+  if (membership === 'lead') return ALL_GRANTS;
+  if (membership === 'member') return grants ?? DEFAULT_MEMBER_GRANTS;
+  return { edit: false, share: false, delete: false, seeTime: false, invite: false };
+}
+
+/**
+ * Whether the subject may show something on this project to the client: set a
+ * page to Client or Public, publish it, or make a task or file client-visible.
+ */
+export function canShareWithClient(
+  subject: Subject,
+  resource: { orgId: string; membership: MemberRole | null; grants?: MemberGrants },
+): boolean {
+  if (subject === null || subject.orgId !== resource.orgId) return false;
+  if (isOwnerAdmin(subject)) return true;
+  if (!isStaffMember(subject, resource.membership)) return false;
+  const grants = grantsFor(resource.membership, resource.grants);
+  return grants.edit && grants.share;
+}
+
+/** Whether the subject sees everyone's time on the project, or only their own. */
+export function canSeeProjectTime(
+  subject: Subject,
+  resource: { orgId: string; membership: MemberRole | null; grants?: MemberGrants },
+): boolean {
+  if (subject === null || subject.orgId !== resource.orgId) return false;
+  if (isOwnerAdmin(subject)) return true;
+  if (!isStaffMember(subject, resource.membership)) return false;
+  return grantsFor(resource.membership, resource.grants).seeTime;
 }

@@ -27,10 +27,13 @@ export function Attachments({
   projectId,
   files,
   canUpload,
+  canShare = canUpload,
 }: {
   projectId: string;
   files: FileItem[];
   canUpload: boolean;
+  /** May show files to the client (the server checks this too). */
+  canShare?: boolean;
 }) {
   const router = useRouter();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -137,26 +140,28 @@ export function Attachments({
                 )}
                 {canUpload ? (
                   <>
-                    <ActionForm action={setFileVisibilityAction}>
-                      <input type="hidden" name="fileId" value={file.id} />
-                      <input
-                        type="hidden"
-                        name="clientVisible"
-                        value={file.clientVisible ? 'false' : 'true'}
-                      />
-                      <Button
-                        type="submit"
-                        variant="ghost"
-                        size="sm"
-                        aria-label={
-                          file.clientVisible
-                            ? `Hide ${file.filename} from the client`
-                            : `Share ${file.filename} with the client`
-                        }
-                      >
-                        {file.clientVisible ? 'Stop sharing' : 'Share with client'}
-                      </Button>
-                    </ActionForm>
+                    {canShare ? (
+                      <ActionForm action={setFileVisibilityAction}>
+                        <input type="hidden" name="fileId" value={file.id} />
+                        <input
+                          type="hidden"
+                          name="clientVisible"
+                          value={file.clientVisible ? 'false' : 'true'}
+                        />
+                        <Button
+                          type="submit"
+                          variant="ghost"
+                          size="sm"
+                          aria-label={
+                            file.clientVisible
+                              ? `Hide ${file.filename} from the client`
+                              : `Share ${file.filename} with the client`
+                          }
+                        >
+                          {file.clientVisible ? 'Stop sharing' : 'Share with client'}
+                        </Button>
+                      </ActionForm>
+                    ) : null}
                     <ActionForm
                       action={deleteFileAction}
                       confirm={{

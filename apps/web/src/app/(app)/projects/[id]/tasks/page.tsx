@@ -17,7 +17,7 @@ export default async function TasksPage({
 }) {
   const { id } = await params;
   const { task: openTaskId } = await searchParams;
-  const { actor, project, membership } = await requireProject(id);
+  const { actor, project, membership, grants } = await requireProject(id);
 
   const canWrite = canAccess(
     actor,
@@ -39,6 +39,7 @@ export default async function TasksPage({
         orgId: actor.orgId,
         projectId: project.id,
         membership,
+        grants,
         clientVisible: task.clientVisible,
       },
       'read',

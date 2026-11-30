@@ -1,8 +1,16 @@
 import 'server-only';
 import { cache } from 'react';
 import { notFound } from 'next/navigation';
-import { getClientById, getMembershipRole, getProjectById } from '@radiona/db';
-import { canAccess, type Action, type Actor, type MemberRole } from '@radiona/shared';
+import { getClientById, getMembership, getProjectById } from '@radiona/db';
+import {
+  canAccess,
+  canSeeProjectTime,
+  canShareWithClient,
+  type Action,
+  type Actor,
+  type MemberGrants,
+  type MemberRole,
+} from '@radiona/shared';
 import { requireStaff } from './guards';
 
 const loadProject = cache(async (id: string) => {
@@ -17,7 +25,12 @@ export interface ProjectContext {
   project: NonNullable<Awaited<ReturnType<typeof getProjectById>>>;
   client: NonNullable<Awaited<ReturnType<typeof getClientById>>>;
   membership: MemberRole | null;
+  grants: MemberGrants | undefined;
   canWrite: boolean;
+  /** May show things to the client: Client/Public, publishing, sharing. */
+  canShare: boolean;
+  /** Sees everyone's time on the project, not only their own. */
+  canSeeTime: boolean;
 }
 
 /**
@@ -30,9 +43,17 @@ export async function requireProject(id: string, action: Action = 'read'): Promi
   const loaded = await loadProject(id);
   if (!loaded || loaded.client.orgId !== actor.orgId) notFound();
 
-  const membership = await getMembershipRole(loaded.project.id, actor.id);
-  const resource = { type: 'project' as const, orgId: loaded.client.orgId, membership };
+  const { role: membership, grants } = await getMembership(loaded.project.id, actor.id);
+  const resource = { type: 'project' as const, orgId: loaded.client.orgId, membership, grants };
   if (!canAccess(actor, resource, action)) notFound();
 
-  return { actor, ...loaded, membership, canWrite: canAccess(actor, resource, 'write') };
+  return {
+    actor,
+    ...loaded,
+    membership,
+    grants,
+    canWrite: canAccess(actor, resource, 'write'),
+    canShare: canShareWithClient(actor, resource),
+    canSeeTime: canSeeProjectTime(actor, resource),
+  };
 }
