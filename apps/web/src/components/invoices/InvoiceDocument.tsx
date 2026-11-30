@@ -153,20 +153,23 @@ export function InvoiceDocument({
         ))}
       </ul>
 
-      <dl className="ml-auto flex w-full max-w-xs flex-col gap-2 border-t border-line px-5 py-4">
-        <div className="flex justify-between gap-4">
-          <dt className="text-ink-muted">Subtotal</dt>
-          <dd className="tabular">{money(invoice.subtotalCents)}</dd>
-        </div>
-        <div className="flex justify-between gap-4">
-          <dt className="text-ink-muted">Tax{rate ? ` (${rate})` : ''}</dt>
-          <dd className="tabular">{money(invoice.taxCents)}</dd>
-        </div>
-        <div className="mt-1 flex items-baseline justify-between gap-4 border-t border-line pt-3">
-          <dt className="font-semibold">Total</dt>
-          <dd className="text-h2 tabular">{money(invoice.totalCents)}</dd>
-        </div>
-      </dl>
+      {/* The rule spans the card; only the totals sit to the right. */}
+      <div className="border-t border-line">
+        <dl className="ml-auto flex w-full max-w-xs flex-col gap-2 px-5 py-4">
+          <div className="flex justify-between gap-4">
+            <dt className="text-ink-muted">Subtotal</dt>
+            <dd className="tabular">{money(invoice.subtotalCents)}</dd>
+          </div>
+          <div className="flex justify-between gap-4">
+            <dt className="text-ink-muted">Tax{rate ? ` (${rate})` : ''}</dt>
+            <dd className="tabular">{money(invoice.taxCents)}</dd>
+          </div>
+          <div className="mt-1 flex items-baseline justify-between gap-4 border-t border-line pt-3">
+            <dt className="font-semibold">Total</dt>
+            <dd className="text-h2 tabular">{money(invoice.totalCents)}</dd>
+          </div>
+        </dl>
+      </div>
 
       {invoice.notes || invoice.from.footer ? (
         <footer className="flex flex-col gap-3 border-t border-line p-5">
