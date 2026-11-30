@@ -1,9 +1,9 @@
 import Link from 'next/link';
-import { FileText, Plus } from 'lucide-react';
+import { FileText, Plus, Trash2 } from 'lucide-react';
 import { listArchivedPages, listPagesForProject } from '@radiona/db';
 import { canAccess } from '@radiona/shared';
 import { requireProject } from '@/lib/project-access';
-import { createPageAction, restorePageAction } from '@/server/page-actions';
+import { createPageAction, deletePageAction, restorePageAction } from '@/server/page-actions';
 import { ActionForm } from '@/components/ui/ActionForm';
 import { ImportDocumentButton } from '@/components/pages/ImportDocumentButton';
 import {
@@ -124,6 +124,34 @@ export default async function ProjectDocsPage({
                         Restore
                       </Button>
                     </ActionForm>
+                    {canAccess(
+                      actor,
+                      {
+                        type: 'page',
+                        orgId: actor.orgId,
+                        projectId: project.id,
+                        membership,
+                        visibility: page.visibility,
+                        published: page.published,
+                        authorId: page.authorId,
+                      },
+                      'delete',
+                    ) ? (
+                      <ActionForm
+                        action={deletePageAction}
+                        confirm={{
+                          title: `Delete ${page.title}?`,
+                          body: 'The document, anything archived under it, its comments and its images are removed for good.',
+                          confirmLabel: 'Delete document',
+                        }}
+                      >
+                        <input type="hidden" name="pageId" value={page.id} />
+                        <Button type="submit" size="sm" variant="ghost" className="text-danger">
+                          <Trash2 />
+                          Delete
+                        </Button>
+                      </ActionForm>
+                    ) : null}
                   </div>
                 ) : (
                   <Link

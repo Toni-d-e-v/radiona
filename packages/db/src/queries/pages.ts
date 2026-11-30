@@ -1,7 +1,15 @@
 import { and, asc, desc, eq, inArray, isNotNull, isNull, max, sql } from 'drizzle-orm';
 import { isUuid, type Visibility } from '@radiona/shared';
 import { db } from '../client';
-import { clients, organizations, pageDocs, pages, projects } from '../schema';
+import {
+  attachments,
+  clients,
+  comments,
+  organizations,
+  pageDocs,
+  pages,
+  projects,
+} from '../schema';
 
 export type PageRow = typeof pages.$inferSelect;
 
@@ -185,6 +193,58 @@ export async function restorePage(id: string): Promise<void> {
         await tx.update(pages).set({ parentId: null }).where(eq(pages.id, id));
       }
     }
+  });
+}
+
+/**
+ * Permanently remove an archived page, the pages nested under it, their
+ * comments and their files. Live pages are never deleted this way: archive
+ * first. Returns the stored files' keys so the caller can remove them too.
+ */
+export async function deleteArchivedPage(id: string): Promise<{ storageKeys: string[] } | null> {
+  return db.transaction(async (tx) => {
+    const root = await tx.query.pages.findFirst({ where: eq(pages.id, id) });
+    if (!root?.archivedAt) return null;
+
+    const all = await tx
+      .select({ id: pages.id, parentId: pages.parentId, archivedAt: pages.archivedAt })
+      .from(pages)
+      .where(eq(pages.projectId, root.projectId));
+    const ids = new Set([id]);
+    for (let grew = true; grew;) {
+      grew = false;
+      for (const page of all) {
+        if (page.parentId && ids.has(page.parentId) && !ids.has(page.id)) {
+          ids.add(page.id);
+          grew = true;
+        }
+      }
+    }
+    // A live page still under it moves to the top level rather than go with it.
+    const live = all.filter((page) => ids.has(page.id) && !page.archivedAt).map((p) => p.id);
+    if (live.length > 0) {
+      await tx.update(pages).set({ parentId: null }).where(inArray(pages.id, live));
+      for (const liveId of live) ids.delete(liveId);
+    }
+    const doomed = [...ids];
+
+    const pageComments = await tx
+      .select({ id: comments.id })
+      .from(comments)
+      .where(and(eq(comments.entityType, 'page'), inArray(comments.entityId, doomed)));
+    const commentIds = pageComments.map((comment) => comment.id);
+    const files = await tx
+      .select({ key: attachments.storageKey })
+      .from(attachments)
+      .where(
+        commentIds.length > 0
+          ? sql`${inArray(attachments.pageId, doomed)} or ${inArray(attachments.commentId, commentIds)}`
+          : inArray(attachments.pageId, doomed),
+      );
+
+    if (commentIds.length > 0) await tx.delete(comments).where(inArray(comments.id, commentIds));
+    await tx.delete(pages).where(inArray(pages.id, doomed));
+    return { storageKeys: files.map((file) => file.key) };
   });
 }
 

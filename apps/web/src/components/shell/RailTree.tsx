@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
@@ -8,6 +9,7 @@ import {
   DragOverlay,
   KeyboardSensor,
   PointerSensor,
+  pointerWithin,
   useDraggable,
   useDroppable,
   useSensor,
@@ -77,6 +79,10 @@ function useExpanded(): {
     },
   };
 }
+
+// When the last drag ended: the mouseup that drops a row would otherwise also
+// click its link and open the document.
+let lastDragEnd = 0;
 
 interface DocNode extends PageTreeItem {
   depth: number;
@@ -308,6 +314,7 @@ function DocTree({
 
   async function onDragEnd(event: DragEndEvent): Promise<void> {
     setDragging(null);
+    lastDragEnd = Date.now();
     const pageId = String(event.active.id);
     const over = event.over ? String(event.over.id) : null;
     if (!over) return;
@@ -321,6 +328,16 @@ function DocTree({
       if (!target || target.id === pageId) return;
       parentId = target.parentId;
       beforeId = target.id;
+    } else if (zone === 'after' && targetId) {
+      const target = byId.get(targetId);
+      if (!target || target.id === pageId) return;
+      parentId = target.parentId;
+      // The next sibling after the target's own subtree; none means last.
+      const at = tree.indexOf(target);
+      const next = tree
+        .slice(at + 1)
+        .find((node) => node.depth <= target.depth && node.id !== pageId);
+      beforeId = next && next.parentId === target.parentId ? next.id : null;
     } else if (zone === 'into' && targetId) {
       if (targetId === pageId) return;
       parentId = targetId;
@@ -343,9 +360,15 @@ function DocTree({
       ) : (
         <DndContext
           sensors={sensors}
+          // The pointer decides, not the overlay's box: the rail can be transformed
+          // (it slides in on phones), which offsets that box from the cursor.
+          collisionDetection={pointerWithin}
           onDragStart={(event) => setDragging(String(event.active.id))}
           onDragEnd={onDragEnd}
-          onDragCancel={() => setDragging(null)}
+          onDragCancel={() => {
+            setDragging(null);
+            lastDragEnd = Date.now();
+          }}
         >
           <ul className="flex flex-col">
             {tree.map((node) => (
@@ -355,19 +378,26 @@ function DocTree({
                 projectId={projectId}
                 draggable={canWrite}
                 dragging={dragging === node.id}
+                dragActive={dragging !== null && dragging !== node.id}
                 onNavigate={onNavigate}
               />
             ))}
             {canWrite ? <RootDropZone /> : null}
           </ul>
 
-          <DragOverlay dropAnimation={null}>
-            {dragging ? (
-              <span className="pointer-events-none rounded border border-line-strong bg-surface-raised px-2 py-1 text-ui text-ink shadow-pop">
-                {byId.get(dragging)?.title ?? 'Document'}
-              </span>
-            ) : null}
-          </DragOverlay>
+          {/* On <body>, so the rail's own transform can't misplace it. */}
+          {typeof document === 'undefined'
+            ? null
+            : createPortal(
+                <DragOverlay dropAnimation={null}>
+                  {dragging ? (
+                    <span className="pointer-events-none rounded border border-line-strong bg-surface-raised px-2 py-1 text-ui text-ink shadow-pop">
+                      {byId.get(dragging)?.title ?? 'Document'}
+                    </span>
+                  ) : null}
+                </DragOverlay>,
+                document.body,
+              )}
         </DndContext>
       )}
     </div>
@@ -399,33 +429,61 @@ function DocRow({
   projectId,
   draggable,
   dragging,
+  dragActive,
   onNavigate,
 }: {
   node: DocNode;
   projectId: string;
   draggable: boolean;
   dragging: boolean;
+  /** Another row is being dragged: show this row's drop zones. */
+  dragActive: boolean;
   onNavigate?: () => void;
 }) {
   const pathname = usePathname();
   const href = `/projects/${projectId}/pages/${node.id}`;
   const active = pathname === href;
-  const before = useDroppable({ id: `before:${node.id}`, disabled: !draggable });
-  const into = useDroppable({ id: `into:${node.id}`, disabled: !draggable });
+  const zones = { disabled: !draggable || !dragActive };
+  const before = useDroppable({ id: `before:${node.id}`, ...zones });
+  const into = useDroppable({ id: `into:${node.id}`, ...zones });
+  const after = useDroppable({ id: `after:${node.id}`, ...zones });
   const drag = useDraggable({ id: node.id, disabled: !draggable });
 
   return (
     <li className={cn('relative', dragging && 'opacity-40')}>
+      {/* Drop zones, only while dragging: top third above, middle inside, bottom third below. */}
+      {dragActive && draggable ? (
+        <>
+          <div
+            ref={before.setNodeRef}
+            aria-hidden
+            className="absolute inset-x-0 top-0 z-20 h-1/3"
+          />
+          <div
+            ref={into.setNodeRef}
+            aria-hidden
+            className="absolute inset-x-0 top-1/3 z-20 h-1/3"
+          />
+          <div
+            ref={after.setNodeRef}
+            aria-hidden
+            className="absolute inset-x-0 bottom-0 z-20 h-1/3"
+          />
+        </>
+      ) : null}
+      {before.isOver ? (
+        <div aria-hidden className="absolute inset-x-0 -top-px z-10 h-0.5 rounded-full bg-accent" />
+      ) : null}
+      {after.isOver ? (
+        <div
+          aria-hidden
+          className="absolute inset-x-0 -bottom-px z-10 h-0.5 rounded-full bg-accent"
+        />
+      ) : null}
       <div
-        ref={before.setNodeRef}
-        aria-hidden
-        className={cn(
-          'absolute inset-x-0 -top-0.5 z-10 h-1.5 rounded-full',
-          before.isOver && 'bg-accent',
-        )}
-      />
-      <div
-        ref={into.setNodeRef}
+        // The whole row drags; a 4 px move first, so a click still opens it.
+        ref={drag.setNodeRef}
+        {...(draggable ? drag.listeners : {})}
         style={{ paddingLeft: node.depth * 12 }}
         className={cn('rounded', into.isOver && 'ring-1 ring-inset ring-accent')}
       >
@@ -434,7 +492,6 @@ function DocRow({
             {draggable ? (
               <button
                 type="button"
-                ref={drag.setActivatorNodeRef}
                 {...drag.listeners}
                 {...drag.attributes}
                 aria-label={`Reorder ${node.title}`}
@@ -445,8 +502,16 @@ function DocRow({
             ) : null}
             <Link
               href={href}
-              onClick={onNavigate}
+              onClick={(event) => {
+                if (Date.now() - lastDragEnd < 300) {
+                  event.preventDefault();
+                  return;
+                }
+                onNavigate?.();
+              }}
               aria-current={active ? 'page' : undefined}
+              // The browser's own link drag would fight the reorder drag.
+              draggable={false}
               className="flex min-w-0 flex-1 items-center gap-1.5"
             >
               {node.icon ? (

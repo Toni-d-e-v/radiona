@@ -9,6 +9,7 @@ import {
   restorePage,
   canUserAccessPage,
   createPage,
+  deleteArchivedPage,
   getMembershipRole,
   getPageAuthContext,
   reorderPage,
@@ -24,6 +25,7 @@ import {
 } from '@radiona/shared';
 import { importDocument } from '@/lib/import-document';
 import { getActor } from '@/lib/session';
+import { getStorage } from '@/lib/storage';
 import type { ActionState } from '@/lib/action-state';
 
 const VISIBILITIES: Visibility[] = ['private', 'internal', 'client', 'public'];
@@ -248,4 +250,35 @@ export async function restorePageAction(
   const ctx = await getPageAuthContext(pageId);
   if (ctx) revalidatePath(`/projects/${ctx.projectId}`, 'layout');
   return { ok: true, message: 'Document restored.' };
+}
+
+/** Delete an archived document for good, with what is nested under it. */
+export async function deletePageAction(
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const actor = await getActor();
+  if (!actor) return { error: SIGNED_OUT };
+  const pageId = String(formData.get('pageId'));
+  if (!(await canUserAccessPage(actor.id, pageId, 'delete', { allowArchived: true }))) {
+    return { error: 'You don’t have permission to delete this document.' };
+  }
+  const ctx = await getPageAuthContext(pageId);
+  const result = await deleteArchivedPage(pageId);
+  if (!result) return { error: 'Only archived documents can be deleted. Archive it first.' };
+  // The rows are gone; leftover files are only clutter, so a failure here is not the user's problem.
+  const storage = getStorage();
+  await Promise.all(result.storageKeys.map((key) => storage.delete(key).catch(() => undefined)));
+  if (ctx) {
+    await recordActivity({
+      orgId: actor.orgId,
+      projectId: ctx.projectId,
+      actorId: actor.id,
+      action: 'deleted',
+      entityType: 'page',
+      entityId: pageId,
+    });
+    revalidatePath(`/projects/${ctx.projectId}`, 'layout');
+  }
+  return { ok: true, message: 'Document deleted.' };
 }
