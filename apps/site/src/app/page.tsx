@@ -4,7 +4,7 @@ import { SelfHost } from '@/components/SelfHost';
 import { VisibilityLadder } from '@/components/VisibilityLadder';
 import { LiveWorkspace } from '@/components/LiveWorkspace';
 import { GitHubMark, SiteFooter, SiteHeader } from '@/components/SiteChrome';
-import { GITHUB_URL } from '@/lib';
+import { DEMO_URL, GITHUB_URL } from '@/lib';
 
 const QUESTIONS = [
   {
@@ -55,9 +55,17 @@ export default function LandingPage() {
                   <GitHubMark className="size-[18px]" />
                   Get it on GitHub
                 </a>
+                {DEMO_URL ? (
+                  <a
+                    href={DEMO_URL}
+                    className="rounded-xl border border-rule bg-paper px-5 py-3 text-[15.5px] font-medium transition-colors hover:border-graphite-faint"
+                  >
+                    Try the live demo
+                  </a>
+                ) : null}
                 <a
                   href="#self-host"
-                  className="rounded-xl border border-rule bg-paper px-5 py-3 text-[15.5px] font-medium transition-colors hover:border-graphite-faint"
+                  className="px-2 py-3 text-[15.5px] font-medium text-graphite-soft underline-offset-4 hover:text-graphite hover:underline"
                 >
                   Run it yourself
                 </a>
