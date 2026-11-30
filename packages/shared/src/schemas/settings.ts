@@ -45,6 +45,34 @@ export const invoiceSettingsSchema = z.object({
     .max(365, 'Payment term can be up to 365 days.'),
 });
 
+/** Where uploads live. The S3 fields are only required for S3. Blank secret keeps the saved one. */
+export const storageSchema = z
+  .object({
+    driver: z.enum(['local', 's3']),
+    endpoint: z
+      .string()
+      .trim()
+      .max(500)
+      .refine(
+        (v) => v === '' || /^https?:\/\/[^\s]+$/.test(v),
+        'Use a URL like https://s3.example.com',
+      )
+      .optional()
+      .or(z.literal('')),
+    region: optionalText(100),
+    bucket: optionalText(255),
+    accessKey: optionalText(255),
+    secretKey: z.string().max(500).optional(),
+  })
+  .refine((v) => v.driver !== 's3' || Boolean(v.bucket), {
+    message: 'Enter the bucket name.',
+    path: ['bucket'],
+  })
+  .refine((v) => v.driver !== 's3' || Boolean(v.accessKey), {
+    message: 'Enter the access key.',
+    path: ['accessKey'],
+  });
+
 export const smtpSchema = z.object({
   host: z.string().trim().max(255),
   port: z.coerce.number().int().min(1).max(65535),

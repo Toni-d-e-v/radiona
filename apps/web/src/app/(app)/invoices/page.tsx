@@ -6,6 +6,7 @@ import {
   listClientsForActor,
   listInvoiceClients,
   listInvoices,
+  listProjectRates,
   listUnbilledEntries,
 } from '@radiona/db';
 import { canAccess, formatMoney } from '@radiona/shared';
@@ -55,15 +56,17 @@ export default async function InvoicesPage({
   const sp = await searchParams;
   const archived = sp.archived === '1';
 
-  const [scoped, live, clientOptions, org, clients, unbilledEntries] = await Promise.all([
-    listInvoices(actor.orgId, { clientId: sp.client || undefined, archived }),
-    // The summary describes the business, so it ignores the filters below it.
-    listInvoices(actor.orgId),
-    listInvoiceClients(actor.orgId),
-    getOrganizationById(actor.orgId),
-    listClientsForActor(actor),
-    listUnbilledEntries(actor.orgId),
-  ]);
+  const [scoped, live, clientOptions, org, clients, unbilledEntries, projectRates] =
+    await Promise.all([
+      listInvoices(actor.orgId, { clientId: sp.client || undefined, archived }),
+      // The summary describes the business, so it ignores the filters below it.
+      listInvoices(actor.orgId),
+      listInvoiceClients(actor.orgId),
+      getOrganizationById(actor.orgId),
+      listClientsForActor(actor),
+      listUnbilledEntries(actor.orgId),
+      listProjectRates(actor.orgId),
+    ]);
 
   const currency = org?.defaultCurrency ?? 'USD';
   const isOverdue = (i: Invoices[number]): boolean => isInvoiceOverdue(i.status, i.dueDate);
@@ -96,6 +99,7 @@ export default async function InvoicesPage({
     clients: clients.map((client) => ({ id: client.id, name: client.name })),
     currency,
     entries: toBillable(unbilledEntries),
+    projectRates,
     taxPercent: String(Number(org?.invoiceTaxPercent ?? 0)),
     dueDays: org?.invoiceDueDays ?? 14,
   };

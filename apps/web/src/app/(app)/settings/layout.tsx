@@ -17,7 +17,12 @@ export default async function SettingsLayout({ children }: { children: React.Rea
           { href: '/settings/members', label: 'Members' },
         ]
       : []),
-    ...(secrets ? [{ href: '/settings/smtp', label: 'Email' }] : []),
+    ...(secrets
+      ? [
+          { href: '/settings/smtp', label: 'Email' },
+          { href: '/settings/storage', label: 'Storage' },
+        ]
+      : []),
   ];
   return (
     <div className="flex flex-col gap-[var(--section-gap)]">

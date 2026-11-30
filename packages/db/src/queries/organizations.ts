@@ -62,3 +62,21 @@ export async function updateSmtpSettings(
     .values({ orgId, ...patch })
     .onConflictDoUpdate({ target: orgSettings.orgId, set: { ...patch, updatedAt: new Date() } });
 }
+
+/** `s3SecretKey` must already be ciphertext; absent keeps the stored value. */
+export async function updateStorageSettings(
+  orgId: string,
+  patch: {
+    storageDriver: 'local' | 's3';
+    s3Endpoint: string | null;
+    s3Region: string | null;
+    s3Bucket: string | null;
+    s3AccessKey: string | null;
+    s3SecretKey?: string | null;
+  },
+): Promise<void> {
+  await db
+    .insert(orgSettings)
+    .values({ orgId, ...patch })
+    .onConflictDoUpdate({ target: orgSettings.orgId, set: { ...patch, updatedAt: new Date() } });
+}

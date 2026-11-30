@@ -303,3 +303,11 @@
   line-height: 1.6;
   padding: 1rem;
 }
+
+/* Syntax colors: each token carries both themes; show the app's. */
+.bn-root.radiona-editor [data-content-type='codeBlock'] .shiki {
+  color: var(--shiki-light);
+}
+.bn-root.radiona-editor[data-color-scheme='dark'] [data-content-type='codeBlock'] .shiki {
+  color: var(--shiki-dark);
+}

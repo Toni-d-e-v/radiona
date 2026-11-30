@@ -122,6 +122,9 @@ export default async function TimePage({
               clients={[{ id: client.id, name: client.name }]}
               currency={org?.defaultCurrency ?? 'USD'}
               entries={toBillable(unbilled)}
+              projectRates={[
+                { id: project.id, clientId: client.id, name: project.name, rateCents: defaultRate },
+              ]}
               clientId={client.id}
               projectId={project.id}
               label="Invoice billable time"

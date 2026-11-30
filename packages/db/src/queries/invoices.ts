@@ -51,6 +51,7 @@ export async function listInvoices(
       dueDate: invoices.dueDate,
       subtotalCents: invoices.subtotalCents,
       taxCents: invoices.taxCents,
+      taxPercent: invoices.taxPercent,
       totalCents: invoices.totalCents,
       notes: invoices.notes,
       createdAt: invoices.createdAt,
@@ -83,6 +84,7 @@ export async function getInvoiceWithItems(
       dueDate: invoices.dueDate,
       subtotalCents: invoices.subtotalCents,
       taxCents: invoices.taxCents,
+      taxPercent: invoices.taxPercent,
       totalCents: invoices.totalCents,
       notes: invoices.notes,
       createdAt: invoices.createdAt,
@@ -95,7 +97,11 @@ export async function getInvoiceWithItems(
     .where(eq(invoices.id, id))
     .limit(1);
   if (!invoice) return undefined;
-  const items = await db.select().from(invoiceLineItems).where(eq(invoiceLineItems.invoiceId, id));
+  const items = await db
+    .select()
+    .from(invoiceLineItems)
+    .where(eq(invoiceLineItems.invoiceId, id))
+    .orderBy(asc(invoiceLineItems.position), asc(invoiceLineItems.amountCents));
   return { invoice, items };
 }
 
@@ -224,6 +230,7 @@ export async function createInvoice(
         dueDate: input.dueDate,
         subtotalCents: totals.subtotalCents,
         taxCents: totals.taxCents,
+        taxPercent: input.taxRatePercent.toFixed(2),
         totalCents: totals.totalCents,
         notes: input.notes ?? null,
       })
@@ -231,8 +238,9 @@ export async function createInvoice(
     if (!invoice) throw new Error('failed to create invoice');
 
     await tx.insert(invoiceLineItems).values(
-      lines.map((l) => ({
+      lines.map((l, position) => ({
         invoiceId: invoice.id,
+        position,
         description: l.description,
         quantity: String(l.quantity),
         unitAmountCents: l.unitAmountCents,
@@ -252,6 +260,113 @@ export async function createInvoice(
         );
     }
     return { id: invoice.id };
+  });
+}
+
+export interface DraftLineInput {
+  /** An existing line of this invoice to keep; absent for a new line. */
+  id?: string;
+  description: string;
+  quantity: number;
+  unitAmountCents: number;
+}
+
+export interface UpdateDraftInput {
+  id: string;
+  orgId: string;
+  currency: string;
+  issueDate: string;
+  dueDate: string;
+  taxRatePercent: number;
+  notes?: string;
+  lines: DraftLineInput[];
+}
+
+/**
+ * Rewrite a draft's header and lines. Lines left out are removed, and any
+ * tracked time they billed returns to the unbilled pool. Kept lines stay tied
+ * to their time entries even when edited.
+ */
+export async function updateDraftInvoice(
+  input: UpdateDraftInput,
+): Promise<{ ok: true } | { error: string }> {
+  return db.transaction(async (tx) => {
+    const [invoice] = await tx
+      .select({ status: invoices.status })
+      .from(invoices)
+      .where(and(eq(invoices.id, input.id), eq(invoices.orgId, input.orgId)))
+      .for('update');
+    if (!invoice) return { error: 'Invoice not found.' };
+    if (invoice.status !== 'draft') {
+      return { error: 'Only drafts can be edited. Move it back to draft first.' };
+    }
+
+    const existing = await tx
+      .select({ id: invoiceLineItems.id, ids: invoiceLineItems.sourceTimeEntryIds })
+      .from(invoiceLineItems)
+      .where(eq(invoiceLineItems.invoiceId, input.id));
+    const known = new Set(existing.map((line) => line.id));
+    if (input.lines.some((line) => line.id !== undefined && !known.has(line.id))) {
+      return { error: 'This invoice has just changed. Reload and try again.' };
+    }
+    if (input.lines.length === 0) return { error: 'An invoice needs at least one line.' };
+
+    const kept = new Set(input.lines.map((line) => line.id).filter(Boolean));
+    const removed = existing.filter((line) => !kept.has(line.id));
+    const released = removed
+      .flatMap((line): unknown[] => (Array.isArray(line.ids) ? line.ids : []))
+      .filter((id): id is string => typeof id === 'string');
+    if (released.length > 0) {
+      await tx
+        .update(timeEntries)
+        .set({ invoiced: false, updatedAt: new Date() })
+        .where(inArray(timeEntries.id, released));
+    }
+    if (removed.length > 0) {
+      await tx.delete(invoiceLineItems).where(
+        inArray(
+          invoiceLineItems.id,
+          removed.map((line) => line.id),
+        ),
+      );
+    }
+
+    const amounts: number[] = [];
+    for (const [position, line] of input.lines.entries()) {
+      const amountCents = lineAmountCents(line.quantity, line.unitAmountCents);
+      amounts.push(amountCents);
+      const values = {
+        position,
+        description: line.description,
+        quantity: String(line.quantity),
+        unitAmountCents: line.unitAmountCents,
+        amountCents,
+      };
+      if (line.id) {
+        await tx.update(invoiceLineItems).set(values).where(eq(invoiceLineItems.id, line.id));
+      } else {
+        await tx
+          .insert(invoiceLineItems)
+          .values({ ...values, invoiceId: input.id, sourceTimeEntryIds: null });
+      }
+    }
+
+    const totals = computeTotals(amounts, input.taxRatePercent);
+    await tx
+      .update(invoices)
+      .set({
+        currency: input.currency,
+        issueDate: input.issueDate,
+        dueDate: input.dueDate,
+        subtotalCents: totals.subtotalCents,
+        taxCents: totals.taxCents,
+        taxPercent: input.taxRatePercent.toFixed(2),
+        totalCents: totals.totalCents,
+        notes: input.notes || null,
+        updatedAt: new Date(),
+      })
+      .where(eq(invoices.id, input.id));
+    return { ok: true };
   });
 }
 
@@ -335,6 +450,7 @@ export async function duplicateInvoice(id: string): Promise<{ id: string } | nul
           .slice(0, 10),
         subtotalCents: source.subtotalCents,
         taxCents: source.taxCents,
+        taxPercent: source.taxPercent,
         totalCents: source.totalCents,
         notes: source.notes,
       })
@@ -344,12 +460,14 @@ export async function duplicateInvoice(id: string): Promise<{ id: string } | nul
     const items = await tx
       .select()
       .from(invoiceLineItems)
-      .where(eq(invoiceLineItems.invoiceId, id));
+      .where(eq(invoiceLineItems.invoiceId, id))
+      .orderBy(asc(invoiceLineItems.position));
 
     if (items.length > 0) {
       await tx.insert(invoiceLineItems).values(
-        items.map((item) => ({
+        items.map((item, position) => ({
           invoiceId: copy.id,
+          position,
           description: item.description,
           quantity: item.quantity,
           unitAmountCents: item.unitAmountCents,

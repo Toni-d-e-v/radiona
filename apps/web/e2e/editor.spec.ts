@@ -72,6 +72,10 @@ test('Markdown copied on Windows becomes headings and code blocks, not backticks
   await expect(code).toHaveCount(1);
   await expect(code).toContainText('userId: String, // Unique identifier');
   await expect(code).toHaveAttribute('data-language', 'jsx');
+  // Highlighted, in colors for both themes.
+  const token = code.locator('.shiki').first();
+  await expect(token).toBeVisible({ timeout: 10_000 });
+  await expect(token).toHaveAttribute('style', /--shiki-dark/);
   await expect(editor.locator('[data-content-type="heading"]')).toContainText('User Model');
   await expect(editor).not.toContainText('```');
   await expect(editor).toContainText('Plain closing line.');

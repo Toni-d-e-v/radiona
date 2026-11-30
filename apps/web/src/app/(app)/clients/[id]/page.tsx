@@ -21,6 +21,7 @@ import {
   listProjectsForActor,
   listProjectsForClient,
   listTemplates,
+  listProjectRates,
   listUnbilledEntries,
 } from '@radiona/db';
 import { canAccess, formatMoney } from '@radiona/shared';
@@ -83,15 +84,18 @@ export default async function ClientDetailPage({ params }: { params: Promise<{ i
   const canBill = canAccess(actor, { type: 'billing', orgId: actor.orgId }, 'read');
   // A member sees only the projects they are on, not the client's whole list.
   const visible = new Set((await listProjectsForActor(actor)).map((project) => project.id));
-  const [allProjects, templates, people, pending, invoices, unbilled, org] = await Promise.all([
-    listProjectsForClient(client.id),
-    canManage ? listTemplates(actor.orgId) : [],
-    canManage ? listClientPortalUsers(client.id) : [],
-    canManage ? listClientPendingInvites(client.id) : [],
-    canBill ? listInvoices(actor.orgId, { clientId: client.id }) : [],
-    canBill ? listUnbilledEntries(actor.orgId) : [],
-    getOrganizationById(actor.orgId),
-  ]);
+  const [allProjects, templates, people, pending, invoices, unbilled, org, rates] =
+    await Promise.all([
+      listProjectsForClient(client.id),
+      canManage ? listTemplates(actor.orgId) : [],
+      canManage ? listClientPortalUsers(client.id) : [],
+      canManage ? listClientPendingInvites(client.id) : [],
+      canBill ? listInvoices(actor.orgId, { clientId: client.id }) : [],
+      canBill ? listUnbilledEntries(actor.orgId) : [],
+      getOrganizationById(actor.orgId),
+      canBill ? listProjectRates(actor.orgId) : [],
+    ]);
+  const projectRates = rates.filter((project) => project.clientId === client.id);
   const projects = allProjects.filter((project) => canManage || visible.has(project.id));
   const unbilledHere = unbilled.filter((entry) => entry.clientId === client.id);
   const unbilledMinutes = unbilledHere.reduce((sum, entry) => sum + entry.minutes, 0);
@@ -281,11 +285,12 @@ export default async function ClientDetailPage({ params }: { params: Promise<{ i
                     <span className="text-h3 tabular text-ink">
                       {formatMinutes(unbilledMinutes)}
                     </span>
-                    {unbilledHere.length > 0 && !archived ? (
+                    {(unbilledHere.length > 0 || projectRates.length > 0) && !archived ? (
                       <NewInvoiceButton
                         clients={[{ id: client.id, name: client.name }]}
                         currency={currency}
                         entries={toBillable(unbilledHere)}
+                        projectRates={projectRates}
                         clientId={client.id}
                         label="Invoice"
                         ariaLabel={`Invoice ${client.name}`}

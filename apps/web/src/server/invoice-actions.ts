@@ -12,9 +12,16 @@ import {
   listOrgAdmins,
   recordActivity,
   setInvoiceArchived,
+  updateDraftInvoice,
   updateInvoiceStatus,
 } from '@radiona/db';
-import { canAccess, formatMoney, createInvoiceSchema, type Actor } from '@radiona/shared';
+import {
+  canAccess,
+  formatMoney,
+  createInvoiceSchema,
+  updateInvoiceSchema,
+  type Actor,
+} from '@radiona/shared';
 import { notifyUser } from '@/lib/notify';
 import { getActor } from '@/lib/session';
 import type { ActionState } from '@/lib/action-state';
@@ -231,4 +238,64 @@ export async function createInvoiceAction(
   if ('error' in invoice) return { error: invoice.error };
   revalidatePath('/invoices');
   redirect(`/invoices/${invoice.id}`);
+}
+
+/** Rewrite a draft's dates, tax, notes and lines. */
+export async function updateInvoiceAction(
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const actor = await getActor();
+  if (!actor) return { error: 'You’re signed out. Sign in and try again.' };
+
+  const ids = formData.getAll('lineId').map(String);
+  const descriptions = formData.getAll('lineDescription').map(String);
+  const quantities = formData.getAll('lineQuantity').map(String);
+  const units = formData.getAll('lineUnit').map(String);
+  const parsed = updateInvoiceSchema.safeParse({
+    invoiceId: formData.get('invoiceId'),
+    currency: formData.get('currency'),
+    issueDate: formData.get('issueDate'),
+    dueDate: formData.get('dueDate'),
+    tax: formData.get('tax') || '0',
+    notes: formData.get('notes') ?? '',
+    lines: descriptions.map((description, index) => ({
+      id: ids[index] || undefined,
+      description,
+      quantity: quantities[index] ?? '',
+      unit: units[index] ?? '',
+    })),
+  });
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? 'Invalid input' };
+  if (!canAccess(actor, { type: 'billing', orgId: actor.orgId }, 'write')) {
+    return { error: 'Only owners and admins can edit invoices.' };
+  }
+
+  const { invoiceId, lines, ...head } = parsed.data;
+  const result = await updateDraftInvoice({
+    id: invoiceId,
+    orgId: actor.orgId,
+    currency: head.currency,
+    issueDate: head.issueDate,
+    dueDate: head.dueDate,
+    taxRatePercent: head.tax,
+    notes: head.notes,
+    lines: lines.map((line) => ({
+      id: line.id,
+      description: line.description,
+      quantity: line.quantity,
+      unitAmountCents: line.unit,
+    })),
+  });
+  if ('error' in result) return { error: result.error };
+  await recordActivity({
+    orgId: actor.orgId,
+    actorId: actor.id,
+    action: 'edited',
+    entityType: 'invoice',
+    entityId: invoiceId,
+  });
+  revalidatePath(`/invoices/${invoiceId}`);
+  revalidatePath('/invoices');
+  return { ok: true, message: 'Draft saved.' };
 }

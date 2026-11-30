@@ -42,6 +42,12 @@ export const updateEntrySchema = z.object({
   rate: moneyInputSchema,
 });
 
+const invoiceLine = z.object({
+  description: z.string().trim().min(1, 'Every line needs a description.').max(500),
+  quantity: z.coerce.number().positive('Quantity must be above zero.').max(1_000_000),
+  unit: moneyInputSchema.refine((v): v is number => v !== null, 'Every line needs a price.'),
+});
+
 export const createInvoiceSchema = z
   .object({
     clientId: z.string().uuid('Choose a client.'),
@@ -50,19 +56,24 @@ export const createInvoiceSchema = z
     dueDate: isoDate,
     tax: taxRateSchema,
     notes: z.string().trim().max(2000).optional(),
-    lines: z
-      .array(
-        z.object({
-          description: z.string().trim().min(1, 'Every line needs a description.').max(500),
-          quantity: z.coerce.number().positive('Quantity must be above zero.').max(1_000_000),
-          unit: moneyInputSchema.refine(
-            (v): v is number => v !== null,
-            'Every line needs a price.',
-          ),
-        }),
-      )
-      .max(100),
+    lines: z.array(invoiceLine).max(100),
     entryIds: z.array(z.string().uuid()).max(2000, 'That’s too many entries for one invoice.'),
   })
   .refine((v) => v.lines.length + v.entryIds.length > 0, 'Add some tracked time or a line first.')
+  .refine((v) => v.dueDate >= v.issueDate, 'The due date can’t be before the issue date.');
+
+/** A draft's header and lines. Lines with an `id` are existing ones kept. */
+export const updateInvoiceSchema = z
+  .object({
+    invoiceId: z.string().uuid(),
+    currency: currencySchema,
+    issueDate: isoDate,
+    dueDate: isoDate,
+    tax: taxRateSchema,
+    notes: z.string().trim().max(2000).optional(),
+    lines: z
+      .array(invoiceLine.extend({ id: z.string().uuid().optional() }))
+      .min(1, 'An invoice needs at least one line.')
+      .max(2100),
+  })
   .refine((v) => v.dueDate >= v.issueDate, 'The due date can’t be before the issue date.');

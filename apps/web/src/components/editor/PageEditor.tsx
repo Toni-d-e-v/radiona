@@ -5,11 +5,15 @@ import * as Y from 'yjs';
 import { HocuspocusProvider } from '@hocuspocus/provider';
 import { useCreateBlockNote } from '@blocknote/react';
 import { BlockNoteView } from '@blocknote/ariakit';
+import { BlockNoteSchema } from '@blocknote/core';
 import { CollaborationExtension } from '@blocknote/core/yjs';
 import { COLLAB_FRAGMENT, pageRoom } from '@radiona/shared';
+import { codeBlock } from './code-highlight';
 import { looksLikeMarkdown, normalizeLineEndings } from './markdown-paste';
 import '@blocknote/core/fonts/inter.css';
 import '@blocknote/ariakit/style.css';
+
+const schema = BlockNoteSchema.create().extend({ blockSpecs: { codeBlock } });
 
 /** Deterministic-ish presence color from a display name. */
 function colorFromString(value: string): string {
@@ -198,6 +202,7 @@ function ConnectedEditor({
 }) {
   const editor = useCreateBlockNote(
     {
+      schema,
       uploadFile: (file: File) => uploadImage(pageId, file),
       pasteHandler: ({ event, editor: target, defaultPasteHandler }) => {
         const data = event.clipboardData;

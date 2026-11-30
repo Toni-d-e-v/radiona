@@ -1,12 +1,13 @@
 'use client';
 
 import { useState } from 'react';
-import { Plus, X } from 'lucide-react';
+import { Clock, Plus, X } from 'lucide-react';
 import {
   CURRENCIES,
   computeTotals,
   formatMoney,
   lineAmountCents,
+  parseDuration,
   timeLineAmountCents,
 } from '@radiona/shared';
 import { createInvoiceAction } from '@/server/invoice-actions';
@@ -21,9 +22,24 @@ interface Line {
   description: string;
   quantity: string;
   unit: string;
+  /** Set on a fixed-hours line: the project and the hours as typed ("20", "1:30"). */
+  hours?: { projectId: string; text: string };
 }
 
 const blank = (key: number): Line => ({ key, description: '', quantity: '1', unit: '' });
+
+/** Hours typed on a fixed-hours line, as the invoice quantity; null when unreadable. */
+function hoursQuantity(text: string): number | null {
+  const minutes = parseDuration(text);
+  return minutes === null || minutes <= 0 ? null : Number((minutes / 60).toFixed(2));
+}
+
+/** The quantity a line bills, whichever kind it is. */
+function lineQuantity(line: Line): number {
+  return line.hours ? (hoursQuantity(line.hours.text) ?? 0) : Number(line.quantity) || 0;
+}
+
+const priceText = (cents: number | null): string => (cents ? (cents / 100).toFixed(2) : '');
 
 /** First day of the month `offset` months from now. */
 function monthStart(offset: number): Date {
@@ -63,10 +79,20 @@ export interface BillableEntry {
   rateCents: number | null;
 }
 
+/** A project that fixed hours can be billed on, with the rate its time gets. */
+export interface ProjectRate {
+  id: string;
+  clientId: string;
+  name: string;
+  rateCents: number | null;
+}
+
 export interface NewInvoiceProps {
   clients: { id: string; name: string }[];
   currency: string;
   entries: BillableEntry[];
+  /** For billing a fixed number of hours. */
+  projectRates?: ProjectRate[];
   /** Defaults from invoice settings. */
   taxPercent?: string;
   dueDays?: number;
@@ -79,6 +105,7 @@ function NewInvoiceForm({
   clients,
   currency,
   entries,
+  projectRates = [],
   taxPercent = '0',
   dueDays = 14,
   ...preset
@@ -109,8 +136,45 @@ function NewInvoiceForm({
     setScope((current) => ({ ...current, projectId: '' }));
     setSkipped(new Set());
     setLines((current) => {
-      const typed = current.filter((line) => line.description || line.unit);
+      // Fixed hours belong to the old client's projects.
+      const typed = current.filter((line) => !line.hours && (line.description || line.unit));
       return typed.length > 0 || hasTime(clientId) ? typed : [blank(0)];
+    });
+  }
+
+  const clientProjects = projectRates.filter((project) => project.clientId === head.clientId);
+  const nextKey = (current: Line[]): number => Math.max(-1, ...current.map((line) => line.key)) + 1;
+
+  function addHours(): void {
+    const project =
+      clientProjects.find((p) => p.id === scope.projectId) ?? clientProjects[0] ?? null;
+    if (!project) return;
+    setLines((current) => [
+      // An untouched blank line is replaced rather than left to fail validation.
+      ...current.filter((line) => line.hours || line.description || line.unit),
+      {
+        key: nextKey(current),
+        description: project.name,
+        quantity: '',
+        unit: priceText(project.rateCents),
+        hours: { projectId: project.id, text: '' },
+      },
+    ]);
+  }
+
+  function chooseHoursProject(line: Line, projectId: string): void {
+    const project = clientProjects.find((p) => p.id === projectId);
+    if (!project || !line.hours) return;
+    const previous = clientProjects.find((p) => p.id === line.hours?.projectId);
+    setLine(line.key, {
+      hours: { ...line.hours, projectId },
+      // Follow the project unless the text or price was changed by hand.
+      description:
+        !previous || line.description === previous.name ? project.name : line.description,
+      unit:
+        !previous || line.unit === priceText(previous.rateCents)
+          ? priceText(project.rateCents)
+          : line.unit,
     });
   }
 
@@ -131,7 +195,7 @@ function NewInvoiceForm({
     [
       ...billed.map((entry) => timeLineAmountCents(entry.minutes, entry.rateCents ?? 0)),
       ...lines.map((line) =>
-        lineAmountCents(Number(line.quantity) || 0, Math.round((Number(line.unit) || 0) * 100)),
+        lineAmountCents(lineQuantity(line), Math.round((Number(line.unit) || 0) * 100)),
       ),
     ],
     Number(head.tax) || 0,
@@ -334,19 +398,40 @@ function NewInvoiceForm({
               onChange={(event) => setLine(line.key, { description: event.target.value })}
             />
           </Field>
-          <Field label={index === 0 ? 'Qty' : undefined}>
-            <Input
-              name="lineQuantity"
-              aria-label="Line quantity"
-              type="number"
-              min="0.01"
-              step="0.01"
-              required
-              value={line.quantity}
-              onChange={(event) => setLine(line.key, { quantity: event.target.value })}
-            />
-          </Field>
-          <Field label={index === 0 ? 'Price' : undefined}>
+          {line.hours ? (
+            <Field label={index === 0 ? 'Qty' : undefined}>
+              <input
+                type="hidden"
+                name="lineQuantity"
+                value={String(hoursQuantity(line.hours.text) ?? '')}
+              />
+              <Input
+                aria-label="Hours"
+                placeholder="Hours"
+                required
+                value={line.hours.text}
+                aria-invalid={line.hours.text !== '' && hoursQuantity(line.hours.text) === null}
+                onChange={(event) =>
+                  line.hours &&
+                  setLine(line.key, { hours: { ...line.hours, text: event.target.value } })
+                }
+              />
+            </Field>
+          ) : (
+            <Field label={index === 0 ? 'Qty' : undefined}>
+              <Input
+                name="lineQuantity"
+                aria-label="Line quantity"
+                type="number"
+                min="0.01"
+                step="0.01"
+                required
+                value={line.quantity}
+                onChange={(event) => setLine(line.key, { quantity: event.target.value })}
+              />
+            </Field>
+          )}
+          <Field label={index === 0 ? (line.hours ? 'Price / h' : 'Price') : undefined}>
             <Input
               name="lineUnit"
               aria-label="Line price"
@@ -368,22 +453,50 @@ function NewInvoiceForm({
           >
             <X />
           </Button>
+          {line.hours ? (
+            <p className="col-span-3 -mt-1 flex flex-wrap items-center gap-2 text-meta text-ink-muted sm:col-span-4">
+              <Clock className="size-3.5" aria-hidden />
+              Fixed hours
+              {clientProjects.length > 1 ? (
+                <>
+                  {' on '}
+                  <Select
+                    aria-label="Project for these hours"
+                    className="h-7 w-auto py-0 text-meta"
+                    value={line.hours.projectId}
+                    onChange={(event) => chooseHoursProject(line, event.target.value)}
+                  >
+                    {clientProjects.map((project) => (
+                      <option key={project.id} value={project.id}>
+                        {project.name}
+                      </option>
+                    ))}
+                  </Select>
+                </>
+              ) : null}
+              {hoursQuantity(line.hours.text) !== null
+                ? ` · ${hoursQuantity(line.hours.text)} h`
+                : ' · type hours like 20, 7.5 or 1:30'}
+              {line.unit ? null : ' · no rate set, type a price per hour'}
+            </p>
+          ) : null}
         </div>
       ))}
-      <div>
+      <div className="flex flex-wrap gap-2">
         <Button
           type="button"
           size="sm"
-          onClick={() =>
-            setLines((current) => [
-              ...current,
-              blank(Math.max(-1, ...current.map((line) => line.key)) + 1),
-            ])
-          }
+          onClick={() => setLines((current) => [...current, blank(nextKey(current))])}
         >
           <Plus />
           Add line
         </Button>
+        {clientProjects.length > 0 ? (
+          <Button type="button" size="sm" variant="ghost" onClick={addHours}>
+            <Clock />
+            Add hours
+          </Button>
+        ) : null}
       </div>
 
       <Field label="Tax %" className="w-24">

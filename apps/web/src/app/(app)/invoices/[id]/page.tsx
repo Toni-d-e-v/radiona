@@ -28,6 +28,7 @@ import {
   MenuSeparator,
   PageHeader,
 } from '@/components/ui';
+import { EditInvoiceButton } from '@/components/invoices/EditInvoiceButton';
 import { InvoiceDocument } from '@/components/invoices/InvoiceDocument';
 import { SetCrumbs } from '@/components/shell/chrome';
 import { invoiceDisplayStatus, isInvoiceOverdue } from '@/lib/status';
@@ -69,6 +70,12 @@ export default async function InvoiceDetailPage({ params }: { params: Promise<{ 
   const display = invoiceDisplayStatus(invoice.status, invoice.dueDate);
   const overdue = isInvoiceOverdue(invoice.status, invoice.dueDate);
   const archived = invoice.archivedAt !== null;
+  // Older invoices didn't store their rate; recover it from the amounts.
+  const taxPercent =
+    invoice.taxPercent ??
+    (invoice.subtotalCents > 0
+      ? ((invoice.taxCents / invoice.subtotalCents) * 100).toFixed(2)
+      : '0');
 
   return (
     <AppPage className="max-w-[56rem]">
@@ -89,6 +96,23 @@ export default async function InvoiceDetailPage({ params }: { params: Promise<{ 
                 PDF
               </a>
             </Button>
+            {invoice.status === 'draft' && !archived ? (
+              <EditInvoiceButton
+                invoiceId={invoice.id}
+                currency={invoice.currency}
+                issueDate={invoice.issueDate}
+                dueDate={invoice.dueDate}
+                taxPercent={String(Number(taxPercent))}
+                notes={invoice.notes ?? ''}
+                lines={items.map((item) => ({
+                  id: item.id,
+                  description: item.description,
+                  quantity: item.quantity,
+                  unitAmountCents: item.unitAmountCents,
+                  tracked: Array.isArray(item.sourceTimeEntryIds),
+                }))}
+              />
+            ) : null}
             {next ? (
               <ActionForm action={setInvoiceStatusAction}>
                 <input type="hidden" name="invoiceId" value={invoice.id} />

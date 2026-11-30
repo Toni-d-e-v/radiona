@@ -1,19 +1,29 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-import { getUserById, setUserOrgRole, updateOrganization, updateSmtpSettings } from '@radiona/db';
+import { randomUUID } from 'node:crypto';
+import {
+  getUserById,
+  getOrgSettings,
+  setUserOrgRole,
+  updateOrganization,
+  updateSmtpSettings,
+  updateStorageSettings,
+} from '@radiona/db';
 import {
   brandingSchema,
   canAccess,
   invoiceSettingsSchema,
   organizationSchema,
   smtpSchema,
+  storageSchema,
   userRoleSchema,
 } from '@radiona/shared';
 import type { ActionState } from '@/lib/action-state';
 import { encryptSecret } from '@/lib/crypto';
 import { sendEmailOrThrow } from '@/lib/email';
 import { getSignedInUser } from '@/lib/session';
+import { forgetStorageConfig, getStorage, getStorageConfig } from '@/lib/storage';
 
 const SIGNED_OUT = 'You’re signed out. Sign in and try again.';
 
@@ -137,6 +147,73 @@ export async function sendTestEmailAction(_prev: ActionState): Promise<ActionSta
     return { error: `Couldn’t send: ${error instanceof Error ? error.message : 'unknown error'}` };
   }
   return { ok: true, message: `Test email sent to ${actor.email}.` };
+}
+
+export async function updateStorageAction(
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const actor = await getSignedInUser();
+  if (!actor) return { error: SIGNED_OUT };
+  const parsed = storageSchema.safeParse({
+    driver: formData.get('driver'),
+    endpoint: formData.get('endpoint') ?? '',
+    region: formData.get('region') ?? '',
+    bucket: formData.get('bucket') ?? '',
+    accessKey: formData.get('accessKey') ?? '',
+    secretKey: formData.get('secretKey') ?? '',
+  });
+  if (!parsed.success) return { error: firstError(parsed.error.issues) };
+  if (!canAccess(actor, { type: 'orgSecrets', orgId: actor.orgId }, 'write')) {
+    return { error: 'Only the owner can change storage settings.' };
+  }
+  const { driver, endpoint, region, bucket, accessKey, secretKey } = parsed.data;
+  const saved = await getOrgSettings(actor.orgId);
+  if (driver === 's3' && !secretKey && !saved?.s3SecretKey) {
+    return { error: 'Enter the secret key.' };
+  }
+  await updateStorageSettings(actor.orgId, {
+    storageDriver: driver,
+    s3Endpoint: endpoint || null,
+    s3Region: region || null,
+    s3Bucket: bucket || null,
+    s3AccessKey: accessKey || null,
+    ...(secretKey
+      ? { s3SecretKey: encryptSecret(secretKey) }
+      : bucket
+        ? {}
+        : { s3SecretKey: null }),
+  });
+  forgetStorageConfig();
+  revalidatePath('/settings/storage');
+  return { ok: true, message: 'Storage settings saved.' };
+}
+
+/** Write, read back and delete a small file with the saved settings. */
+export async function testStorageAction(_prev: ActionState): Promise<ActionState> {
+  const actor = await getSignedInUser();
+  if (!actor) return { error: SIGNED_OUT };
+  if (!canAccess(actor, { type: 'orgSecrets', orgId: actor.orgId }, 'write')) {
+    return { error: 'Only the owner can test storage settings.' };
+  }
+  forgetStorageConfig();
+  const config = await getStorageConfig();
+  const key = `radiona-check/${randomUUID()}.txt`;
+  const body = Buffer.from('radiona storage check');
+  try {
+    const storage = getStorage();
+    await storage.put(key, body, 'text/plain');
+    const back = await storage.get(key);
+    await storage.delete(key);
+    if (!back.equals(body))
+      return { error: 'The file read back differently from what was written.' };
+  } catch (error) {
+    return {
+      error: `Storage check failed: ${error instanceof Error ? error.message : 'unknown error'}`,
+    };
+  }
+  const where = config.driver === 's3' ? `S3 bucket ${config.s3?.bucket ?? ''}` : 'the local disk';
+  return { ok: true, message: `Storage works: wrote, read and deleted a test file on ${where}.` };
 }
 
 export async function setUserRoleAction(

@@ -26,7 +26,7 @@ export const organizations = pgTable('organizations', {
 });
 
 /**
- * SMTP + secrets, one row keyed to the org. `smtp_pass` holds ciphertext
+ * SMTP, storage + secrets, one row keyed to the org. `smtp_pass` holds ciphertext
  * (encrypted at rest with ENCRYPTION_KEY); it is never returned to clients.
  */
 export const orgSettings = pgTable('org_settings', {
@@ -38,5 +38,12 @@ export const orgSettings = pgTable('org_settings', {
   smtpUser: text('smtp_user'),
   smtpPass: text('smtp_pass'),
   smtpFrom: text('smtp_from'),
+  /** 'local' | 's3'; null falls back to STORAGE_DRIVER. `s3_secret_key` is ciphertext. */
+  storageDriver: text('storage_driver'),
+  s3Endpoint: text('s3_endpoint'),
+  s3Region: text('s3_region'),
+  s3Bucket: text('s3_bucket'),
+  s3AccessKey: text('s3_access_key'),
+  s3SecretKey: text('s3_secret_key'),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });

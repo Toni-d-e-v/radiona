@@ -1,5 +1,5 @@
 import { isUuid } from '@radiona/shared';
-import { and, asc, desc, eq, gte, isNotNull, isNull, lt, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, isNotNull, isNull, lt, ne, sql } from 'drizzle-orm';
 import { db } from '../client';
 import { clients, organizations, projects, tasks, timeEntries, users } from '../schema';
 
@@ -229,6 +229,26 @@ export async function timeReport(
 const defaultRate = sql<
   number | null
 >`coalesce(${projects.rateCents}, ${organizations.defaultRateCents})`;
+
+/** Projects not archived, of clients not archived, each with the hourly rate new time gets. */
+export async function listProjectRates(
+  orgId: string,
+): Promise<{ id: string; clientId: string; name: string; rateCents: number | null }[]> {
+  return db
+    .select({
+      id: projects.id,
+      clientId: projects.clientId,
+      name: projects.name,
+      rateCents: defaultRate,
+    })
+    .from(projects)
+    .innerJoin(clients, eq(clients.id, projects.clientId))
+    .innerJoin(organizations, eq(organizations.id, clients.orgId))
+    .where(
+      and(eq(clients.orgId, orgId), ne(projects.status, 'archived'), isNull(clients.archivedAt)),
+    )
+    .orderBy(asc(projects.name));
+}
 
 export async function getDefaultRate(projectId: string): Promise<number | null> {
   const [row] = await db

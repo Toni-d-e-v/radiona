@@ -140,3 +140,45 @@ test('an invoice fills itself with the time of one project and period', async ()
   await expect(entry('Old work')).toContainText('Billable');
   await expect(entry('Default rate')).toContainText('Billable');
 });
+
+test('a fixed number of hours bills at the project rate', async () => {
+  await page.goto('/invoices');
+  await page.waitForLoadState('networkidle');
+  await page.getByRole('button', { name: 'Invoice Billing check' }).click();
+  const dialog = page.getByRole('dialog');
+  // 1.5h × 60.50 + 3h × 100 still unbilled.
+  await expect(dialog).toContainText('Total with tax $390.75');
+
+  await dialog.getByRole('button', { name: 'Add hours' }).click();
+  await expect(dialog.getByLabel('Line price')).toHaveValue('100.00');
+  await dialog.getByLabel('Hours', { exact: true }).fill('20');
+  await expect(dialog).toContainText('Total with tax $2,390.75');
+  await dialog.getByRole('button', { name: 'Create draft' }).click();
+  await page.waitForURL(/\/invoices\/[0-9a-f-]{36}/);
+  await expect(page.getByRole('main')).toContainText('$2,390.75');
+});
+
+test('a draft can be edited, and removed time becomes billable again', async () => {
+  await page.getByRole('button', { name: 'Edit' }).click();
+  const dialog = page.getByRole('dialog');
+  // Lines keep their order: tracked time by date, then the fixed hours.
+  await expect(dialog.getByLabel('Line description').first()).toHaveValue('Old work');
+  await dialog.getByRole('button', { name: 'Remove line' }).first().click();
+  await expect(dialog).toContainText('1 tracked line removed');
+  await dialog.getByLabel('Line description').last().fill('Retainer, November');
+  await dialog.getByLabel('Tax %').fill('25');
+  // 90.75 + 2000, plus 25% tax.
+  await expect(dialog).toContainText('Total with tax $2,613.44');
+  await dialog.getByRole('button', { name: 'Save draft' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+
+  const main = page.getByRole('main');
+  await expect(main).toContainText('Retainer, November');
+  await expect(main).not.toContainText('Old work');
+  await expect(main).toContainText('Tax (25%)');
+  await expect(main).toContainText('$2,613.44');
+
+  await page.goto(`${projectUrl}/time`);
+  await expect(entry('Old work')).toContainText('Billable');
+  await expect(entry('Default rate')).toContainText('Invoiced');
+});
