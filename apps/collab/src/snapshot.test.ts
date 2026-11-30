@@ -59,3 +59,26 @@ describe('docFromSnapshot', () => {
     expect(docFromSnapshot([])).toBeNull();
   });
 });
+
+describe('mentions in documents', () => {
+  it('survive the trip through Yjs and read as @Name in search text', () => {
+    const blocks = [
+      {
+        type: 'paragraph',
+        content: [
+          'Over to ',
+          {
+            type: 'mention',
+            props: { userId: '11111111-2222-4333-8444-555555555555', name: 'Ana Kovač' },
+          },
+          ' for review.',
+        ],
+      },
+    ];
+    const doc = docFromSnapshot(blocks);
+    expect(doc).not.toBeNull();
+    const { content, text } = deriveSnapshot(doc!);
+    expect(text).toBe('Over to @Ana Kovač for review.');
+    expect(JSON.stringify(content)).toContain('"type":"mention"');
+  });
+});

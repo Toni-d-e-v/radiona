@@ -43,6 +43,7 @@ export function PreloadEditor() {
 
 export function PageEditorLoader(props: {
   pageId: string;
+  people: { id: string; name: string }[];
   title: string;
   canWrite: boolean;
   userName: string;

@@ -10,3 +10,8 @@ allowBuilds:
 
 minimumReleaseAgeExclude:
   - jose@6.2.4
+
+# One @shikijs/types for BlockNote and its code-block package; two versions make
+# their highlighter types disagree.
+overrides:
+  '@shikijs/types': 4.3.1

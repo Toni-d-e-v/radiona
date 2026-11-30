@@ -7,6 +7,7 @@ import { requireProject } from '@/lib/project-access';
 import { getSignedInUser } from '@/lib/session';
 import { PageEditorLoader } from '@/components/editor/PageEditorLoader';
 import { DocumentTools } from '@/components/editor/DocumentTools';
+import { listMentionCandidates } from '@/lib/mention-candidates';
 import { PageTitle } from '@/components/editor/PageTitle';
 import { PageActions } from '@/components/editor/PageActions';
 import { Comments } from '@/components/comments/Comments';
@@ -50,6 +51,9 @@ export default async function PageEditorPage({
       ? signCollabToken({ pageId: page.id, userId: actor.id }, secret)
       : Promise.resolve(''),
   ]);
+  const mentionPeople = canWrite
+    ? (await listMentionCandidates('page', page.id, actor.id)).map(({ id, name }) => ({ id, name }))
+    : [];
   const publicUrl = page.publicSlug ? publicPageUrl(org?.brandDomain, page.publicSlug) : null;
 
   return (
@@ -85,6 +89,7 @@ export default async function PageEditorPage({
           <PageEditorLoader
             pageId={page.id}
             title={page.title}
+            people={mentionPeople}
             canWrite={canWrite}
             initialToken={collabToken}
             userName={user?.name ?? 'Anonymous'}

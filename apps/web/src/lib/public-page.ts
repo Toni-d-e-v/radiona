@@ -1,11 +1,12 @@
 import 'server-only';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { ServerBlockNoteEditor } from '@blocknote/server-util';
+import { editorSchema } from '@radiona/shared/editor';
 import { escapeHtml } from '@radiona/shared';
 import type { PublicPage } from '@radiona/db';
 
 /** Render a stored BlockNote snapshot to HTML for unauthenticated SSR. */
-const editor = ServerBlockNoteEditor.create();
+const editor = ServerBlockNoteEditor.create({ schema: editorSchema });
 
 export async function renderSnapshotHtml(
   content: unknown,

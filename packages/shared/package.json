@@ -9,13 +9,15 @@
   "exports": {
     ".": "./src/index.ts",
     "./auth": "./src/auth/index.ts",
-    "./collab": "./src/collab/index.ts"
+    "./collab": "./src/collab/index.ts",
+    "./editor": "./src/editor/index.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },
   "dependencies": {
+    "@blocknote/core": "^0.52.1",
     "bcryptjs": "^2.4.3",
     "jose": "^6.2.4",
     "zod": "^3.24.1"

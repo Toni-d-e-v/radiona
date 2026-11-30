@@ -12,6 +12,8 @@ import {
   deleteArchivedPage,
   getMembershipRole,
   getPageAuthContext,
+  getPageById,
+  getUserById,
   reorderPage,
   updatePageMeta,
 } from '@radiona/db';
@@ -19,12 +21,15 @@ import {
   canAccess,
   canSetPageVisibility,
   importPageSchema,
+  isUuid,
   reorderPageSchema,
   type ReorderPageInput,
   type Visibility,
 } from '@radiona/shared';
 import { importDocument } from '@/lib/import-document';
 import { getActor } from '@/lib/session';
+import { notifyUser } from '@/lib/notify';
+import { rateLimit } from '@/lib/rate-limit';
 import { getStorage } from '@/lib/storage';
 import type { ActionState } from '@/lib/action-state';
 
@@ -294,4 +299,37 @@ export async function deletePageAction(
     revalidatePath(`/projects/${ctx.projectId}`, 'layout');
   }
   return { ok: true, message: 'Document deleted.' };
+}
+
+/**
+ * Someone was @mentioned in a document: tell them. Only a writer can mention,
+ * only someone who can read the document is told, and the same person hears
+ * about the same document at most once in ten minutes.
+ */
+export async function notifyDocumentMentionAction(
+  pageId: string,
+  userId: string,
+): Promise<ActionState> {
+  const actor = await getActor();
+  if (!actor) return { error: SIGNED_OUT };
+  if (!isUuid(pageId) || !isUuid(userId) || userId === actor.id) return { ok: true };
+  if (!(await canUserAccessPage(actor.id, pageId, 'write'))) {
+    return { error: 'You can’t mention people in this document.' };
+  }
+  if (!(await canUserAccessPage(userId, pageId, 'read'))) {
+    return { error: 'They can’t open this document, so they weren’t notified.' };
+  }
+  if (!rateLimit(`doc-mention:${actor.id}:${pageId}:${userId}`, 1, 10 * 60_000).ok) {
+    return { ok: true };
+  }
+  const [page, author] = await Promise.all([getPageById(pageId), getUserById(actor.id)]);
+  if (!page) return { ok: true };
+  await notifyUser(userId, {
+    type: 'mention',
+    title: `${author?.name ?? 'Someone'} mentioned you in ${page.title}`,
+    body: page.title,
+    staffLink: `/projects/${page.projectId}/pages/${page.id}`,
+    clientLink: `/portal/pages/${page.id}`,
+  });
+  return { ok: true };
 }

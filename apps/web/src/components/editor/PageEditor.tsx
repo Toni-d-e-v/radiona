@@ -4,12 +4,12 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import * as Y from 'yjs';
 import { HocuspocusProvider } from '@hocuspocus/provider';
-import { useCreateBlockNote } from '@blocknote/react';
+import { SuggestionMenuController, useCreateBlockNote } from '@blocknote/react';
 import { BlockNoteView } from '@blocknote/ariakit';
-import { BlockNoteSchema } from '@blocknote/core';
+import { editorSchema } from '@radiona/shared/editor';
 import { CollaborationExtension } from '@blocknote/core/yjs';
 import { COLLAB_FRAGMENT, pageRoom } from '@radiona/shared';
-import { renamePageAction } from '@/server/page-actions';
+import { notifyDocumentMentionAction, renamePageAction } from '@/server/page-actions';
 import { formDataOf } from '@/lib/use-action';
 import { literalMarkdown, prepareImport } from '@/lib/import-text';
 import { codeBlock } from './code-highlight';
@@ -23,7 +23,8 @@ import {
 import '@blocknote/core/fonts/inter.css';
 import '@blocknote/ariakit/style.css';
 
-const schema = BlockNoteSchema.create().extend({ blockSpecs: { codeBlock } });
+// The shared document schema (mentions), plus highlighted code, which only the browser needs.
+const schema = editorSchema.extend({ blockSpecs: { codeBlock } });
 
 /** Deterministic-ish presence color from a display name. */
 function colorFromString(value: string): string {
@@ -73,7 +74,10 @@ export function PageEditor({
   canWrite,
   userName,
   initialToken,
+  people,
 }: {
+  /** Who can be @mentioned: people who can read this document. */
+  people: { id: string; name: string }[];
   pageId: string;
   /** For export file names, and replaced on import while still "Untitled". */
   title: string;
@@ -156,6 +160,7 @@ export function PageEditor({
           editable={canWrite && status !== 'denied'}
           userName={userName}
           title={title}
+          people={people}
         />
       ) : null}
     </div>
@@ -209,7 +214,9 @@ function ConnectedEditor({
   editable,
   userName,
   title,
+  people,
 }: {
+  people: { id: string; name: string }[];
   pageId: string;
   session: Session;
   editable: boolean;
@@ -314,6 +321,32 @@ function ConnectedEditor({
 
   const theme = useAppTheme();
   return (
-    <BlockNoteView editor={editor} editable={editable} theme={theme} className="radiona-editor" />
+    <BlockNoteView editor={editor} editable={editable} theme={theme} className="radiona-editor">
+      {/* "@" suggests the people who can read this document. */}
+      <SuggestionMenuController
+        triggerCharacter="@"
+        getItems={async (query) => {
+          const q = query.toLowerCase();
+          return people
+            .filter((person) =>
+              person.name
+                .toLowerCase()
+                .split(/\s+/)
+                .some((word) => word.startsWith(q)),
+            )
+            .slice(0, 8)
+            .map((person) => ({
+              title: person.name,
+              onItemClick: () => {
+                editor.insertInlineContent([
+                  { type: 'mention', props: { userId: person.id, name: person.name } },
+                  ' ',
+                ]);
+                void notifyDocumentMentionAction(pageId, person.id);
+              },
+            }));
+        }}
+      />
+    </BlockNoteView>
   );
 }

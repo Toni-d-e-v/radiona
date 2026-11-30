@@ -343,3 +343,8 @@
     break-inside: avoid;
   }
 }
+
+/* @mentions inside documents, in the editor and on rendered pages. */
+.radiona-mention {
+  @apply rounded bg-accent-weak px-0.5 font-medium text-accent-ink;
+}
