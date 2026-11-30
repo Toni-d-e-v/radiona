@@ -6,6 +6,7 @@ import { isOwnerAdmin } from '@/lib/guards';
 import { requireProject } from '@/lib/project-access';
 import { getSignedInUser } from '@/lib/session';
 import { PageEditorLoader } from '@/components/editor/PageEditorLoader';
+import { DocumentTools } from '@/components/editor/DocumentTools';
 import { PageTitle } from '@/components/editor/PageTitle';
 import { PageActions } from '@/components/editor/PageActions';
 import { Comments } from '@/components/comments/Comments';
@@ -55,6 +56,7 @@ export default async function PageEditorPage({
     <div className="flex min-h-full flex-col">
       {/* Document toolbar — quiet, sits above the canvas. */}
       <div className="sticky top-12 z-10 -mx-gutter -mt-gutter mb-6 flex items-center justify-end gap-2 border-b border-line bg-canvas/85 px-gutter py-2 backdrop-blur">
+        <DocumentTools pageId={page.id} title={page.title} canWrite={canWrite} />
         {canWrite ? (
           <PageActions
             pageId={page.id}

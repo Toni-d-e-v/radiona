@@ -13,7 +13,7 @@ import { renamePageAction } from '@/server/page-actions';
 import { formDataOf } from '@/lib/use-action';
 import { literalMarkdown, prepareImport } from '@/lib/import-text';
 import { codeBlock } from './code-highlight';
-import { DocumentTools, type DocumentIO } from './DocumentTools';
+import { publishDocumentIO } from './document-io';
 import {
   cleanNotionCode,
   hasFencedCode,
@@ -83,7 +83,6 @@ export function PageEditor({
   initialToken: string;
 }) {
   const [session, setSession] = useState<Session | null>(null);
-  const [io, setIo] = useState<DocumentIO | null>(null);
   const [synced, setSynced] = useState(false);
   const [status, setStatus] = useState<Status>('connecting');
 
@@ -139,22 +138,17 @@ export function PageEditor({
 
   return (
     <div>
-      <div className="mb-2 flex min-h-8 flex-wrap items-center justify-between gap-2">
-        <p
-          role="status"
-          data-editor-status={status}
-          className={
-            status === 'offline' || status === 'denied'
-              ? 'text-meta text-danger'
-              : 'text-meta text-ink-subtle'
-          }
-        >
-          {STATUS_TEXT[status]}
-        </p>
-        {io ? (
-          <DocumentTools io={io} title={title} canWrite={canWrite && status !== 'denied'} />
-        ) : null}
-      </div>
+      <p
+        role="status"
+        data-editor-status={status}
+        className={
+          status === 'offline' || status === 'denied'
+            ? 'mb-2 text-meta text-danger'
+            : 'mb-2 text-meta text-ink-subtle'
+        }
+      >
+        {STATUS_TEXT[status]}
+      </p>
       {session && synced ? (
         <ConnectedEditor
           pageId={pageId}
@@ -162,7 +156,6 @@ export function PageEditor({
           editable={canWrite && status !== 'denied'}
           userName={userName}
           title={title}
-          onIO={setIo}
         />
       ) : null}
     </div>
@@ -216,14 +209,12 @@ function ConnectedEditor({
   editable,
   userName,
   title,
-  onIO,
 }: {
   pageId: string;
   session: Session;
   editable: boolean;
   userName: string;
   title: string;
-  onIO: (io: DocumentIO | null) => void;
 }) {
   const router = useRouter();
   const editor = useCreateBlockNote(
@@ -276,7 +267,7 @@ function ConnectedEditor({
             .join('')
         : '';
 
-    onIO({
+    publishDocumentIO(pageId, {
       toMarkdown: () => editor.blocksToMarkdownLossy(editor.document),
       toHtml: () => Promise.resolve(editor.blocksToHTMLLossy(editor.document)),
       importFile: async (file) => {
@@ -318,8 +309,8 @@ function ConnectedEditor({
         return empty ? `Imported ${file.name}.` : `Added ${file.name} at the end.`;
       },
     });
-    return () => onIO(null);
-  }, [editor, onIO, pageId, router, title]);
+    return () => publishDocumentIO(pageId, null);
+  }, [editor, pageId, router, title]);
 
   const theme = useAppTheme();
   return (

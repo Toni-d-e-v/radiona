@@ -5,6 +5,7 @@ import { Download, FileCode, FileText, Upload } from 'lucide-react';
 import { IMPORT_EXTENSIONS, IMPORT_MAX_BYTES } from '@radiona/shared';
 import { Button, Menu, MenuItem } from '@/components/ui';
 import { useToast } from '@/components/ui/Toast';
+import { useDocumentIO } from './document-io';
 
 /** What the tools need from the live editor, without tying them to its schema. */
 export interface DocumentIO {
@@ -42,19 +43,23 @@ function escapeHtml(text: string): string {
   );
 }
 
+/** Import and Export for the open document; nothing until its editor has loaded. */
 export function DocumentTools({
-  io,
+  pageId,
   title,
   canWrite,
 }: {
-  io: DocumentIO;
+  pageId: string;
   title: string;
   canWrite: boolean;
 }) {
+  const io = useDocumentIO(pageId);
   const toast = useToast();
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const name = fileSlug(title);
+  if (!io) return null;
+  const tools = io;
 
   async function importFile(file: File): Promise<void> {
     if (file.size > IMPORT_MAX_BYTES) {
@@ -63,7 +68,7 @@ export function DocumentTools({
     }
     setBusy(true);
     try {
-      toast.ok(await io.importFile(file));
+      toast.ok(await tools.importFile(file));
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'That file didn’t import.');
     } finally {
@@ -91,7 +96,6 @@ export function DocumentTools({
           <Button
             type="button"
             variant="ghost"
-            size="sm"
             disabled={busy}
             onClick={() => input.current?.click()}
           >
@@ -102,13 +106,13 @@ export function DocumentTools({
       ) : null}
       <Menu
         trigger={
-          <Button type="button" variant="ghost" size="sm">
+          <Button type="button" variant="ghost">
             <Download />
             Export
           </Button>
         }
       >
-        <MenuItem onClick={() => download(`${name}.md`, 'text/markdown', io.toMarkdown())}>
+        <MenuItem onClick={() => download(`${name}.md`, 'text/markdown', tools.toMarkdown())}>
           <FileText />
           Markdown (.md)
         </MenuItem>

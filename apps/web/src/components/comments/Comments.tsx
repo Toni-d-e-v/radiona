@@ -1,6 +1,7 @@
 import { MessageSquare } from 'lucide-react';
 import type { CommentItem } from '@radiona/db';
 import { CommentForm, ReplyForm } from './CommentForm';
+import { CommentImages } from './CommentImages';
 import { deleteCommentAction } from '@/server/comment-actions';
 import { Avatar, Button, Section } from '@/components/ui';
 import { ActionForm } from '@/components/ui/ActionForm';
@@ -63,23 +64,7 @@ export function Comments({
               {comment.body}
             </p>
           ) : null}
-          {comment.images.length > 0 ? (
-            <ul className="mt-2 flex flex-wrap gap-2">
-              {comment.images.map((image) => (
-                <li key={image.id}>
-                  <a href={`/api/files/${image.id}`} target="_blank" rel="noreferrer">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={`/api/files/${image.id}`}
-                      alt={image.filename}
-                      loading="lazy"
-                      className="max-h-40 max-w-full rounded border border-line object-contain hover:border-line-strong sm:max-w-xs"
-                    />
-                  </a>
-                </li>
-              ))}
-            </ul>
-          ) : null}
+          {comment.images.length > 0 ? <CommentImages images={comment.images} /> : null}
         </div>
       </div>
     );
