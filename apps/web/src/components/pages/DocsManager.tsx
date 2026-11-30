@@ -413,16 +413,6 @@ function DocRow({
           />
         </>
       ) : null}
-      {/* One faint guide per level, so nesting reads at a glance. */}
-      {Array.from({ length: node.depth }, (_, level) => (
-        <span
-          key={level}
-          aria-hidden
-          className="pointer-events-none absolute inset-y-0 border-l border-line"
-          // Under the parent's chevron: row padding, then grip and gap when draggable.
-          style={{ left: 8 + level * 20 + (canWrite ? 22 : 0) + 9 }}
-        />
-      ))}
       {before.isOver ? (
         <div aria-hidden className="absolute inset-x-2 -top-px z-10 h-0.5 rounded-full bg-accent" />
       ) : null}
