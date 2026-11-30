@@ -89,12 +89,23 @@ export async function importPageAction(
   if (!(await canUserAccessProject(actor.id, projectId, 'write'))) {
     return { error: 'You can’t add pages to this project.' };
   }
+  const parentId = formData.get('parentId') ? String(formData.get('parentId')) : null;
+  if (parentId) {
+    const parent = await getPageAuthContext(parentId);
+    if (
+      parent?.projectId !== projectId ||
+      !(await canUserAccessPage(actor.id, parentId, 'write'))
+    ) {
+      return { error: 'You can’t add pages there.' };
+    }
+  }
 
   const raw = await file.text();
   if (raw.includes('\u0000')) return { error: 'That file isn’t text.' };
   const doc = await importDocument(fileName, raw);
   const page = await createPage({
     projectId,
+    parentId,
     createdBy: actor.id,
     title: doc.title,
     content: doc.content,
@@ -108,7 +119,9 @@ export async function importPageAction(
     entityType: 'page',
     entityId: page.id,
   });
-  revalidatePath(`/projects/${projectId}`);
+  revalidatePath(`/projects/${projectId}`, 'layout');
+  // Several files dropped at once: stay on the list rather than open the first.
+  if (formData.get('stay')) return { ok: true, message: `Imported ${fileName}.` };
   redirect(`/projects/${projectId}/pages/${page.id}`);
 }
 

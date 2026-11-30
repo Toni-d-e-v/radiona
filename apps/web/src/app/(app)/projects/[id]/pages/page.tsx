@@ -5,6 +5,7 @@ import { canAccess } from '@radiona/shared';
 import { requireProject } from '@/lib/project-access';
 import { createPageAction, deletePageAction, restorePageAction } from '@/server/page-actions';
 import { ActionForm } from '@/components/ui/ActionForm';
+import { DocsManager } from '@/components/pages/DocsManager';
 import { ImportDocumentButton } from '@/components/pages/ImportDocumentButton';
 import {
   AppPage,
@@ -12,8 +13,6 @@ import {
   Card,
   EmptyState,
   PageHeader,
-  RelativeDate,
-  VisibilityChip,
 } from '@/components/ui';
 
 export const dynamic = 'force-dynamic';
@@ -56,13 +55,6 @@ export default async function ProjectDocsPage({
       'read',
     ),
   );
-
-  // Depth from the parent chain, so nesting reads the same as it does in the rail.
-  const depthOf = (pageId: string | null, guard = 0): number => {
-    if (!pageId || guard > 10) return 0;
-    const parent = pages.find((page) => page.id === pageId);
-    return parent ? depthOf(parent.parentId, guard + 1) + 1 : 0;
-  };
 
   const newDocument = canWrite ? (
     <ActionForm action={createPageAction}>
@@ -110,74 +102,54 @@ export default async function ProjectDocsPage({
             action={newDocument}
           />
         </Card>
-      ) : (
+      ) : showArchived ? (
         <Card>
           <ul className="divide-y divide-line">
             {pages.map((page) => (
               <li key={page.id}>
-                {showArchived ? (
-                  <div className="flex items-center gap-3 px-4 py-2">
-                    <span className="min-w-0 flex-1 truncate text-ui text-ink">{page.title}</span>
-                    <ActionForm action={restorePageAction}>
+                <div className="flex items-center gap-3 px-4 py-2">
+                  <span className="min-w-0 flex-1 truncate text-ui text-ink">{page.title}</span>
+                  <ActionForm action={restorePageAction}>
+                    <input type="hidden" name="pageId" value={page.id} />
+                    <Button type="submit" size="sm">
+                      Restore
+                    </Button>
+                  </ActionForm>
+                  {canAccess(
+                    actor,
+                    {
+                      type: 'page',
+                      orgId: actor.orgId,
+                      projectId: project.id,
+                      membership,
+                      visibility: page.visibility,
+                      published: page.published,
+                      authorId: page.authorId,
+                    },
+                    'delete',
+                  ) ? (
+                    <ActionForm
+                      action={deletePageAction}
+                      confirm={{
+                        title: `Delete ${page.title}?`,
+                        body: 'The document, anything archived under it, its comments and its images are removed for good.',
+                        confirmLabel: 'Delete document',
+                      }}
+                    >
                       <input type="hidden" name="pageId" value={page.id} />
-                      <Button type="submit" size="sm">
-                        Restore
+                      <Button type="submit" size="sm" variant="ghost" className="text-danger">
+                        <Trash2 />
+                        Delete
                       </Button>
                     </ActionForm>
-                    {canAccess(
-                      actor,
-                      {
-                        type: 'page',
-                        orgId: actor.orgId,
-                        projectId: project.id,
-                        membership,
-                        visibility: page.visibility,
-                        published: page.published,
-                        authorId: page.authorId,
-                      },
-                      'delete',
-                    ) ? (
-                      <ActionForm
-                        action={deletePageAction}
-                        confirm={{
-                          title: `Delete ${page.title}?`,
-                          body: 'The document, anything archived under it, its comments and its images are removed for good.',
-                          confirmLabel: 'Delete document',
-                        }}
-                      >
-                        <input type="hidden" name="pageId" value={page.id} />
-                        <Button type="submit" size="sm" variant="ghost" className="text-danger">
-                          <Trash2 />
-                          Delete
-                        </Button>
-                      </ActionForm>
-                    ) : null}
-                  </div>
-                ) : (
-                  <Link
-                    href={`/projects/${project.id}/pages/${page.id}`}
-                    className="flex items-center gap-3 px-4 py-2.5 transition-colors hover:bg-surface-sunken"
-                    style={{ paddingLeft: `${16 + depthOf(page.parentId) * 16}px` }}
-                  >
-                    {page.icon ? (
-                      <span className="shrink-0" aria-hidden>
-                        {page.icon}
-                      </span>
-                    ) : (
-                      <FileText className="size-3.5 shrink-0 text-ink-subtle" aria-hidden />
-                    )}
-                    <span className="min-w-0 flex-1 truncate text-ui text-ink">{page.title}</span>
-                    <VisibilityChip visibility={page.visibility} className="shrink-0" />
-                    <RelativeDate
-                      date={page.updatedAt}
-                      className="w-20 shrink-0 text-right text-meta"
-                    />
-                  </Link>
-                )}
+                  ) : null}
+                </div>
               </li>
             ))}
           </ul>
         </Card>
+      ) : (
+        <DocsManager projectId={project.id} pages={pages} canWrite={canWrite} />
       )}
     </AppPage>
   );

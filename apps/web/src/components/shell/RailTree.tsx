@@ -24,6 +24,7 @@ import { useAction, formDataOf } from '@/lib/use-action';
 import { navRowClass, NAV_ROW } from './NavRow';
 import { useRailDocs } from './RailDocs';
 import { cn } from '@/lib/cn';
+import { flattenDocs, resolveDrop, type DocNode } from './doc-tree';
 
 export interface RailProject {
   id: string;
@@ -83,31 +84,6 @@ function useExpanded(): {
 // When the last drag ended: the mouseup that drops a row would otherwise also
 // click its link and open the document.
 let lastDragEnd = 0;
-
-interface DocNode extends PageTreeItem {
-  depth: number;
-}
-
-function flattenDocs(items: PageTreeItem[]): DocNode[] {
-  const byParent = new Map<string | null, PageTreeItem[]>();
-  // A parent this user can't see must not take its readable children with it.
-  const known = new Set(items.map((item) => item.id));
-  for (const item of items) {
-    const parentId = item.parentId && known.has(item.parentId) ? item.parentId : null;
-    const list = byParent.get(parentId) ?? [];
-    list.push(item);
-    byParent.set(parentId, list);
-  }
-  const out: DocNode[] = [];
-  const walk = (parentId: string | null, depth: number): void => {
-    for (const item of byParent.get(parentId) ?? []) {
-      out.push({ ...item, depth });
-      walk(item.id, depth + 1);
-    }
-  };
-  walk(null, 0);
-  return out;
-}
 
 /**
  * Clients → projects → documents, in one tree.
@@ -319,29 +295,9 @@ function DocTree({
     const over = event.over ? String(event.over.id) : null;
     if (!over) return;
 
-    const [zone, targetId] = over.split(':');
-    let parentId: string | null = null;
-    let beforeId: string | null = null;
-
-    if (zone === 'before' && targetId) {
-      const target = byId.get(targetId);
-      if (!target || target.id === pageId) return;
-      parentId = target.parentId;
-      beforeId = target.id;
-    } else if (zone === 'after' && targetId) {
-      const target = byId.get(targetId);
-      if (!target || target.id === pageId) return;
-      parentId = target.parentId;
-      // The next sibling after the target's own subtree; none means last.
-      const at = tree.indexOf(target);
-      const next = tree
-        .slice(at + 1)
-        .find((node) => node.depth <= target.depth && node.id !== pageId);
-      beforeId = next && next.parentId === target.parentId ? next.id : null;
-    } else if (zone === 'into' && targetId) {
-      if (targetId === pageId) return;
-      parentId = targetId;
-    }
+    const move = resolveDrop(tree, pageId, over);
+    if (!move) return;
+    const { parentId, beforeId } = move;
 
     await run(() => reorderPageAction({ pageId, parentId, beforeId }), {
       successMessage: null,
