@@ -4,7 +4,8 @@
  *
  *   DEMO_MODE=1 DATABASE_URL=… pnpm --filter @radiona/web seed:demo
  */
-import { rm, mkdir } from 'node:fs/promises';
+import { mkdir, readdir, rm } from 'node:fs/promises';
+import { join } from 'node:path';
 import {
   addProjectMember,
   createClient,
@@ -52,8 +53,11 @@ async function main(): Promise<void> {
   await resetAllDataForDemo();
   const uploads = process.env.LOCAL_STORAGE_PATH;
   if (uploads) {
-    await rm(uploads, { recursive: true, force: true });
+    // Empty it, not remove it: in Docker the folder itself is a mounted volume.
     await mkdir(uploads, { recursive: true });
+    for (const entry of await readdir(uploads)) {
+      await rm(join(uploads, entry), { recursive: true, force: true });
+    }
   }
 
   // The owner exists only so that someone does; visitors sign in as Ana (admin),
