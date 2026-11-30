@@ -12,3 +12,7 @@
 **/*.log
 playwright-report
 test-results
+# Local uploads and test files: real user data must never reach an image.
+/data
+**/.data
+apps/site/out
