@@ -3,7 +3,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { CornerDownRight, ImagePlus, X } from 'lucide-react';
 import { createCommentAction } from '@/server/comment-actions';
-import { Button, FormMessage, Textarea } from '@/components/ui';
+import { Button, FormMessage } from '@/components/ui';
+import { MentionTextarea, type MentionPerson } from './MentionTextarea';
 import { useFormAction } from '@/lib/use-form-action';
 import { useRefreshOnSuccess } from '@/lib/use-refresh-on-success';
 
@@ -17,14 +18,17 @@ export function CommentForm({
   entityType,
   entityId,
   parentCommentId,
+  people = [],
   onDone,
-}: Target & { onDone?: () => void }) {
+}: Target & { people?: MentionPerson[]; onDone?: () => void }) {
   const [state, form, pending] = useFormAction(createCommentAction);
   useRefreshOnSuccess(state);
   const ref = useRef<HTMLFormElement>(null);
   const picker = useRef<HTMLInputElement>(null);
   const done = useRef(onDone);
   const [images, setImages] = useState<File[]>([]);
+  // Remounts the text field once a comment is posted, which empties it.
+  const [round, setRound] = useState(0);
   const previews = useMemo(() => images.map((file) => URL.createObjectURL(file)), [images]);
   useEffect(() => () => previews.forEach((url) => URL.revokeObjectURL(url)), [previews]);
 
@@ -32,6 +36,7 @@ export function CommentForm({
     if (!state.ok) return;
     ref.current?.reset();
     setImages([]);
+    setRound((n) => n + 1);
     done.current?.();
   }, [state]);
 
@@ -56,7 +61,9 @@ export function CommentForm({
       {parentCommentId ? (
         <input type="hidden" name="parentCommentId" value={parentCommentId} />
       ) : null}
-      <Textarea
+      <MentionTextarea
+        key={round}
+        people={people}
         name="body"
         rows={parentCommentId ? 2 : 3}
         maxLength={10000}
@@ -112,10 +119,8 @@ export function CommentForm({
           <ImagePlus />
           Add image
         </Button>
-        {!parentCommentId ? (
-          <p className="mr-auto text-meta text-ink-subtle">
-            Mention someone with @their@email.com to notify them.
-          </p>
+        {!parentCommentId && people.length > 0 ? (
+          <p className="mr-auto text-meta text-ink-subtle">Type @ to mention someone.</p>
         ) : (
           <span className="mr-auto" />
         )}
@@ -132,7 +137,7 @@ export function CommentForm({
   );
 }
 
-export function ReplyForm(props: Required<Target>) {
+export function ReplyForm(props: Required<Target> & { people?: MentionPerson[] }) {
   const [open, setOpen] = useState(false);
   return (
     <div className="mt-2 pl-8">

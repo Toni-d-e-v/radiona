@@ -5,9 +5,11 @@ import { CommentImages } from './CommentImages';
 import { deleteCommentAction } from '@/server/comment-actions';
 import { Avatar, Button, Section } from '@/components/ui';
 import { ActionForm } from '@/components/ui/ActionForm';
+import { splitMentions } from '@radiona/shared';
+import { listMentionCandidates } from '@/lib/mention-candidates';
 
 /** Threaded comments (two levels) with an add form. */
-export function Comments({
+export async function Comments({
   entityType,
   entityId,
   comments,
@@ -23,6 +25,8 @@ export function Comments({
   /** Owners and admins may remove anyone's comment. */
   canModerate?: boolean;
 }) {
+  // Only people who could read this thread are offered after "@".
+  const people = canComment ? await listMentionCandidates(entityType, entityId, currentUserId) : [];
   const roots = comments.filter((c) => !c.parentCommentId);
   const repliesOf = (id: string) => comments.filter((c) => c.parentCommentId === id);
 
@@ -61,7 +65,18 @@ export function Comments({
           </div>
           {comment.body ? (
             <p className="whitespace-pre-wrap text-ui leading-relaxed text-ink [overflow-wrap:anywhere]">
-              {comment.body}
+              {splitMentions(comment.body).map((part, index) =>
+                'mention' in part ? (
+                  <span
+                    key={index}
+                    className="rounded bg-accent-weak px-0.5 font-medium text-accent-ink"
+                  >
+                    @{part.mention.name}
+                  </span>
+                ) : (
+                  <span key={index}>{part.text}</span>
+                ),
+              )}
             </p>
           ) : null}
           {comment.images.length > 0 ? <CommentImages images={comment.images} /> : null}
@@ -96,6 +111,7 @@ export function Comments({
                   entityType={entityType}
                   entityId={entityId}
                   parentCommentId={comment.id}
+                  people={people}
                 />
               ) : null}
             </li>
@@ -105,7 +121,7 @@ export function Comments({
 
       {canComment ? (
         <div className="mt-2">
-          <CommentForm entityType={entityType} entityId={entityId} />
+          <CommentForm entityType={entityType} entityId={entityId} people={people} />
         </div>
       ) : null}
     </Section>

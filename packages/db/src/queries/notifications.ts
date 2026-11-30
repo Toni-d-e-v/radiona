@@ -1,4 +1,5 @@
-import { and, desc, eq, isNull, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { isUuid } from '@radiona/shared';
 import { db } from '../client';
 import { notifications, users } from '../schema';
 
@@ -66,4 +67,17 @@ export async function usersByEmails(
     .where(eq(users.orgId, orgId));
   const wanted = new Set(emails.map((e) => e.toLowerCase()));
   return rows.filter((r) => wanted.has(r.email.toLowerCase()));
+}
+
+/** Users of this org among the given ids; anyone else's id is ignored. */
+export async function usersByIds(
+  orgId: string,
+  ids: string[],
+): Promise<{ id: string; email: string; name: string }[]> {
+  const valid = ids.filter(isUuid);
+  if (valid.length === 0) return [];
+  return db
+    .select({ id: users.id, email: users.email, name: users.name })
+    .from(users)
+    .where(and(eq(users.orgId, orgId), inArray(users.id, valid)));
 }

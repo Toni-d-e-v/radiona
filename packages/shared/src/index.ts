@@ -14,7 +14,14 @@ export * from './schemas/settings';
 export * from './schemas/billing';
 export * from './text';
 export * from './duration';
-export { extractMentionEmails } from './mentions';
+export {
+  encodeMentions,
+  extractMentionEmails,
+  extractMentionIds,
+  mentionsToText,
+  splitMentions,
+  type MentionPart,
+} from './mentions';
 export {
   timeLineAmountCents,
   lineAmountCents,

@@ -10,9 +10,15 @@ import {
   getCommentParent,
   recordActivity,
   usersByEmails,
+  usersByIds,
   createAttachment,
 } from '@radiona/db';
-import { commentSchema, extractMentionEmails } from '@radiona/shared';
+import {
+  commentSchema,
+  extractMentionEmails,
+  extractMentionIds,
+  mentionsToText,
+} from '@radiona/shared';
 import type { ActionState } from '@/lib/action-state';
 import { MAX_IMAGE_BYTES, sniffImage } from '@/lib/images';
 import { notifyUser } from '@/lib/notify';
@@ -125,8 +131,11 @@ export async function createCommentAction(
     entityId,
   });
 
-  const emails = extractMentionEmails(body);
-  const mentioned = new Set((await usersByEmails(parent.orgId, emails)).map((user) => user.id));
+  const [byEmail, byId] = await Promise.all([
+    usersByEmails(parent.orgId, extractMentionEmails(body)),
+    usersByIds(parent.orgId, extractMentionIds(body)),
+  ]);
+  const mentioned = new Set([...byEmail, ...byId].map((user) => user.id));
   const recipients = new Set(mentioned);
   if (repliedTo) recipients.add(repliedTo);
   recipients.delete(actor.id);
@@ -139,7 +148,7 @@ export async function createCommentAction(
       title: mentioned.has(userId)
         ? 'You were mentioned in a comment'
         : 'Someone replied to your comment',
-      body: body || 'Shared an image.',
+      body: mentionsToText(body) || 'Shared an image.',
       staffLink: staffLink(entityType, parent.projectId, entityId),
       clientLink: clientLink(entityType, entityId),
     });
