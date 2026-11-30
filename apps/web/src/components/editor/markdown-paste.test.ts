@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { looksLikeMarkdown, normalizeLineEndings } from './markdown-paste';
+import { cleanNotionCode, looksLikeMarkdown, normalizeLineEndings } from './markdown-paste';
 
 const crlf = (text: string) => text.replace(/\n/g, '\r\n');
 
@@ -36,5 +36,42 @@ describe('markdown paste detection', () => {
 
   it('normalizes every kind of line ending', () => {
     expect(normalizeLineEndings('a\r\nb\rc\nd')).toBe('a\nb\nc\nd');
+  });
+});
+
+describe('cleanNotionCode', () => {
+  const notion = [
+    '### Security Headers',
+    '',
+    '```jsx \\',
+    'app.use(helmet({ \\',
+    'contentSecurityPolicy: false \\',
+    '}));',
+    '',
+    '```',
+  ].join('\n');
+
+  it('drops Notion’s line markers, from the language too', () => {
+    expect(cleanNotionCode(notion)).toBe(
+      [
+        '### Security Headers',
+        '',
+        '```jsx',
+        'app.use(helmet({',
+        'contentSecurityPolicy: false',
+        '}));',
+        '```',
+      ].join('\n'),
+    );
+  });
+
+  it('keeps real line continuations in ordinary code blocks', () => {
+    const shell = ['```sh', 'docker run \\', '  -p 80:80 nginx', '```'].join('\n');
+    expect(cleanNotionCode(shell)).toBe(shell);
+  });
+
+  it('leaves text outside code alone', () => {
+    const text = 'First line \\\nsecond line';
+    expect(cleanNotionCode(text)).toBe(text);
   });
 });

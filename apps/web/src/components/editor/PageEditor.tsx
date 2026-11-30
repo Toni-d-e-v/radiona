@@ -9,7 +9,7 @@ import { BlockNoteSchema } from '@blocknote/core';
 import { CollaborationExtension } from '@blocknote/core/yjs';
 import { COLLAB_FRAGMENT, pageRoom } from '@radiona/shared';
 import { codeBlock } from './code-highlight';
-import { looksLikeMarkdown, normalizeLineEndings } from './markdown-paste';
+import { cleanNotionCode, looksLikeMarkdown, normalizeLineEndings } from './markdown-paste';
 import '@blocknote/core/fonts/inter.css';
 import '@blocknote/ariakit/style.css';
 
@@ -214,7 +214,7 @@ function ConnectedEditor({
         const inCode = target.transact((tr) => Boolean(tr.selection.$from.parent.type.spec.code));
         const text = normalizeLineEndings(data?.getData('text/plain') ?? '');
         if (special || inCode || !looksLikeMarkdown(text)) return defaultPasteHandler();
-        target.pasteMarkdown(text);
+        target.pasteMarkdown(cleanNotionCode(text));
         return true;
       },
       extensions: [
