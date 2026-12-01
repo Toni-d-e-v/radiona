@@ -1,18 +1,28 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import * as Y from 'yjs';
 import { HocuspocusProvider } from '@hocuspocus/provider';
-import { SuggestionMenuController, useCreateBlockNote } from '@blocknote/react';
+import {
+  getDefaultReactSlashMenuItems,
+  SuggestionMenuController,
+  useCreateBlockNote,
+  type DefaultReactSuggestionItem,
+} from '@blocknote/react';
+import { filterSuggestionItems } from '@blocknote/core/extensions';
 import { BlockNoteView } from '@blocknote/ariakit';
-import { editorSchema } from '@radiona/shared/editor';
+import { editorSchema, repoRefUrl, type RepoRefKind } from '@radiona/shared/editor';
 import { CollaborationExtension } from '@blocknote/core/yjs';
 import { COLLAB_FRAGMENT, pageRoom } from '@radiona/shared';
 import { notifyDocumentMentionAction, renamePageAction } from '@/server/page-actions';
 import { formDataOf } from '@/lib/use-action';
 import { literalMarkdown, prepareImport } from '@/lib/import-text';
+import { listRepoFilesAction } from '@/server/code-actions';
 import { codeBlock } from './code-highlight';
+import { codeRefBlock } from './code-ref-block';
+import { CodeRefPicker, type CodeRefProps } from './CodeRefPicker';
+import { RepoContext } from './repo-context';
 import { publishDocumentIO } from './document-io';
 import {
   cleanNotionCode,
@@ -23,8 +33,11 @@ import {
 import '@blocknote/core/fonts/inter.css';
 import '@blocknote/ariakit/style.css';
 
-// The shared document schema (mentions), plus highlighted code, which only the browser needs.
-const schema = editorSchema.extend({ blockSpecs: { codeBlock } });
+// The shared document schema, plus what only the browser needs: highlighted code
+// and the interactive view of repository excerpts (same type and props).
+const schema = editorSchema.extend({ blockSpecs: { codeBlock, codeRef: codeRefBlock() } });
+
+type Repo = { id: string; fullName: string };
 
 /** Deterministic-ish presence color from a display name. */
 function colorFromString(value: string): string {
@@ -75,9 +88,12 @@ export function PageEditor({
   userName,
   initialToken,
   people,
+  repos = [],
 }: {
   /** Who can be @mentioned: people who can read this document. */
   people: { id: string; name: string }[];
+  /** Repositories linked to the project, for code excerpts and `#` tags. */
+  repos?: Repo[];
   pageId: string;
   /** For export file names, and replaced on import while still "Untitled". */
   title: string;
@@ -161,6 +177,7 @@ export function PageEditor({
           userName={userName}
           title={title}
           people={people}
+          repos={repos}
         />
       ) : null}
     </div>
@@ -215,8 +232,10 @@ function ConnectedEditor({
   userName,
   title,
   people,
+  repos,
 }: {
   people: { id: string; name: string }[];
+  repos: Repo[];
   pageId: string;
   session: Session;
   editable: boolean;
@@ -320,33 +339,152 @@ function ConnectedEditor({
   }, [editor, pageId, router, title]);
 
   const theme = useAppTheme();
+  const [picking, setPicking] = useState(false);
+  const files = useRef(new Map<string, Promise<string[]>>());
+  const filesOf = (repo: Repo): Promise<string[]> => {
+    let pending = files.current.get(repo.id);
+    if (!pending) {
+      pending = listRepoFilesAction(pageId, repo.id).then((r) => (r.ok ? r.data.paths : []));
+      files.current.set(repo.id, pending);
+    }
+    return pending;
+  };
+
+  const insertCode = (props: CodeRefProps) => {
+    const current = editor.getTextCursorPosition().block;
+    const block = { type: 'codeRef' as const, props };
+    const blank =
+      current.type === 'paragraph' &&
+      Array.isArray(current.content) &&
+      current.content.length === 0;
+    if (blank) editor.replaceBlocks([current], [block]);
+    else editor.insertBlocks([block], current, 'after');
+    setPicking(false);
+  };
+
+  const slashItems = (query: string): DefaultReactSuggestionItem[] => {
+    const extra: DefaultReactSuggestionItem[] =
+      repos.length > 0
+        ? [
+            {
+              title: 'Code from a repository',
+              subtext: 'Lines from a linked GitHub repository, pinned to a commit',
+              aliases: ['github', 'code', 'snippet', 'excerpt', 'repo'],
+              group: 'Repository',
+              onItemClick: () => setPicking(true),
+            },
+          ]
+        : [];
+    return filterSuggestionItems([...getDefaultReactSlashMenuItems(editor), ...extra], query);
+  };
+
+  const tag = (repo: Repo, kind: RepoRefKind, target: string, label: string) => {
+    const url = repoRefUrl(repo.fullName, kind, target);
+    if (!url) return;
+    editor.insertInlineContent([
+      { type: 'repoRef', props: { kind, repo: repo.fullName, label, url } },
+      ' ',
+    ]);
+  };
+
+  const hashItems = async (query: string): Promise<DefaultReactSuggestionItem[]> => {
+    const q = query.trim();
+    const items: DefaultReactSuggestionItem[] = [];
+    for (const repo of repos) {
+      const short = repo.fullName.split('/')[1] ?? repo.fullName;
+      if (/^\d{1,7}$/.test(q)) {
+        items.push(
+          {
+            title: `Pull request #${q}`,
+            group: repo.fullName,
+            onItemClick: () => tag(repo, 'pull', q, `${short}#${q}`),
+          },
+          {
+            title: `Issue #${q}`,
+            group: repo.fullName,
+            onItemClick: () => tag(repo, 'issue', q, `${short}#${q}`),
+          },
+        );
+      }
+      if (/^[0-9a-f]{7,40}$/.test(q)) {
+        items.push({
+          title: `Commit ${q.slice(0, 7)}`,
+          group: repo.fullName,
+          onItemClick: () => tag(repo, 'commit', q, `${short}@${q.slice(0, 7)}`),
+        });
+      }
+      const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+      const paths = (await filesOf(repo))
+        .filter((path) => words.every((word) => path.toLowerCase().includes(word)))
+        .slice(0, 6);
+      for (const path of paths) {
+        items.push({
+          title: path.split('/').pop() ?? path,
+          subtext: path,
+          group: repo.fullName,
+          onItemClick: () => tag(repo, 'file', path, path.split('/').pop() ?? path),
+        });
+      }
+    }
+    return items;
+  };
+
   return (
-    <BlockNoteView editor={editor} editable={editable} theme={theme} className="radiona-editor">
-      {/* "@" suggests the people who can read this document. */}
-      <SuggestionMenuController
-        triggerCharacter="@"
-        getItems={async (query) => {
-          const q = query.toLowerCase();
-          return people
-            .filter((person) =>
-              person.name
-                .toLowerCase()
-                .split(/\s+/)
-                .some((word) => word.startsWith(q)),
-            )
-            .slice(0, 8)
-            .map((person) => ({
-              title: person.name,
-              onItemClick: () => {
-                editor.insertInlineContent([
-                  { type: 'mention', props: { userId: person.id, name: person.name } },
-                  ' ',
-                ]);
-                void notifyDocumentMentionAction(pageId, person.id);
-              },
-            }));
-        }}
-      />
-    </BlockNoteView>
+    <RepoContext.Provider value={{ pageId, repos, editable }}>
+      <BlockNoteView
+        editor={editor}
+        editable={editable}
+        theme={theme}
+        className="radiona-editor"
+        slashMenu={false}
+      >
+        <SuggestionMenuController
+          triggerCharacter="/"
+          getItems={async (query) => slashItems(query)}
+        />
+        {repos.length > 0 ? (
+          // "#" at the start of a line is still the Markdown heading shortcut.
+          <SuggestionMenuController
+            triggerCharacter="#"
+            minQueryLength={1}
+            shouldOpen={(state) => state.selection.$from.parentOffset > 0}
+            getItems={hashItems}
+          />
+        ) : null}
+        {/* "@" suggests the people who can read this document. */}
+        <SuggestionMenuController
+          triggerCharacter="@"
+          getItems={async (query) => {
+            const q = query.toLowerCase();
+            return people
+              .filter((person) =>
+                person.name
+                  .toLowerCase()
+                  .split(/\s+/)
+                  .some((word) => word.startsWith(q)),
+              )
+              .slice(0, 8)
+              .map((person) => ({
+                title: person.name,
+                onItemClick: () => {
+                  editor.insertInlineContent([
+                    { type: 'mention', props: { userId: person.id, name: person.name } },
+                    ' ',
+                  ]);
+                  void notifyDocumentMentionAction(pageId, person.id);
+                },
+              }));
+          }}
+        />
+      </BlockNoteView>
+      {picking ? (
+        <CodeRefPicker
+          pageId={pageId}
+          repos={repos}
+          onInsert={insertCode}
+          onClose={() => setPicking(false)}
+        />
+      ) : null}
+    </RepoContext.Provider>
   );
 }

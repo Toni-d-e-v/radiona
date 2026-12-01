@@ -74,3 +74,32 @@ export const apiCreateProjectSchema = projectSchema.extend({ clientId: z.string(
 export type ApiCreateProjectInput = z.infer<typeof apiCreateProjectSchema>;
 
 export const apiSearchSchema = z.object({ q: z.string().trim().min(1).max(200) });
+
+// --- GitHub (build-plan Phase 13) ---------------------------------------------
+
+export const githubTokenSchema = z.object({
+  token: z
+    .string()
+    .trim()
+    .min(20, 'Paste a GitHub token')
+    .max(255)
+    .regex(/^[\w-]+$/, 'That doesn’t look like a GitHub token'),
+});
+
+export const linkRepoSchema = z.object({
+  projectId: z.string().uuid(),
+  repo: z.string().trim().min(3, 'Enter a repository like owner/name').max(200),
+  docsPath: z.string().trim().max(200).default('docs'),
+  docsSync: z.boolean().default(true),
+});
+
+export const updateRepoSchema = z.object({
+  docsPath: z.string().trim().max(200),
+  docsSync: z.boolean(),
+});
+
+export const repoFileRequestSchema = z.object({
+  pageId: z.string().uuid(),
+  repoId: z.string().uuid(),
+  path: z.string().min(1).max(1000),
+});

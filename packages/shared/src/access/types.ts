@@ -146,6 +146,17 @@ export interface ApiTokenResource {
   ownerId: string;
 }
 
+/**
+ * A GitHub repository linked to a project: its code, settings and docs sync.
+ * Team only; a client guest never sees repository data, whatever the page shows.
+ */
+export interface ProjectRepoResource {
+  type: 'projectRepo';
+  orgId: string;
+  membership: MemberRole | null;
+  grants?: MemberGrants;
+}
+
 export type Resource =
   | PageResource
   | TaskResource
@@ -157,4 +168,5 @@ export type Resource =
   | OrgResource
   | OrgSecretsResource
   | BillingResource
-  | ApiTokenResource;
+  | ApiTokenResource
+  | ProjectRepoResource;

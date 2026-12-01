@@ -67,6 +67,16 @@ export function canAccess(subject: Subject, resource: Resource, action: Action):
     case 'billing':
       // Invoices, time reports: owner/admin.
       return isOwnerAdmin(subject);
+    case 'projectRepo':
+      // The team reads code on its projects; linking, unlinking and syncing need
+      // write access to the project. Guests are out even though they're members.
+      if (subject.kind !== 'staff' || isClientGuest(resource.membership)) return false;
+      return canAccessProject(
+        subject,
+        resource.membership,
+        action === 'read' ? 'read' : 'write',
+        resource.grants,
+      );
     case 'apiToken':
       // Staff make and manage their own tokens; the owner may also revoke anyone's.
       if (subject.kind !== 'staff') return false;

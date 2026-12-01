@@ -118,6 +118,7 @@ const ACTIVITY_ENTITIES: Record<string, string> = {
   invoice: 'an invoice',
   project: 'the project',
   member: 'someone on the team',
+  repository: 'a repository',
 };
 
 /** Where an activity row leads, when what it names still exists somewhere to look. */

@@ -53,6 +53,7 @@ export default async function ProjectLayout({
     { href: `${base}/tasks`, label: 'Tasks' },
     { href: `${base}/time`, label: 'Time' },
     { href: `${base}/files`, label: 'Files' },
+    { href: `${base}/code`, label: 'Code' },
     { href: `${base}/members`, label: 'Team' },
     { href: `${base}/activity`, label: 'Activity' },
   ];

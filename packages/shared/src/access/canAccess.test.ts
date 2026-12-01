@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { canAccess, canSetPageVisibility } from './canAccess';
-import type { Action, Actor, CommentResource, MemberRole, PageResource, Visibility } from './types';
+import type {
+  Action,
+  Actor,
+  CommentResource,
+  MemberGrants,
+  MemberRole,
+  PageResource,
+  Visibility,
+} from './types';
 
 const ORG = 'org-1';
 const OTHER_ORG = 'org-2';
@@ -440,5 +448,42 @@ describe('canAccess — API tokens', () => {
   it('never crosses organizations or serves anonymous visitors', () => {
     expect(canAccess(owner, token(owner.id, OTHER_ORG), 'read')).toBe(false);
     expect(canAccess(null, token(owner.id), 'read')).toBe(false);
+  });
+});
+
+describe('canAccess — linked repositories', () => {
+  const repo = (
+    membership: MemberRole | null,
+    over: Partial<{ orgId: string; grants: MemberGrants }> = {},
+  ) => ({
+    type: 'projectRepo' as const,
+    orgId: ORG,
+    membership,
+    ...over,
+  });
+  const readOnly = { edit: false, share: false, delete: false, seeTime: true, invite: false };
+  const cases: Array<[string, Actor, MemberRole | null, Action, boolean]> = [
+    ['owner reads any project’s repo', owner, null, 'read', true],
+    ['owner links repos', owner, null, 'write', true],
+    ['admin links repos', admin, null, 'write', true],
+    ['lead links repos', staff, 'lead', 'write', true],
+    ['member reads code', staff, 'member', 'read', true],
+    ['member with edit links repos', staff, 'member', 'write', true],
+    ['member unlinks repos', staff, 'member', 'delete', true],
+    ['staff off the project sees nothing', staff, null, 'read', false],
+    ['client guest never reads repos', client, 'client_guest', 'read', false],
+    ['client guest never links repos', client, 'client_guest', 'write', false],
+  ];
+  it.each(cases)('%s', (_label, actor, membership, action, expected) => {
+    expect(canAccess(actor, repo(membership), action)).toBe(expected);
+  });
+
+  it('a read-only member reads code but can’t change links', () => {
+    expect(canAccess(staff, repo('member', { grants: readOnly }), 'read')).toBe(true);
+    expect(canAccess(staff, repo('member', { grants: readOnly }), 'write')).toBe(false);
+  });
+
+  it('never crosses organizations', () => {
+    expect(canAccess(owner, repo(null, { orgId: OTHER_ORG }), 'read')).toBe(false);
   });
 });

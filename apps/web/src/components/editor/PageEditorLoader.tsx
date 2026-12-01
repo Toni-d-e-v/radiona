@@ -48,6 +48,7 @@ export function PageEditorLoader(props: {
   canWrite: boolean;
   userName: string;
   initialToken: string;
+  repos?: { id: string; fullName: string }[];
 }) {
   // Already in memory after a preload or an earlier document: render at once.
   const [module, setModule] = useState<EditorModule | null>(() => loaded);

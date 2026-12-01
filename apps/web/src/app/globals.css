@@ -348,3 +348,37 @@
 .radiona-mention {
   @apply rounded bg-accent-weak px-0.5 font-medium text-accent-ink;
 }
+
+/* "#" tags for repository files, commits, pull requests and issues. */
+.radiona-reporef {
+  @apply rounded bg-surface-sunken px-1 font-mono text-[0.9em] text-ink no-underline;
+}
+a.radiona-reporef:hover {
+  @apply text-accent-ink underline;
+}
+
+/* Code excerpts from a linked repository, in the editor and on rendered pages. */
+.radiona-coderef {
+  @apply my-2 w-full overflow-hidden rounded-md border border-line bg-surface;
+}
+.radiona-coderef figcaption {
+  @apply flex flex-wrap items-center gap-2 border-b border-line bg-surface-raised px-3 py-1.5 text-meta text-ink-muted;
+}
+.radiona-coderef figcaption a {
+  @apply font-mono text-ink hover:text-accent-ink hover:underline;
+}
+.radiona-coderef-sha {
+  @apply rounded bg-surface-sunken px-1 font-mono text-ink-subtle;
+}
+.radiona-coderef-update {
+  @apply ml-auto rounded px-1.5 py-0.5 text-meta text-accent-ink hover:bg-accent-weak disabled:opacity-60;
+}
+.radiona-coderef-error {
+  @apply px-3 py-1.5 text-meta text-danger;
+}
+.radiona-coderef pre {
+  @apply m-0 max-h-[32rem] overflow-auto px-3 py-2 font-mono text-meta leading-5 text-ink;
+}
+.radiona-coderef code {
+  @apply bg-transparent p-0 text-[1em];
+}

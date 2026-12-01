@@ -17,6 +17,7 @@ export * from './templates';
 export * from './time';
 export * from './invoices';
 export * from './api-tokens';
+export * from './repos';
 export * from './search';
 export * from './access';
 export * from './demo';

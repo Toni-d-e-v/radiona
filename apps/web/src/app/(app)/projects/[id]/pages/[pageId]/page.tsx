@@ -1,5 +1,11 @@
 import { notFound } from 'next/navigation';
-import { canUserAccessComment, getOrganizationById, getPageById, listComments } from '@radiona/db';
+import {
+  canUserAccessComment,
+  getOrganizationById,
+  getPageById,
+  getPageSource,
+  listComments,
+} from '@radiona/db';
 import { canAccess } from '@radiona/shared';
 import { signCollabToken } from '@radiona/shared/collab';
 import { isOwnerAdmin } from '@/lib/guards';
@@ -14,6 +20,7 @@ import { PageActions } from '@/components/editor/PageActions';
 import { Comments } from '@/components/comments/Comments';
 import { ShareButton } from '@/components/public/ShareControls';
 import { publicPageUrl } from '@/lib/urls';
+import { reposForEditor } from '@/server/services/repos';
 
 export const dynamic = 'force-dynamic';
 
@@ -42,11 +49,18 @@ export default async function PageEditorPage({
   const canWrite = canAccess(actor, pageResource, 'write');
 
   const secret = process.env.COLLAB_SECRET;
-  const [user, org, comments, canComment, collabToken] = await Promise.all([
+  const canReadCode = canAccess(
+    actor,
+    { type: 'projectRepo', orgId: actor.orgId, membership, grants },
+    'read',
+  );
+  const [user, org, comments, canComment, source, repos, collabToken] = await Promise.all([
     getSignedInUser(),
     getOrganizationById(actor.orgId),
     listComments('page', page.id),
     canUserAccessComment(actor.id, 'page', page.id, 'write'),
+    getPageSource(page.id),
+    canWrite && canReadCode ? reposForEditor(project.id) : Promise.resolve([]),
     // Minted with the page, after the write check above, so the editor can connect
     // at once instead of first asking for a token.
     canWrite && secret
@@ -88,6 +102,21 @@ export default async function PageEditorPage({
       {/* The document itself: one column, generous measure, no box. */}
       <div className="mx-auto w-full max-w-[46rem] flex-1 pb-24">
         <PageTitle pageId={page.id} title={page.title} canWrite={canWrite} />
+        {source ? (
+          <p className="mt-3 rounded-md border border-line bg-surface-raised px-3 py-2 text-meta text-ink-muted">
+            Synced from{' '}
+            <a
+              className="text-accent-ink underline"
+              href={`https://github.com/${source.owner}/${source.repo}`}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {source.owner}/{source.repo}
+            </a>{' '}
+            <span className="font-mono">{source.path}</span>. Edits here are replaced on the next
+            push; change the file in the repository instead.
+          </p>
+        ) : null}
 
         <div className="mt-6">
           {canWrite ? (
@@ -98,6 +127,7 @@ export default async function PageEditorPage({
               canWrite={canWrite}
               initialToken={collabToken}
               userName={user?.name ?? 'Anonymous'}
+              repos={repos}
             />
           ) : (
             // Read only: the live editor needs write access to connect, so show

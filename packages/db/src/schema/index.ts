@@ -21,5 +21,6 @@ export * from './notifications';
 export * from './time';
 export * from './invoices';
 export * from './api-tokens';
+export * from './repos';
 export * from './auth';
 export * from './relations';

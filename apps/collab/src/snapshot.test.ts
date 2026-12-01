@@ -117,3 +117,82 @@ describe('replaceDocumentContent', () => {
     expect(deriveSnapshot(live).text).toContain('Keep me');
   });
 });
+
+describe('repository blocks', () => {
+  const codeRef = {
+    type: 'codeRef',
+    props: {
+      repo: 'acme/site',
+      path: 'src/price.ts',
+      sha: '0123456789abcdef0123456789abcdef01234567',
+      startLine: 3,
+      endLine: 4,
+      language: 'ts',
+      snippet: 'export const vat = 0.25;\nexport const total = (n: number) => n * (1 + vat);',
+    },
+  };
+  const tagged = {
+    type: 'paragraph',
+    content: [
+      { type: 'text', text: 'Fixed in ' },
+      {
+        type: 'repoRef',
+        props: {
+          kind: 'pull',
+          repo: 'acme/site',
+          label: 'acme/site#42',
+          url: 'https://github.com/acme/site/pull/42',
+        },
+      },
+    ],
+  };
+
+  it('survive the live document and index their code and labels', async () => {
+    const { ServerBlockNoteEditor: Server } = await import('@blocknote/server-util');
+    const { editorSchema } = await import('@radiona/shared/editor');
+    const appEditor = Server.create({ schema: editorSchema });
+    const doc = appEditor.blocksToYDoc(
+      [codeRef, tagged] as Parameters<typeof appEditor.blocksToYDoc>[0],
+      COLLAB_FRAGMENT,
+    );
+    const { content, text } = deriveSnapshot(doc);
+    const [block] = content as { type: string; props: Record<string, unknown> }[];
+    expect(block?.type).toBe('codeRef');
+    expect(block?.props.snippet).toContain('export const vat');
+    expect(text).toContain('src/price.ts');
+    expect(text).toContain('export const total');
+    expect(text).toContain('Fixed in acme/site#42');
+
+    const html = await appEditor.blocksToFullHTML(
+      content as Parameters<typeof appEditor.blocksToFullHTML>[0],
+    );
+    expect(html).toContain(
+      'https://github.com/acme/site/blob/0123456789abcdef0123456789abcdef01234567/src/price.ts#L3-L4',
+    );
+    expect(html).toContain('href="https://github.com/acme/site/pull/42"');
+  });
+
+  it('never renders a link that isn’t GitHub', async () => {
+    const { ServerBlockNoteEditor: Server } = await import('@blocknote/server-util');
+    const { editorSchema } = await import('@radiona/shared/editor');
+    const appEditor = Server.create({ schema: editorSchema });
+    const html = await appEditor.blocksToFullHTML([
+      {
+        type: 'paragraph',
+        content: [
+          {
+            type: 'repoRef',
+            props: { kind: 'file', repo: 'x/y', label: 'bad', url: 'javascript:alert(1)' },
+          },
+        ],
+      },
+      { ...codeRef, props: { ...codeRef.props, repo: 'not a repo"><script>' } },
+    ] as Parameters<typeof appEditor.blocksToFullHTML>[0]);
+    // Props travel as escaped data-* attributes; what matters is that no link is made.
+    expect(html).not.toMatch(/href="javascript:/);
+    expect(html).not.toMatch(/href="[^"]*not a repo/);
+    // The quote is escaped, so the value can't break out of its attribute.
+    expect(html).not.toContain('"><script>');
+    expect(html).toContain('&quot;><script>');
+  });
+});

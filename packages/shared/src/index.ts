@@ -63,5 +63,6 @@ export type {
   OrgSecretsResource,
   BillingResource,
   ApiTokenResource,
+  ProjectRepoResource,
 } from './access';
 export * from './starter-templates';

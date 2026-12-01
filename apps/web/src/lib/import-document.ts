@@ -1,6 +1,6 @@
 import 'server-only';
 import { ServerBlockNoteEditor } from '@blocknote/server-util';
-import { editorSchema } from '@radiona/shared/editor';
+import { blocksToPlainText, editorSchema } from '@radiona/shared/editor';
 import { literalMarkdown, prepareImport } from './import-text';
 
 // The app's own schema, so documents holding mentions (and later custom blocks)
@@ -28,20 +28,6 @@ function inlineText(content: unknown): string {
     .join('');
 }
 
-/** Plain text for search until the collab server derives its own on first save. */
-function plainText(blocks: Blocks): string {
-  const lines: string[] = [];
-  const walk = (list: Blocks): void => {
-    for (const block of list) {
-      const line = inlineText(block.content).trim();
-      if (line) lines.push(line);
-      walk(block.children);
-    }
-  };
-  walk(blocks);
-  return lines.join('\n');
-}
-
 /** A .md, .mdx or .txt file as a document title and BlockNote blocks. */
 export async function importDocument(fileName: string, raw: string): Promise<ImportedDocument> {
   const prepared = prepareImport(fileName, raw);
@@ -63,7 +49,7 @@ export async function importDocument(fileName: string, raw: string): Promise<Imp
     content = await editor.tryParseMarkdownToBlocks(literalMarkdown(prepared.body));
   }
 
-  return { title, content, text: plainText(content) };
+  return { title, content, text: blocksToPlainText(content) };
 }
 
 /** Markdown as a stored document: BlockNote blocks plus search text. */
@@ -71,5 +57,5 @@ export async function markdownToDocument(
   markdown: string,
 ): Promise<{ content: Blocks; text: string }> {
   const content = await editor.tryParseMarkdownToBlocks(markdown);
-  return { content, text: plainText(content) };
+  return { content, text: blocksToPlainText(content) };
 }

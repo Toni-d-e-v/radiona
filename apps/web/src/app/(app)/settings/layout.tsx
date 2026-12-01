@@ -21,6 +21,7 @@ export default async function SettingsLayout({ children }: { children: React.Rea
       ? [
           { href: '/settings/smtp', label: 'Email' },
           { href: '/settings/storage', label: 'Storage' },
+          { href: '/settings/github', label: 'GitHub' },
         ]
       : []),
   ];

@@ -64,6 +64,13 @@
       "when": 1796137660655,
       "tag": "0008_fearless_revanche",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796138857633,
+      "tag": "0009_late_scorpion",
+      "breakpoints": true
     }
   ]
 }

@@ -17,6 +17,8 @@ const serverEnv = {
   ENCRYPTION_KEY: process.env.ENCRYPTION_KEY ?? 'e2e-encryption',
   LOCAL_STORAGE_PATH: process.env.LOCAL_STORAGE_PATH ?? '.data/e2e-uploads',
   DATABASE_URL: process.env.DATABASE_URL ?? 'postgres://app:app@localhost:5432/app',
+  // The app talks to the stand-in GitHub below, never the real one.
+  GITHUB_API_URL: `http://127.0.0.1:${process.env.GITHUB_MOCK_PORT ?? '3399'}`,
 };
 
 export default defineConfig({
@@ -55,6 +57,12 @@ export default defineConfig({
           reuseExistingServer: false,
           timeout: 60_000,
           env: { ...serverEnv, COLLAB_PORT: collabPort },
+        },
+        {
+          command: 'pnpm exec tsx e2e/github-mock.ts',
+          port: Number.parseInt(process.env.GITHUB_MOCK_PORT ?? '3399', 10),
+          reuseExistingServer: false,
+          timeout: 30_000,
         },
       ],
 });

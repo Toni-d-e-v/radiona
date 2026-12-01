@@ -45,5 +45,9 @@ export const orgSettings = pgTable('org_settings', {
   s3Bucket: text('s3_bucket'),
   s3AccessKey: text('s3_access_key'),
   s3SecretKey: text('s3_secret_key'),
+  /** GitHub token (ciphertext) used to read linked repositories. Owner-only. */
+  githubToken: text('github_token'),
+  /** The GitHub login the token belongs to, shown in settings. */
+  githubLogin: text('github_login'),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
