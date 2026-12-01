@@ -41,3 +41,13 @@ export function inlineImageHeaders(mime: string, bytes: number, cache: string): 
     'Cache-Control': cache,
   };
 }
+
+/**
+ * A non-image file placed in a document. PDFs are recognised by their header;
+ * everything else is an opaque download, whatever the browser claimed it was.
+ */
+export function documentFileType(data: Buffer): string {
+  return data.subarray(0, 5).toString('latin1') === '%PDF-'
+    ? 'application/pdf'
+    : 'application/octet-stream';
+}

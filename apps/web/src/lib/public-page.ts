@@ -6,6 +6,7 @@ import { escapeHtml } from '@radiona/shared';
 import type { PublicPage } from '@radiona/db';
 import type { Subject } from '@radiona/shared';
 import { hydrateEmbeds, type EmbedPage } from './embeds';
+import { linkFileBlocks } from './file-links';
 
 /** Render a stored BlockNote snapshot to HTML for unauthenticated SSR. */
 const editor = ServerBlockNoteEditor.create({ schema: editorSchema });
@@ -24,8 +25,8 @@ export async function renderSnapshotHtml(
 ): Promise<string> {
   if (Array.isArray(content) && content.length > 0) {
     try {
-      const html = await editor.blocksToFullHTML(
-        content as Parameters<typeof editor.blocksToFullHTML>[0],
+      const html = linkFileBlocks(
+        await editor.blocksToFullHTML(content as Parameters<typeof editor.blocksToFullHTML>[0]),
       );
       return viewer === 'anonymous'
         ? hydrateEmbeds(html, null, { orgId: '', projectId: '', visibility: 'public' })

@@ -55,5 +55,5 @@ next push then has nothing to replace.
 
 If someone pushed to that file after the last sync, radiona refuses rather than
 losing their change. Sync first, or tick **Overwrite the newer version on
-GitHub** to replace it on purpose. The GitHub token needs *Contents: read and
-write* for this.
+GitHub** to replace it on purpose. The GitHub token needs _Contents: read and
+write_ for this.

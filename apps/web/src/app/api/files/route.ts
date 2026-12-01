@@ -10,7 +10,7 @@ import {
 } from '@radiona/db';
 import { getActor } from '@/lib/session';
 import { getStorage } from '@/lib/storage';
-import { MAX_IMAGE_BYTES, sniffImage } from '@/lib/images';
+import { documentFileType, MAX_IMAGE_BYTES, sniffImage } from '@/lib/images';
 
 const MAX_BYTES = 25 * 1024 * 1024; // 25 MB
 
@@ -36,8 +36,8 @@ export async function POST(request: Request) {
 
   const pageId = String(form.get('pageId') ?? '');
   if (pageId) {
-    if (file.size > MAX_IMAGE_BYTES) {
-      return NextResponse.json({ error: 'Images can be up to 10 MB.' }, { status: 413 });
+    if (file.size > MAX_BYTES) {
+      return NextResponse.json({ error: 'Files can be up to 25 MB.' }, { status: 413 });
     }
     // The project comes from the document, never from the form.
     const page = await getPageById(pageId);
@@ -45,13 +45,13 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     }
     const data = Buffer.from(await file.arrayBuffer());
-    const mimeType = sniffImage(data);
-    if (!mimeType) {
-      return NextResponse.json(
-        { error: 'Only PNG, JPEG, GIF and WebP images can go in a document.' },
-        { status: 415 },
-      );
+    // The type comes from the bytes, never from the browser: an image is shown in
+    // place, a PDF is a PDF, and anything else is served as a plain download.
+    const image = sniffImage(data);
+    if (image && file.size > MAX_IMAGE_BYTES) {
+      return NextResponse.json({ error: 'Images can be up to 10 MB.' }, { status: 413 });
     }
+    const mimeType = image ?? documentFileType(data);
     const storageKey = storageName(page.projectId, file.name);
     await getStorage().put(storageKey, data, mimeType);
     const row = await createAttachment({
@@ -59,7 +59,7 @@ export async function POST(request: Request) {
       pageId: page.id,
       uploaderId: actor.id,
       storageKey,
-      filename: file.name.slice(0, 200) || 'image',
+      filename: file.name.slice(0, 200) || (image ? 'image' : 'file'),
       mimeType,
       sizeBytes: file.size,
     });

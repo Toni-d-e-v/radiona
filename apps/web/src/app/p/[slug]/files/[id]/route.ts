@@ -1,13 +1,14 @@
 import { cookies } from 'next/headers';
 import { canUserAccessAttachment, getAttachmentWithOrg, getPublicPageBySlug } from '@radiona/db';
+import { contentDisposition } from '@radiona/shared';
 import { getStorage } from '@/lib/storage';
 import { IMAGE_TYPES, inlineImageHeaders } from '@/lib/images';
 import { unlockCookieName, unlockCookieValid } from '@/lib/public-page';
 
 /**
- * An image on a public page, for visitors who aren't signed in. It lives under
- * the page's own path so the page's unlock cookie reaches it and the brand
- * domain serves it.
+ * An image or file on a public page, for visitors who aren't signed in. It lives
+ * under the page's own path so the page's unlock cookie reaches it and the brand
+ * domain serves it. Images show in place; anything else (a PDF) downloads.
  */
 export async function GET(
   _request: Request,
@@ -20,9 +21,8 @@ export async function GET(
     cookies(),
   ]);
   const notFound = new Response('Not found', { status: 404 });
-  // Only this page's own images, never another file reached through its URL.
+  // Only this page's own files, never another file reached through its URL.
   if (!page || !attachment || attachment.pageId !== page.id) return notFound;
-  if (!IMAGE_TYPES.includes(attachment.mimeType)) return notFound;
 
   const allowed = await canUserAccessAttachment(null, id, 'read', (gate) =>
     gate.passwordHash === null
@@ -41,12 +41,18 @@ export async function GET(
   } catch {
     return notFound;
   }
+  // A password-protected page's files must not sit in a shared cache.
+  const cache = page.publicPasswordHash ? 'private, max-age=300' : 'public, max-age=300';
   return new Response(new Uint8Array(data), {
-    headers: inlineImageHeaders(
-      attachment.mimeType,
-      data.byteLength,
-      // A password-protected page's images must not sit in a shared cache.
-      page.publicPasswordHash ? 'private, max-age=300' : 'public, max-age=300',
-    ),
+    headers: IMAGE_TYPES.includes(attachment.mimeType)
+      ? inlineImageHeaders(attachment.mimeType, data.byteLength, cache)
+      : {
+          'Content-Type': attachment.mimeType,
+          'Content-Disposition': contentDisposition(attachment.filename),
+          'Content-Length': String(data.byteLength),
+          'X-Content-Type-Options': 'nosniff',
+          'Content-Security-Policy': "default-src 'none'; sandbox",
+          'Cache-Control': cache,
+        },
   });
 }
