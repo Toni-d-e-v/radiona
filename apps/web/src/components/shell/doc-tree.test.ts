@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { PageTreeItem } from '@radiona/db';
-import { filterTree, flattenDocs, resolveDrop } from './doc-tree';
+import { filterTree, flattenDocs, resolveDrop, visibleDocs } from './doc-tree';
 
 const page = (id: string, parentId: string | null, title = id): PageTreeItem => ({
   id,
@@ -45,5 +45,36 @@ describe('doc tree', () => {
     const { shown, hits } = filterTree(titled, 'logo');
     expect([...hits]).toEqual(['a1']);
     expect([...shown].sort()).toEqual(['a', 'a1']);
+  });
+});
+
+describe('visibleDocs', () => {
+  const page = (id: string, parentId: string | null, sortOrder: number) => ({
+    id,
+    parentId,
+    title: id,
+    icon: null,
+    visibility: 'internal' as const,
+    published: false,
+    authorId: null,
+    sortOrder,
+    updatedAt: new Date(0),
+  });
+  const tree = flattenDocs([
+    page('root', null, 1),
+    page('a', 'root', 1),
+    page('a1', 'a', 1),
+    page('b', 'root', 2),
+    page('other', null, 2),
+  ]);
+
+  it('hides everything under a collapsed document, and nothing else', () => {
+    const ids = (collapsed: string[]) =>
+      visibleDocs(tree, (id) => collapsed.includes(id)).map((node) => node.id);
+    expect(ids([])).toEqual(['root', 'a', 'a1', 'b', 'other']);
+    expect(ids(['root'])).toEqual(['root', 'other']);
+    expect(ids(['a'])).toEqual(['root', 'a', 'b', 'other']);
+    // A leaf can't collapse anything.
+    expect(ids(['a1', 'other'])).toEqual(['root', 'a', 'a1', 'b', 'other']);
   });
 });

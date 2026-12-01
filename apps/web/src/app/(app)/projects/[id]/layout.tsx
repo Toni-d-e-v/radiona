@@ -1,4 +1,4 @@
-import { listPagesForProject } from '@radiona/db';
+import { listPagesForProject, listProjectRepos } from '@radiona/db';
 import { canAccess } from '@radiona/shared';
 import { requireProject } from '@/lib/project-access';
 import { PreloadEditor } from '@/components/editor/PageEditorLoader';
@@ -28,7 +28,11 @@ export default async function ProjectLayout({
   const { id } = await params;
   const { actor, project, client, membership, grants, canWrite } = await requireProject(id);
 
-  const allPages = await listPagesForProject(project.id);
+  const [allPages, repos] = await Promise.all([
+    listPagesForProject(project.id),
+    listProjectRepos(project.id),
+  ]);
+  const syncedRootIds = repos.flatMap((repo) => (repo.docsRootPageId ? [repo.docsRootPageId] : []));
   const pages = allPages.filter((page) =>
     canAccess(
       actor,
@@ -61,7 +65,12 @@ export default async function ProjectLayout({
   return (
     <>
       <PreloadEditor />
-      <RailDocsSync projectId={project.id} pages={pages} canWrite={canWrite} />
+      <RailDocsSync
+        projectId={project.id}
+        pages={pages}
+        canWrite={canWrite}
+        syncedRootIds={syncedRootIds}
+      />
       <SetCrumbs
         crumbs={[
           { label: 'Clients', href: '/clients' },

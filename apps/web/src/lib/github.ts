@@ -70,6 +70,8 @@ export class GithubClient {
         401: 'GitHub rejected the token. Check it in Settings → GitHub.',
         403: 'The GitHub token isn’t allowed to do that.',
         404: 'GitHub can’t find that, or the token can’t see it.',
+        409: 'The file changed on GitHub in the meantime.',
+        422: 'GitHub didn’t accept the change.',
       };
       throw new GithubError(
         messages[response.status] ?? `GitHub answered ${response.status}.`,
@@ -128,6 +130,50 @@ export class GithubClient {
       throw new GithubError('That file is too large to show.', 413);
     if (buffer.includes(0)) throw new GithubError('That file isn’t text.', 415);
     return buffer.toString('utf8');
+  }
+
+  /** A file's blob sha on a branch, or null when it doesn't exist there. */
+  async fileSha(owner: string, repo: string, path: string, branch: string): Promise<string | null> {
+    const encoded = path.split('/').map(encodeURIComponent).join('/');
+    try {
+      const data = await this.json<{ sha: string }>(
+        `/repos/${owner}/${repo}/contents/${encoded}?ref=${encodeURIComponent(branch)}`,
+      );
+      return data.sha;
+    } catch (error) {
+      if (error instanceof GithubError && error.status === 404) return null;
+      throw error;
+    }
+  }
+
+  /**
+   * Write a file in one commit. `sha` is the blob being replaced: GitHub refuses
+   * (409) when the file has moved on since, so nobody's push is silently lost.
+   */
+  async putFile(
+    owner: string,
+    repo: string,
+    path: string,
+    input: { content: string; message: string; branch: string; sha: string | null },
+  ): Promise<{ blobSha: string; commitSha: string; commitUrl: string }> {
+    const encoded = path.split('/').map(encodeURIComponent).join('/');
+    const data = await this.json<{
+      content: { sha: string };
+      commit: { sha: string; html_url: string };
+    }>(`/repos/${owner}/${repo}/contents/${encoded}`, {
+      method: 'PUT',
+      body: JSON.stringify({
+        message: input.message,
+        content: Buffer.from(input.content, 'utf8').toString('base64'),
+        branch: input.branch,
+        ...(input.sha ? { sha: input.sha } : {}),
+      }),
+    });
+    return {
+      blobSha: data.content.sha,
+      commitSha: data.commit.sha,
+      commitUrl: data.commit.html_url,
+    };
   }
 
   /** A push webhook pointing at radiona. Needs the token's webhook permission. */

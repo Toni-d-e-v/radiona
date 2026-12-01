@@ -47,7 +47,10 @@ test.describe('visibility ladder & portal isolation', () => {
     // As owner, find the internal document's id from the project's Docs tab.
     await login(page, OWNER.email, OWNER.password);
     await openProject(page, CLIENT_NAME, PROJECT_NAME);
-    await page.getByRole('link', { name: /^Docs/ }).click();
+    await page
+      .getByRole('navigation', { name: 'Sections' })
+      .getByRole('link', { name: /^Docs/ })
+      .click();
 
     const internalHref = await page
       .getByRole('link', { name: /Internal brief/ })

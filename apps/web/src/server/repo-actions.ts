@@ -20,6 +20,8 @@ import { getActor } from '@/lib/session';
 import { isSafeDocsPath, normalizeDocsPath } from './services/docs-plan';
 import { syncRepoDocs } from './services/docs-sync';
 import { linkRepoFor } from './services/repo-links';
+import { commitPageToGithub } from './services/docs-commit';
+import { rateLimit } from '@/lib/rate-limit';
 import { ApiError } from '@/lib/api-auth';
 
 const SIGNED_OUT = 'You’re signed out. Sign in and try again.';
@@ -168,4 +170,26 @@ export async function unlinkRepoAction(
   });
   revalidatePath(`/projects/${link.projectId}/code`);
   return { ok: true, message: `Unlinked ${link.owner}/${link.repo}. Its pages stay.` };
+}
+
+/** Commit a synced page back to its file on GitHub. Markdown comes from the live editor. */
+export async function commitPageAction(input: {
+  pageId: string;
+  markdown: string;
+  message: string;
+  overwrite: boolean;
+}): Promise<ActionState & { commitUrl?: string; conflict?: boolean }> {
+  const actor = await getActor();
+  if (!actor) return { error: SIGNED_OUT };
+  if (!rateLimit(`gh-commit:${actor.id}`, 30, 60 * 60_000).ok) {
+    return { error: 'That’s a lot of commits. Try again in a while.' };
+  }
+  try {
+    const { commitUrl, path } = await commitPageToGithub(actor, String(input.pageId), input);
+    revalidatePath('/', 'layout');
+    return { ok: true, message: `Committed ${path} to GitHub.`, commitUrl };
+  } catch (error) {
+    if (error instanceof ApiError) return { error: error.message, conflict: error.status === 409 };
+    throw error;
+  }
 }

@@ -19,6 +19,8 @@ import {
 } from 'lucide-react';
 import { NavRow } from './NavRow';
 import { RailTree, type RailClient } from './RailTree';
+import { RailShortcuts } from './RailShortcuts';
+import { CommandPalette, openCommandPalette } from './CommandPalette';
 import { TimerWidget, type RunningTimer } from './TimerWidget';
 import { CreateMenu, type CreateTarget } from './CreateMenu';
 import { cn } from '@/lib/cn';
@@ -146,6 +148,7 @@ export function Rail({ data, userSlot }: { data: RailData; userSlot: React.React
 
   return (
     <>
+      <CommandPalette clients={data.clients} showFinance={data.showFinance} />
       <aside
         className={cn(
           'sticky top-0 hidden h-dvh shrink-0 border-r border-line bg-surface lg:flex lg:flex-col',
@@ -231,11 +234,18 @@ function RailBody({
         <nav aria-label="Workspace" className="flex flex-col gap-0.5">
           <Link
             href="/search"
-            onClick={onNavigate}
+            onClick={(event) => {
+              // A plain click opens quick find; a modified click still opens the page.
+              if (event.metaKey || event.ctrlKey || event.shiftKey) return;
+              event.preventDefault();
+              onNavigate?.();
+              openCommandPalette();
+            }}
             className="mb-1 flex h-7 items-center gap-2 rounded-sm border border-line-strong bg-canvas px-2 text-ui text-ink-subtle transition-colors hover:border-accent hover:text-ink"
           >
             <Search className="size-3.5 shrink-0" aria-hidden />
             <span className="flex-1 text-left">Search…</span>
+            <kbd className="text-label text-ink-subtle">⌘K</kbd>
           </Link>
 
           <NavRow
@@ -306,6 +316,8 @@ function RailBody({
             </>
           ) : null}
         </nav>
+
+        <RailShortcuts clients={data.clients} onNavigate={onNavigate} />
 
         {/* Zone 2 — the spine. */}
         <div className="mt-5 flex flex-col gap-1">

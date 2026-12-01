@@ -21,6 +21,7 @@ import { Comments } from '@/components/comments/Comments';
 import { ShareButton } from '@/components/public/ShareControls';
 import { publicPageUrl } from '@/lib/urls';
 import { reposForEditor } from '@/server/services/repos';
+import { SyncedBanner } from '@/components/repos/SyncedBanner';
 
 export const dynamic = 'force-dynamic';
 
@@ -103,19 +104,21 @@ export default async function PageEditorPage({
       <div className="mx-auto w-full max-w-[46rem] flex-1 pb-24">
         <PageTitle pageId={page.id} title={page.title} canWrite={canWrite} />
         {source ? (
-          <p className="mt-3 rounded-md border border-line bg-surface-raised px-3 py-2 text-meta text-ink-muted">
-            Synced from{' '}
-            <a
-              className="text-accent-ink underline"
-              href={`https://github.com/${source.owner}/${source.repo}`}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              {source.owner}/{source.repo}
-            </a>{' '}
-            <span className="font-mono">{source.path}</span>. Edits here are replaced on the next
-            push; change the file in the repository instead.
-          </p>
+          <SyncedBanner
+            pageId={page.id}
+            owner={source.owner}
+            repo={source.repo}
+            path={source.path}
+            canCommit={
+              canWrite &&
+              !source.path.endsWith('/') &&
+              canAccess(
+                actor,
+                { type: 'projectRepo', orgId: actor.orgId, membership, grants },
+                'write',
+              )
+            }
+          />
         ) : null}
 
         <div className="mt-6">

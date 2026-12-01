@@ -7,6 +7,8 @@ export interface RailDocsState {
   projectId: string;
   pages: PageTreeItem[];
   canWrite: boolean;
+  /** Root pages of GitHub docs syncs: shown with a repo icon, collapsed until used. */
+  syncedRootIds?: string[];
 }
 
 interface RailDocsApi {
@@ -46,10 +48,12 @@ export function RailDocsSync({
   projectId,
   pages,
   canWrite,
+  syncedRootIds = [],
 }: {
   projectId: string;
   pages: PageTreeItem[];
   canWrite: boolean;
+  syncedRootIds?: string[];
 }) {
   const api = useContext(RailDocsContext);
 
@@ -59,10 +63,10 @@ export function RailDocsSync({
   );
 
   useEffect(() => {
-    api?.publish({ projectId, pages, canWrite });
+    api?.publish({ projectId, pages, canWrite, syncedRootIds });
     return () => api?.publish(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [projectId, canWrite, treeKey]);
+  }, [projectId, canWrite, treeKey, syncedRootIds.join()]);
 
   return null;
 }

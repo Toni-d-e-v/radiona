@@ -45,3 +45,15 @@ If radiona couldn't create the webhook (the token has no webhook permission, or
 the instance isn't on HTTPS), the Code tab shows the payload URL and secret to
 add by hand: content type `application/json`, push events only. **Sync now**
 works either way.
+
+## Committing edits back
+
+On a synced page, anyone who can change the project's repositories sees
+**Commit to GitHub**. It saves the page as its file on the default branch, with
+the title as the file's first heading, in one commit with your message. The
+next push then has nothing to replace.
+
+If someone pushed to that file after the last sync, radiona refuses rather than
+losing their change. Sync first, or tick **Overwrite the newer version on
+GitHub** to replace it on purpose. The GitHub token needs *Contents: read and
+write* for this.

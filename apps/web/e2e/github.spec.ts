@@ -112,6 +112,40 @@ test('a signed push updates the synced page; a forged one is ignored', async ({ 
   }).toPass({ timeout: 30_000 });
 });
 
+test('edits to a synced page are committed back, and a newer push is not lost', async ({
+  request,
+}) => {
+  await page.goto(`${projectPath}/pages`);
+  await page.getByRole('main').getByRole('link', { name: 'Handbook' }).click();
+  await expect(page.locator('[data-editor-status="saved"]')).toBeVisible({ timeout: 15_000 });
+  await page.locator('.bn-editor').getByText('Rewritten by a push.').click();
+  await page.keyboard.press('End');
+  await page.keyboard.type(' Edited in radiona.');
+  await expect(page.locator('[data-editor-status="saved"]')).toBeVisible({ timeout: 15_000 });
+
+  await page.getByRole('button', { name: 'Commit to GitHub' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Commit to GitHub' });
+  await dialog.getByRole('button', { name: 'Commit', exact: true }).click();
+  await expect(dialog).toBeHidden();
+  const file = async () =>
+    (await (await request.get(`${MOCK}/__mock/file?path=docs/index.md`)).json()).text as string;
+  expect(await file()).toContain('# Handbook');
+  expect(await file()).toContain('Edited in radiona.');
+
+  // Someone pushes to the file; committing again must not silently replace it.
+  await request.post(`${MOCK}/__mock/files`, {
+    data: { 'docs/index.md': '# Handbook\n\nTheirs.' },
+  });
+  await page.getByRole('button', { name: 'Commit to GitHub' }).click();
+  await dialog.getByRole('button', { name: 'Commit', exact: true }).click();
+  await expect(dialog).toContainText('changed on GitHub since the last sync');
+  expect(await file()).toContain('Theirs.');
+  await dialog.getByLabel('Overwrite the newer version on GitHub').check();
+  await dialog.getByRole('button', { name: 'Commit', exact: true }).click();
+  await expect(dialog).toBeHidden();
+  expect(await file()).toContain('Edited in radiona.');
+});
+
 test('code from the repository goes into a document, pinned to a commit', async () => {
   await page.goto(`${projectPath}/pages`);
   await page.getByRole('main').getByRole('button', { name: 'New document' }).first().click();

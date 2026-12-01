@@ -16,7 +16,17 @@ import {
   useSensors,
   type DragEndEvent,
 } from '@dnd-kit/core';
-import { Building2, ChevronRight, FileText, GripVertical, Plus } from 'lucide-react';
+import {
+  Building2,
+  ChevronRight,
+  FileText,
+  GitBranch,
+  GripVertical,
+  Pin,
+  PinOff,
+  Plus,
+} from 'lucide-react';
+import { togglePinned, usePinned } from './rail-prefs';
 import { StatusDot } from '@/components/ui/Badge';
 import { projectStatusLabel, projectStatusTone } from '@/lib/status';
 import type { PageTreeItem } from '@radiona/db';
@@ -26,7 +36,7 @@ import { useAction, formDataOf } from '@/lib/use-action';
 import { navRowClass, NAV_ROW } from './NavRow';
 import { useRailDocs } from './RailDocs';
 import { cn } from '@/lib/cn';
-import { flattenDocs, resolveDrop, type DocNode } from './doc-tree';
+import { flattenDocs, isWithin, resolveDrop, visibleDocs, type DocNode } from './doc-tree';
 
 export interface RailProject {
   id: string;
@@ -217,6 +227,7 @@ function ProjectNode({
   const active = pathname === `/projects/${project.id}`;
   const inProject = pathname.startsWith(`/projects/${project.id}`);
   const showDocs = docs?.projectId === project.id;
+  const pinned = usePinned().includes(project.id);
 
   // Entering a project opens its documents; collapsing it afterwards sticks.
   useEffect(() => {
@@ -226,7 +237,7 @@ function ProjectNode({
 
   return (
     <li>
-      <div className="flex items-center">
+      <div className="group/project flex items-center">
         {showDocs ? (
           <button
             type="button"
@@ -257,6 +268,22 @@ function ProjectNode({
           </span>
           <span className="min-w-0 flex-1 truncate">{project.name}</span>
         </Link>
+        <button
+          type="button"
+          onClick={() => togglePinned(project.id)}
+          aria-label={`${pinned ? 'Unpin' : 'Pin'} ${project.name}`}
+          aria-pressed={pinned}
+          className={cn(
+            'ml-0.5 shrink-0 rounded p-0.5 text-ink-subtle transition-opacity hover:text-ink focus-visible:opacity-100 group-hover/project:opacity-100',
+            pinned ? 'opacity-60' : 'opacity-0',
+          )}
+        >
+          {pinned ? (
+            <PinOff className="size-3.5" aria-hidden />
+          ) : (
+            <Pin className="size-3.5" aria-hidden />
+          )}
+        </button>
       </div>
 
       {showDocs && open ? (
@@ -264,6 +291,7 @@ function ProjectNode({
           projectId={project.id}
           pages={docs.pages}
           canWrite={docs.canWrite}
+          syncedRootIds={docs.syncedRootIds ?? []}
           onNavigate={onNavigate}
         />
       ) : null}
@@ -276,20 +304,66 @@ function ProjectNode({
  * drop targets — a strip above it (drop before, as a sibling) and the row itself
  * (drop into, as a child) — which is enough to express both moves.
  */
+const DOCS_COLLAPSE_KEY = 'radiona:rail:docs';
+
+/**
+ * Which documents are folded. Only explicit choices are stored; by default a
+ * synced GitHub docs tree is folded (it can be long) unless you're inside it.
+ */
+function useDocCollapse(tree: DocNode[], syncedRootIds: string[], activeId: string | null) {
+  const [choices, setChoices] = useState<Record<string, boolean>>({});
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(DOCS_COLLAPSE_KEY);
+      if (raw) setChoices(JSON.parse(raw) as Record<string, boolean>);
+    } catch {
+      // Storage unavailable: defaults only.
+    }
+  }, []);
+  const isCollapsed = useCallback(
+    (id: string): boolean => {
+      if (activeId && activeId !== id && isWithin(tree, activeId, id)) return false;
+      const chosen = choices[id];
+      return chosen ?? syncedRootIds.includes(id);
+    },
+    [choices, syncedRootIds, tree, activeId],
+  );
+  const toggle = useCallback(
+    (id: string) =>
+      setChoices((current) => {
+        const next = { ...current, [id]: !isCollapsed(id) };
+        try {
+          window.localStorage.setItem(DOCS_COLLAPSE_KEY, JSON.stringify(next));
+        } catch {
+          // Non-fatal.
+        }
+        return next;
+      }),
+    [isCollapsed],
+  );
+  return { isCollapsed, toggle };
+}
+
 function DocTree({
   projectId,
   pages,
   canWrite,
+  syncedRootIds,
   onNavigate,
 }: {
   projectId: string;
   pages: PageTreeItem[];
   canWrite: boolean;
+  syncedRootIds: string[];
   onNavigate?: () => void;
 }) {
   const { run } = useAction();
+  const pathname = usePathname();
   const [dragging, setDragging] = useState<string | null>(null);
   const tree = useMemo(() => flattenDocs(pages), [pages]);
+  const activeId = /\/pages\/([0-9a-f-]{36})/.exec(pathname)?.[1] ?? null;
+  const fold = useDocCollapse(tree, syncedRootIds, activeId);
+  const shown = useMemo(() => visibleDocs(tree, fold.isCollapsed), [tree, fold.isCollapsed]);
   const byId = useMemo(() => new Map(tree.map((node) => [node.id, node])), [tree]);
 
   const sensors = useSensors(
@@ -336,10 +410,13 @@ function DocTree({
           }}
         >
           <ul className="flex flex-col">
-            {tree.map((node) => (
+            {shown.map((node) => (
               <DocRow
                 key={node.id}
                 node={node}
+                collapsed={node.childCount > 0 ? fold.isCollapsed(node.id) : null}
+                onToggle={() => fold.toggle(node.id)}
+                synced={syncedRootIds.includes(node.id)}
                 projectId={projectId}
                 draggable={canWrite}
                 dragging={dragging === node.id}
@@ -391,6 +468,9 @@ function NewDocButton({ projectId }: { projectId: string }) {
 
 function DocRow({
   node,
+  collapsed,
+  onToggle,
+  synced,
   projectId,
   draggable,
   dragging,
@@ -398,6 +478,11 @@ function DocRow({
   onNavigate,
 }: {
   node: DocNode;
+  /** Null when there's nothing under it to fold. */
+  collapsed: boolean | null;
+  onToggle: () => void;
+  /** The root of a GitHub docs sync. */
+  synced: boolean;
   projectId: string;
   draggable: boolean;
   dragging: boolean;
@@ -465,6 +550,21 @@ function DocRow({
                 <GripVertical className="size-3.5" aria-hidden />
               </button>
             ) : null}
+            {collapsed !== null ? (
+              <button
+                type="button"
+                onClick={onToggle}
+                onPointerDown={(event) => event.stopPropagation()}
+                aria-expanded={!collapsed}
+                aria-label={`${collapsed ? 'Expand' : 'Collapse'} ${node.title}`}
+                className="-ml-0.5 flex size-4 shrink-0 items-center justify-center rounded text-ink-subtle hover:text-ink"
+              >
+                <ChevronRight
+                  className={cn('size-3 transition-transform', !collapsed && 'rotate-90')}
+                  aria-hidden
+                />
+              </button>
+            ) : null}
             <Link
               href={href}
               onClick={(event) => {
@@ -479,7 +579,9 @@ function DocRow({
               draggable={false}
               className="flex min-w-0 flex-1 items-center gap-1.5"
             >
-              {node.icon ? (
+              {synced ? (
+                <GitBranch className="size-3.5 shrink-0 text-ink-subtle" aria-hidden />
+              ) : node.icon ? (
                 <span className="shrink-0 text-xs" aria-hidden>
                   {node.icon}
                 </span>

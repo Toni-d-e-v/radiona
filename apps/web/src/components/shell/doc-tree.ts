@@ -92,3 +92,16 @@ export function filterTree(
   }
   return { shown, hits };
 }
+
+/** The rows to show: everything except what sits under a collapsed document. */
+export function visibleDocs(tree: DocNode[], isCollapsed: (id: string) => boolean): DocNode[] {
+  const out: DocNode[] = [];
+  let hideBelow: number | null = null;
+  for (const node of tree) {
+    if (hideBelow !== null && node.depth > hideBelow) continue;
+    hideBelow = null;
+    out.push(node);
+    if (node.childCount > 0 && isCollapsed(node.id)) hideBelow = node.depth;
+  }
+  return out;
+}

@@ -117,13 +117,28 @@ export async function deletePageSource(projectRepoId: string, path: string): Pro
     .where(and(eq(pageSources.projectRepoId, projectRepoId), eq(pageSources.path, path)));
 }
 
-/** The repo a page mirrors, if any — the editor shows a "synced" banner for these. */
-export async function getPageSource(
-  pageId: string,
-): Promise<{ path: string; owner: string; repo: string } | undefined> {
+/** The repo a page mirrors, if any — for the "synced" banner and committing back. */
+export async function getPageSource(pageId: string): Promise<
+  | {
+      path: string;
+      blobSha: string | null;
+      projectRepoId: string;
+      owner: string;
+      repo: string;
+      defaultBranch: string;
+    }
+  | undefined
+> {
   if (!isUuid(pageId)) return undefined;
   const [row] = await db
-    .select({ path: pageSources.path, owner: projectRepos.owner, repo: projectRepos.repo })
+    .select({
+      path: pageSources.path,
+      blobSha: pageSources.blobSha,
+      projectRepoId: pageSources.projectRepoId,
+      owner: projectRepos.owner,
+      repo: projectRepos.repo,
+      defaultBranch: projectRepos.defaultBranch,
+    })
     .from(pageSources)
     .innerJoin(projectRepos, eq(projectRepos.id, pageSources.projectRepoId))
     .where(eq(pageSources.pageId, pageId));

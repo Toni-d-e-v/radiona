@@ -52,6 +52,9 @@ createServer((req, res) => {
     return;
   }
 
+  if (path === '/__mock/file') {
+    return send(res, 200, { text: files[url.searchParams.get('path') ?? ''] ?? null });
+  }
   if (req.headers.authorization !== `Bearer ${TOKEN}`) {
     send(res, 401, { message: 'Bad credentials' });
     return;
@@ -76,11 +79,33 @@ createServer((req, res) => {
   }
   if (path.startsWith('/repos/acme/site/contents/')) {
     const name = path.slice('/repos/acme/site/contents/'.length);
+    if (req.method === 'PUT') {
+      let body = '';
+      req.on('data', (chunk: Buffer) => (body += chunk.toString()));
+      req.on('end', () => {
+        const put = JSON.parse(body) as { content: string; sha?: string };
+        const current = files[name];
+        if (current !== undefined && put.sha !== sha(current)) {
+          send(res, 409, { message: 'does not match' });
+          return;
+        }
+        files[name] = Buffer.from(put.content, 'base64').toString('utf8');
+        commit += 1;
+        send(res, 200, {
+          content: { sha: sha(files[name] ?? '') },
+          commit: { sha: head(), html_url: `https://github.com/acme/site/commit/${head()}` },
+        });
+      });
+      return;
+    }
     const text = files[name];
     if (text === undefined) return send(res, 404, { message: 'Not Found' });
-    res.writeHead(200, { 'Content-Type': 'text/plain' });
-    res.end(text);
-    return;
+    if ((req.headers.accept ?? '').includes('raw')) {
+      res.writeHead(200, { 'Content-Type': 'text/plain' });
+      res.end(text);
+      return;
+    }
+    return send(res, 200, { sha: sha(text), path: name });
   }
   if (path === '/repos/acme/site/hooks' && req.method === 'POST') {
     return send(res, 403, { message: 'Resource not accessible by personal access token' });
