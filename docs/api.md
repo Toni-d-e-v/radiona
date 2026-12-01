@@ -51,6 +51,30 @@ widths don't. Edits someone makes after your write are kept.
 Making a document visible to the client follows the same rule as in the app:
 you need the right to share on that project.
 
+## MCP (AI assistants)
+
+`/api/mcp` speaks the Model Context Protocol over HTTP, with the same tokens.
+Add it to Claude Code:
+
+```sh
+claude mcp add --transport http radiona https://radiona.example.com/api/mcp \
+  --header "Authorization: Bearer rdn_…"
+```
+
+| Tool                                                | Does                                               |
+| --------------------------------------------------- | -------------------------------------------------- |
+| `list_clients`, `list_projects`, `search`           | Find your way around                               |
+| `list_pages`, `read_page`                           | Documents as Markdown                              |
+| `list_tasks`, `time_report`                         | Tasks; hours by task or person (needs time access) |
+| `list_repositories`, `list_code_files`, `read_code` | Code in the project's linked GitHub repositories   |
+| `list_invoices`, `get_invoice`                      | Invoices (owners and admins)                       |
+| `create_page`, `update_page`                        | Write documents; open editors update live          |
+| `create_task`, `update_task`                        | Write tasks                                        |
+| `create_client`, `create_project`                   | Owners and admins                                  |
+
+A read-only token only offers the read tools. The server is stateless: no
+sessions, no streaming; every call is a single JSON answer.
+
 ## Self-hosting note
 
 The web app reaches the collab server directly for writes, at

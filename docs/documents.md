@@ -79,11 +79,11 @@ Type **/** in a document:
 The document stores only which invoice or which period, never the amounts, so
 what each reader sees is worked out when they open it:
 
-| Reader | Invoice | Time report |
-| --- | --- | --- |
-| Owner, admin | Everything, drafts too | Everything |
-| Team member who sees the project's time | Not shown | Everything |
-| Client, on a Client or Public page | Their own invoice once it's sent or paid | Hours by task; no names, rates or amounts |
-| Anyone with a public link | Not shown | Not shown |
+| Reader                                  | Invoice                                  | Time report                               |
+| --------------------------------------- | ---------------------------------------- | ----------------------------------------- |
+| Owner, admin                            | Everything, drafts too                   | Everything                                |
+| Team member who sees the project's time | Not shown                                | Everything                                |
+| Client, on a Client or Public page      | Their own invoice once it's sent or paid | Hours by task; no names, rates or amounts |
+| Anyone with a public link               | Not shown                                | Not shown                                 |
 
 Where a reader may not see one, they get a quiet "Not available here."
