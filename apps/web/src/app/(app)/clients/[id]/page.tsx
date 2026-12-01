@@ -23,6 +23,8 @@ import {
   listTemplates,
   listProjectRates,
   listUnbilledEntries,
+  listClientMembers,
+  listClientMemberCandidates,
 } from '@radiona/db';
 import { canAccess, formatMoney, STARTER_TEMPLATES } from '@radiona/shared';
 import { requireStaff } from '@/lib/guards';
@@ -60,6 +62,8 @@ import {
   projectStatusTone,
 } from '@/lib/status';
 
+import { ClientTeam } from '@/components/workspace/ClientTeam';
+
 export const dynamic = 'force-dynamic';
 
 export default async function ClientDetailPage({ params }: { params: Promise<{ id: string }> }) {
@@ -84,6 +88,12 @@ export default async function ClientDetailPage({ params }: { params: Promise<{ i
   const canBill = canAccess(actor, { type: 'billing', orgId: actor.orgId }, 'read');
   // A member sees only the projects they are on, not the client's whole list.
   const visible = new Set((await listProjectsForActor(actor)).map((project) => project.id));
+  const [team, teamCandidates] = canManage
+    ? await Promise.all([
+        listClientMembers(client.id),
+        listClientMemberCandidates(actor.orgId, client.id),
+      ])
+    : [[], []];
   const [allProjects, templates, people, pending, invoices, unbilled, org, rates] =
     await Promise.all([
       listProjectsForClient(client.id),
@@ -414,6 +424,17 @@ export default async function ClientDetailPage({ params }: { params: Promise<{ i
                   </div>
                 ) : null}
               </Card>
+            </Section>
+          ) : null}
+
+          {canManage ? (
+            <Section title="Team">
+              <ClientTeam
+                clientId={client.id}
+                clientName={client.name}
+                members={team}
+                candidates={teamCandidates}
+              />
             </Section>
           ) : null}
 

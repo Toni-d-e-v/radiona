@@ -35,6 +35,21 @@ an admin or a lead:
 New members get everything except inviting. The server checks each of these on
 every request, the live editor included.
 
+## Assigning people to a client or a project
+
+Owners and admins see every client. A team member sees only what they're
+assigned to, in one of two ways:
+
+- **To a project**, on the project's **Team** tab. They see that project and its
+  client, and nothing else of that client.
+- **To a whole client**, in the **Team** section of the client's page (owners and
+  admins). They join every project of that client, including projects created
+  later, as a member or a lead. Removing them takes them off all of its projects;
+  radiona refuses while they're the only lead somewhere.
+
+Per-project choices still apply: someone assigned to a client can be made a
+lead, or given fewer rights, on any one project.
+
 ## The four visibility steps
 
 Every document has one of four levels. Moving it up shows it to more people.

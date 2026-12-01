@@ -1,7 +1,7 @@
 import { and, desc, eq, isNull } from 'drizzle-orm';
 import { isUuid, type Actor, type MemberGrants, type MemberRole } from '@radiona/shared';
 import { db } from '../client';
-import { attachments, clients, projectMembers, projects } from '../schema';
+import { attachments, clientMembers, clients, projectMembers, projects } from '../schema';
 
 export type ProjectRow = typeof projects.$inferSelect;
 
@@ -162,6 +162,18 @@ export async function createProject(input: CreateProjectInput): Promise<ProjectR
       })
       .returning();
     if (!row) throw new Error('failed to create project');
+
+    // People assigned to the whole client join every new project of theirs.
+    const standing = await tx
+      .select({ userId: clientMembers.userId, role: clientMembers.role })
+      .from(clientMembers)
+      .where(eq(clientMembers.clientId, input.clientId));
+    if (standing.length > 0) {
+      await tx
+        .insert(projectMembers)
+        .values(standing.map(({ userId, role }) => ({ projectId: row.id, userId, role })))
+        .onConflictDoNothing();
+    }
     return row;
   });
 }

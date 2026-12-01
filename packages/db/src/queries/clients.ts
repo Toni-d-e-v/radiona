@@ -1,7 +1,7 @@
-import { and, desc, eq, gt, isNotNull, isNull, sql } from 'drizzle-orm';
+import { and, desc, eq, gt, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
 import { isUuid, type Actor } from '@radiona/shared';
 import { db } from '../client';
-import { clients, invitations, projectMembers, projects, users } from '../schema';
+import { clientMembers, clients, invitations, projectMembers, projects, users } from '../schema';
 
 export type ClientRow = typeof clients.$inferSelect;
 export interface ClientListItem extends ClientRow {
@@ -35,15 +35,31 @@ export async function listClientsForActor(
     return rows.map((r) => ({ ...r.client, projectCount: r.projectCount }));
   }
 
-  const rows = await db
-    .select({ client: clients, projectCount })
-    .from(clients)
-    .innerJoin(projects, eq(projects.clientId, clients.id))
+  // Clients they're assigned to as a whole, or hold a project membership under.
+  const viaProjects = db
+    .select({ id: projects.clientId })
+    .from(projects)
     .innerJoin(
       projectMembers,
       and(eq(projectMembers.projectId, projects.id), eq(projectMembers.userId, actor.id)),
+    );
+  const viaClient = db
+    .select({ id: clientMembers.clientId })
+    .from(clientMembers)
+    .where(eq(clientMembers.userId, actor.id));
+  const ids = [...new Set([...(await viaProjects), ...(await viaClient)].map((row) => row.id))];
+  if (ids.length === 0) return [];
+  // Count only the projects they can open.
+  const visibleProjects = sql<number>`count(distinct ${projectMembers.projectId})::int`;
+  const rows = await db
+    .select({ client: clients, projectCount: visibleProjects })
+    .from(clients)
+    .leftJoin(projects, eq(projects.clientId, clients.id))
+    .leftJoin(
+      projectMembers,
+      and(eq(projectMembers.projectId, projects.id), eq(projectMembers.userId, actor.id)),
     )
-    .where(and(eq(clients.orgId, actor.orgId), archivedFilter))
+    .where(and(eq(clients.orgId, actor.orgId), archivedFilter, inArray(clients.id, ids)))
     .groupBy(clients.id)
     .orderBy(desc(clients.createdAt));
   return rows.map((r) => ({ ...r.client, projectCount: r.projectCount }));
@@ -54,8 +70,14 @@ export async function getClientById(id: string): Promise<ClientRow | undefined> 
   return db.query.clients.findFirst({ where: eq(clients.id, id) });
 }
 
-/** True if the actor is a member of any project under this client. */
+/** True if the actor is assigned to this client or is a member of any of its projects. */
 export async function actorHasProjectInClient(actor: Actor, clientId: string): Promise<boolean> {
+  const [assigned] = await db
+    .select({ one: sql`1` })
+    .from(clientMembers)
+    .where(and(eq(clientMembers.clientId, clientId), eq(clientMembers.userId, actor.id)))
+    .limit(1);
+  if (assigned) return true;
   const [row] = await db
     .select({ one: sql`1` })
     .from(projects)

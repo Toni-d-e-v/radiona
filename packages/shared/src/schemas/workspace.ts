@@ -194,3 +194,10 @@ export const memberGrantsSchema = z.object({
   seeTime: z.boolean(),
   invite: z.boolean(),
 });
+
+/** Assigning a team member to a whole client (all of its projects, now and later). */
+export const clientMemberSchema = z.object({
+  clientId: z.string().uuid(),
+  userId: z.string().uuid('Choose someone'),
+  role: z.enum(['lead', 'member']).default('member'),
+});

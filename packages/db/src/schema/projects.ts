@@ -67,3 +67,30 @@ export const projectMembers = pgTable(
     index('project_members_user_id_idx').on(table.userId),
   ],
 );
+
+/**
+ * Staff assigned to a whole client: on every one of its projects, including
+ * projects created later (createProject adds them). The access itself still
+ * lives in project_members, so every check stays per project; this row is the
+ * standing assignment. Owners and admins see every client anyway.
+ */
+export const clientMembers = pgTable(
+  'client_members',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    clientId: uuid('client_id')
+      .notNull()
+      .references(() => clients.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    /** `lead` or `member` on each of the client's projects. */
+    role: memberRole('role').notNull(),
+    createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
+    ...timestamps,
+  },
+  (table) => [
+    unique('client_members_client_user_unique').on(table.clientId, table.userId),
+    index('client_members_user_id_idx').on(table.userId),
+  ],
+);
