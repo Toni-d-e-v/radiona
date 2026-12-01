@@ -34,7 +34,12 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       name: client.name,
       projects: projects
         .filter((project) => project.clientId === client.id)
-        .map((project) => ({ id: project.id, name: project.name, clientId: project.clientId })),
+        .map((project) => ({
+          id: project.id,
+          name: project.name,
+          clientId: project.clientId,
+          status: project.status,
+        })),
     })),
     projects: projects.map((project) => ({
       id: project.id,

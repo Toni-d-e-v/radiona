@@ -17,6 +17,8 @@ import {
   type DragEndEvent,
 } from '@dnd-kit/core';
 import { Building2, ChevronRight, FileText, GripVertical, Plus } from 'lucide-react';
+import { StatusDot } from '@/components/ui/Badge';
+import { projectStatusLabel, projectStatusTone } from '@/lib/status';
 import type { PageTreeItem } from '@radiona/db';
 import { reorderPageAction, createPageAction } from '@/server/page-actions';
 import { VisibilityChip } from '@/components/ui/VisibilityChip';
@@ -30,6 +32,8 @@ export interface RailProject {
   id: string;
   name: string;
   clientId: string;
+  /** Shown as a dot, so a project reads differently from a client or a document. */
+  status?: string;
 }
 
 export interface RailClient {
@@ -164,19 +168,19 @@ export function RailTree({
                     )}
                     aria-hidden
                   />
-                  <span className="min-w-0 flex-1 truncate">{client.name}</span>
-                  {client.projects.length > 0 ? (
-                    <span className="shrink-0 text-label tabular text-ink-subtle">
-                      {client.projects.length}
-                    </span>
-                  ) : null}
+                  <span
+                    className="min-w-0 flex-1 truncate"
+                    title={`${client.name} · ${client.projects.length} ${client.projects.length === 1 ? 'project' : 'projects'}`}
+                  >
+                    {client.name}
+                  </span>
                 </Link>
               </div>
 
               {open ? (
-                <ul className="flex flex-col">
+                <ul className="ml-2.5 flex flex-col border-l border-line pl-1">
                   {client.projects.length === 0 ? (
-                    <li className="py-0.5 pl-7 text-meta text-ink-subtle">No projects</li>
+                    <li className="py-0.5 pl-3 text-meta text-ink-subtle">No projects</li>
                   ) : null}
                   {client.projects.map((project) => (
                     <ProjectNode
@@ -212,51 +216,56 @@ function ProjectNode({
   const docs = useRailDocs();
   const active = pathname === `/projects/${project.id}`;
   const inProject = pathname.startsWith(`/projects/${project.id}`);
-  const showDocs = open && docs?.projectId === project.id;
+  const showDocs = docs?.projectId === project.id;
+
+  // Entering a project opens its documents; collapsing it afterwards sticks.
+  useEffect(() => {
+    if (showDocs && !open) onToggle();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [showDocs, project.id]);
 
   return (
-    <li className="pl-3">
+    <li>
       <div className="flex items-center">
-        <button
-          type="button"
-          onClick={onToggle}
-          aria-expanded={open}
-          aria-label={`${open ? 'Collapse' : 'Expand'} ${project.name}`}
-          className="flex size-5 shrink-0 items-center justify-center rounded text-ink-subtle transition-colors hover:bg-surface-sunken hover:text-ink"
-        >
-          <ChevronRight
-            className={cn('size-3 transition-transform', open && 'rotate-90')}
-            aria-hidden
-          />
-        </button>
+        {showDocs ? (
+          <button
+            type="button"
+            onClick={onToggle}
+            aria-expanded={open}
+            aria-label={`${open ? 'Collapse' : 'Expand'} ${project.name}`}
+            className="flex size-5 shrink-0 items-center justify-center rounded text-ink-subtle transition-colors hover:bg-surface-sunken hover:text-ink"
+          >
+            <ChevronRight
+              className={cn('size-3 transition-transform', open && 'rotate-90')}
+              aria-hidden
+            />
+          </button>
+        ) : (
+          // Only the project you're in has its documents loaded; the rest are
+          // plain links rather than an empty level to click through.
+          <span className="size-5 shrink-0" aria-hidden />
+        )}
         <Link
           href={`/projects/${project.id}`}
           onClick={onNavigate}
           aria-current={active ? 'page' : undefined}
+          title={`${project.name} · ${projectStatusLabel(project.status ?? 'active')}`}
           className={cn(navRowClass(active), 'min-w-0 flex-1', !active && inProject && 'text-ink')}
         >
+          <span aria-hidden className="flex shrink-0">
+            <StatusDot tone={projectStatusTone(project.status ?? 'active')} />
+          </span>
           <span className="min-w-0 flex-1 truncate">{project.name}</span>
         </Link>
       </div>
 
-      {showDocs ? (
+      {showDocs && open ? (
         <DocTree
           projectId={project.id}
           pages={docs.pages}
           canWrite={docs.canWrite}
           onNavigate={onNavigate}
         />
-      ) : open ? (
-        // Only the open project's tree is loaded, so for the rest offer the way
-        // in rather than an apology for what isn't there.
-        <Link
-          href={`/projects/${project.id}/pages`}
-          onClick={onNavigate}
-          className={cn(navRowClass(false), 'pl-8 text-meta')}
-        >
-          <FileText className="size-3.5 shrink-0 text-ink-subtle" aria-hidden />
-          Documents
-        </Link>
       ) : null}
     </li>
   );
@@ -305,7 +314,7 @@ function DocTree({
   }
 
   return (
-    <div className="pl-3">
+    <div className="ml-2.5 border-l border-line pl-1">
       <div className="flex items-center justify-between pl-2 pr-1 pt-1">
         <p className="text-label text-ink-subtle">Documents</p>
         {canWrite ? <NewDocButton projectId={projectId} /> : null}
