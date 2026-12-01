@@ -1,4 +1,4 @@
-import { Check, CircleDollarSign, FileText, ListChecks, Server, Users } from 'lucide-react';
+import { Check, CircleDollarSign, Code2, FileText, ListChecks, Server, Users } from 'lucide-react';
 import { cn } from '@/lib';
 import type { Copy } from '@/copy';
 
@@ -9,6 +9,7 @@ const LOOK: { Icon: typeof FileText; span: string; tone: string }[] = [
   { Icon: ListChecks, span: 'lg:col-span-4', tone: 'bg-ana text-night' },
   { Icon: CircleDollarSign, span: 'lg:col-span-4', tone: 'bg-client text-white' },
   { Icon: Server, span: 'lg:col-span-4', tone: 'bg-graphite text-white' },
+  { Icon: Code2, span: 'lg:col-span-12', tone: 'bg-night text-white' },
 ];
 
 /** The full feature list, grouped into tiles sized by how much is in them. */

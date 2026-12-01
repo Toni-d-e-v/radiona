@@ -31,6 +31,13 @@ export const DOC_GROUPS: { title: string; docs: { slug: string; title: string }[
       { slug: 'administration', title: 'Administration' },
     ],
   },
+  {
+    title: 'Code and AI',
+    docs: [
+      { slug: 'github', title: 'GitHub' },
+      { slug: 'api', title: 'API and MCP' },
+    ],
+  },
 ];
 
 export const ALL_DOCS = DOC_GROUPS.flatMap((group) => group.docs);

@@ -61,3 +61,18 @@ address, radiona answers exactly as if it did not exist.
 
 When you type **@** in a comment, radiona only suggests people who can read
 that comment. A client is never notified about a thread they could not open.
+
+## Code, invoices and the API
+
+- **Linked repositories** (the project's **Code** tab) are for the team only.
+  Anyone who can edit the project links and unlinks them; the owner holds the
+  GitHub token. A client sees code only where you placed an excerpt in a
+  document they can read.
+- **Invoices in a document** show everything to owners and admins. A client
+  sees one only on a Client or Public page, only once it is sent, and only if
+  it is addressed to them. **Time reports** show everything to whoever sees the
+  project's time; a client gets hour totals without names or rates. A public
+  link never shows either. See [Documents](./documents.md).
+- **API tokens** act as the person who made them: same projects, same
+  visibility, same roles. A read-only token can't change anything. The owner can
+  revoke anyone's token. See [API and MCP](./api.md).

@@ -25,6 +25,14 @@ instance with one `docker compose up`.
 - **Project templates** — save a project's page tree + task set and clone it.
 - **Time tracking & invoicing** — timers, manual entries, billable rates, time
   reports, invoices generated from billable time, and PDF export.
+- **GitHub** — link repositories to a project, place code excerpts pinned to a
+  commit (`/`), tag files, commits, PRs and issues (`#`), and mirror a repo's
+  `docs/` folder into pages on every push. See [docs/github.md](docs/github.md).
+- **Invoice and time report blocks** — placed in any document, filled in per
+  reader at render time, so a client only ever sees what they may.
+- **API & MCP** — personal API tokens, a REST API (`/api/v1`) and an MCP server
+  (`/api/mcp`) for AI assistants, all under the token owner's permissions. See
+  [docs/api.md](docs/api.md).
 
 ## Security model
 

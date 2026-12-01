@@ -141,6 +141,9 @@ export const COPY: Record<Lang, Copy> = {
         'Public pages on your domain, with password and expiry',
         'Start new projects from templates, five built in',
         'Export documents to Markdown, HTML or PDF',
+        'Code from your GitHub repositories in documents, pinned to a commit',
+        'Invoices and time reports inside documents, shown to each reader as they may see them',
+        'An API and an MCP server, so AI assistants work with your permissions',
       ],
       moreLink: 'Read how it all works in the docs',
     },
@@ -225,6 +228,17 @@ export const COPY: Record<Lang, Copy> = {
             'AGPL-3.0, no account with us, nothing reports back',
           ],
         },
+        {
+          group: 'Code and AI',
+          items: [
+            'Link GitHub repositories to a project',
+            'Type / to place lines of code, pinned to a commit, with a link to GitHub',
+            'Type # to tag a file, commit, pull request or issue',
+            'A repository’s docs folder mirrored into pages on every push',
+            'Invoices and time reports as blocks in any document',
+            'Personal API tokens, a REST API and an MCP server for AI assistants',
+          ],
+        },
       ],
     },
     faq: {
@@ -253,6 +267,10 @@ export const COPY: Record<Lang, Copy> = {
         {
           q: 'Does it collect payments?',
           a: 'No. Invoices are documents: PDF, statuses, totals and tax. How the client pays stays between you and them.',
+        },
+        {
+          q: 'Can AI assistants work in it?',
+          a: 'Yes, through the built-in MCP server or the REST API. Each assistant uses a personal token, so it reads and writes exactly what that person may, and a read-only token can’t change anything. radiona itself sends nothing to any AI service.',
         },
       ],
     },
@@ -347,6 +365,9 @@ export const COPY: Record<Lang, Copy> = {
         'Javne stranice na vašoj domeni, s lozinkom i rokom',
         'Novi projekti iz predložaka, pet ugrađenih',
         'Izvoz dokumenata u Markdown, HTML ili PDF',
+        'Kod iz vaših GitHub repozitorija u dokumentima, vezan za commit',
+        'Računi i izvještaji o satima unutar dokumenata, svakome onoliko koliko smije vidjeti',
+        'API i MCP server, pa AI asistenti rade s vašim ovlastima',
       ],
       moreLink: 'Pročitajte kako sve radi u dokumentaciji',
     },
@@ -431,6 +452,17 @@ export const COPY: Record<Lang, Copy> = {
             'AGPL-3.0, bez računa kod nas, ništa se ne javlja natrag',
           ],
         },
+        {
+          group: 'Kod i AI',
+          items: [
+            'GitHub repozitoriji povezani s projektom',
+            'Upišite / i ubacite linije koda, vezane za commit, s linkom na GitHub',
+            'Upišite # i označite datoteku, commit, pull request ili issue',
+            'Docs mapa repozitorija preslikana u stranice na svaki push',
+            'Računi i izvještaji o satima kao blokovi u bilo kojem dokumentu',
+            'Osobni API tokeni, REST API i MCP server za AI asistente',
+          ],
+        },
       ],
     },
     faq: {
@@ -459,6 +491,10 @@ export const COPY: Record<Lang, Copy> = {
         {
           q: 'Naplaćuje li radiona račune?',
           a: 'Ne. Računi su dokumenti: PDF, statusi, iznosi i porez. Kako vam klijent plaća ostaje između vas i njega.',
+        },
+        {
+          q: 'Mogu li AI asistenti raditi u njoj?',
+          a: 'Mogu, preko ugrađenog MCP servera ili REST API-ja. Svaki asistent koristi osobni token, pa čita i piše točno ono što ta osoba smije, a token samo za čitanje ne može ništa promijeniti. Sama radiona ništa ne šalje nijednom AI servisu.',
         },
       ],
     },
