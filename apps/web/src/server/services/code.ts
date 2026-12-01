@@ -54,6 +54,7 @@ export async function listRepos(actor: Actor, projectId: string) {
     return [];
   }
   return (await listProjectRepos(projectId)).map((r) => ({
+    id: r.id,
     repo: `${r.owner}/${r.repo}`,
     defaultBranch: r.defaultBranch,
     docsPath: r.docsPath,

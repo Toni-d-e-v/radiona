@@ -38,6 +38,9 @@ Something you can't see is reported as `404`, not `403`, so its existence doesn'
 | GET    | `/api/v1/projects/:id/tasks` | Tasks you can see                                                                                          |
 | POST   | `/api/v1/projects/:id/tasks` | `{ title, description?, status?, priority?, dueDate? }`                                                    |
 | PATCH  | `/api/v1/tasks/:id`          | Any of `title`, `description`, `status`, `priority`, `dueDate`                                             |
+| GET    | `/api/v1/projects/:id/repos` | Linked GitHub repositories                                                                                 |
+| POST   | `/api/v1/projects/:id/repos` | Link one: `{ repo, docsPath?, docsSync? }` (needs project write)                                           |
+| POST   | `/api/v1/repos/:id/sync`     | Sync its docs now and report what changed                                                                  |
 | GET    | `/api/v1/search?q=…`         | Search pages, tasks and comments you can see                                                               |
 
 ### Writing a document
@@ -61,16 +64,16 @@ claude mcp add --transport http radiona https://radiona.example.com/api/mcp \
   --header "Authorization: Bearer rdn_…"
 ```
 
-| Tool                                                | Does                                               |
-| --------------------------------------------------- | -------------------------------------------------- |
-| `list_clients`, `list_projects`, `search`           | Find your way around                               |
-| `list_pages`, `read_page`                           | Documents as Markdown                              |
-| `list_tasks`, `time_report`                         | Tasks; hours by task or person (needs time access) |
-| `list_repositories`, `list_code_files`, `read_code` | Code in the project's linked GitHub repositories   |
-| `list_invoices`, `get_invoice`                      | Invoices (owners and admins)                       |
-| `create_page`, `update_page`                        | Write documents; open editors update live          |
-| `create_task`, `update_task`                        | Write tasks                                        |
-| `create_client`, `create_project`                   | Owners and admins                                  |
+| Tool                                                                                | Does                                               |
+| ----------------------------------------------------------------------------------- | -------------------------------------------------- |
+| `list_clients`, `list_projects`, `search`                                           | Find your way around                               |
+| `list_pages`, `read_page`                                                           | Documents as Markdown                              |
+| `list_tasks`, `time_report`                                                         | Tasks; hours by task or person (needs time access) |
+| `list_repositories`, `list_code_files`, `read_code`, `link_repository`, `sync_docs` | Code in the project's linked GitHub repositories   |
+| `list_invoices`, `get_invoice`                                                      | Invoices (owners and admins)                       |
+| `create_page`, `update_page`                                                        | Write documents; open editors update live          |
+| `create_task`, `update_task`                                                        | Write tasks                                        |
+| `create_client`, `create_project`                                                   | Owners and admins                                  |
 
 A read-only token only offers the read tools. The server is stateless: no
 sessions, no streaming; every call is a single JSON answer.

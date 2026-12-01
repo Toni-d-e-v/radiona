@@ -3,6 +3,7 @@ import type { Actor } from '@radiona/shared';
 import { ApiError } from '@/lib/api-auth';
 import { listInvoicesFor, projectTime, readInvoice } from '../services/billing';
 import { listCodeFiles, listRepos, readCode } from '../services/code';
+import { linkRepoFor, repoView, syncRepoFor } from '../services/repo-links';
 import { createPageFor, listPages, readPage, updatePageFor } from '../services/pages';
 import { createTaskFor, listTasks, updateTaskFor } from '../services/tasks';
 import {
@@ -267,6 +268,44 @@ export const TOOLS: McpTool[] = [
     inputSchema: object({ task_id: uuid('The task'), ...TASK_FIELDS }, ['task_id']),
     write: true,
     run: (actor, args) => updateTaskFor(actor, str(args, 'task_id'), taskBody(args)),
+  },
+  {
+    name: 'link_repository',
+    title: 'Link a repository',
+    description:
+      'Link a GitHub repository to a project. With docs_sync, Markdown under docs_path becomes internal pages, updated on every push.',
+    inputSchema: object(
+      {
+        project_id: uuid('The project'),
+        repo: { type: 'string', description: 'owner/name or its GitHub link' },
+        docs_path: { type: 'string', description: 'Default docs; empty for the whole repository' },
+        docs_sync: { type: 'boolean', description: 'Default true' },
+      },
+      ['project_id', 'repo'],
+    ),
+    write: true,
+    run: async (actor, args) => {
+      const { link, message } = await linkRepoFor(
+        actor,
+        {
+          projectId: args.project_id,
+          repo: args.repo,
+          docsPath: args.docs_path ?? 'docs',
+          docsSync: args.docs_sync ?? true,
+        },
+        (task) => void task(),
+      );
+      return { ...repoView(link), message };
+    },
+  },
+  {
+    name: 'sync_docs',
+    title: 'Sync docs now',
+    description:
+      'Mirror a linked repository’s docs folder into pages now. `repo_id` from list_repositories.',
+    inputSchema: object({ repo_id: uuid('The linked repository') }, ['repo_id']),
+    write: true,
+    run: (actor, args) => syncRepoFor(actor, str(args, 'repo_id')),
   },
   {
     name: 'create_client',
