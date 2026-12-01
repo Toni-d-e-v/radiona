@@ -10,6 +10,7 @@ import {
   savePageSnapshot,
 } from '@radiona/db';
 import { deriveSnapshot, docFromSnapshot } from './snapshot';
+import { handleInternalRequest, isInternalRequest } from './internal';
 
 /**
  * Hocuspocus collaboration server (build-plan.md §6).
@@ -67,6 +68,23 @@ const server = new Server<CollabContext>({
       throw new Error('Forbidden');
     }
     context.checkedAt = now;
+  },
+
+  // Server-to-server writes from the web app (see internal.ts). Throwing ends
+  // Hocuspocus's own handling once the response has been sent.
+  async onRequest({ request, response, instance }) {
+    if (!isInternalRequest(request)) return;
+    try {
+      await handleInternalRequest(request, response, instance, collabSecret);
+    } catch (error) {
+      console.error('[collab] internal request failed:', error);
+      if (!response.headersSent) {
+        response.writeHead(500, { 'Content-Type': 'application/json' });
+        response.end(JSON.stringify({ error: 'Internal error' }));
+      }
+    }
+    // Hocuspocus stops its default handling when this hook throws.
+    throw null;
   },
 
   async onLoadDocument({ documentName, document }) {

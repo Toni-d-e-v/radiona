@@ -136,6 +136,16 @@ export interface BillingResource {
   orgId: string;
 }
 
+/**
+ * A personal API token. Tokens act as the user who made them, so they carry
+ * nothing the user can't already do; only staff make them. `ownerId` is that user.
+ */
+export interface ApiTokenResource {
+  type: 'apiToken';
+  orgId: string;
+  ownerId: string;
+}
+
 export type Resource =
   | PageResource
   | TaskResource
@@ -146,4 +156,5 @@ export type Resource =
   | ClientResource
   | OrgResource
   | OrgSecretsResource
-  | BillingResource;
+  | BillingResource
+  | ApiTokenResource;

@@ -3,15 +3,20 @@ import type { SignedInUser } from '@/lib/session';
 import { ImageUpload } from '@/components/images/ImageUpload';
 import { ThemeChoice } from '@/components/shell/ThemeToggle';
 import { Avatar, Card, Section } from '@/components/ui';
+import type { ApiTokenListItem } from '@radiona/db';
 import { PasswordForm, ProfileForm } from './AccountForms';
+import { ApiTokens } from './ApiTokens';
 
 /** Your own account. Shared by the staff app and the client portal. */
 export function AccountPage({
   user,
   passwordChanged,
+  apiTokens,
 }: {
   user: SignedInUser;
   passwordChanged: boolean;
+  /** Staff only; the client portal passes nothing and shows no API section. */
+  apiTokens?: { tokens: ApiTokenListItem[]; appUrl: string };
 }) {
   return (
     <div className="flex max-w-[44rem] flex-col gap-[var(--section-gap)]">
@@ -47,6 +52,13 @@ export function AccountPage({
           <PasswordForm />
         </Card>
       </Section>
+      {apiTokens ? (
+        <Section title="API tokens">
+          <Card className="p-5">
+            <ApiTokens tokens={apiTokens.tokens} appUrl={apiTokens.appUrl} />
+          </Card>
+        </Section>
+      ) : null}
     </div>
   );
 }

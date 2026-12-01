@@ -31,6 +31,8 @@ export const commentEntity = pgEnum('comment_entity', ['page', 'task']);
 
 export const invoiceStatus = pgEnum('invoice_status', ['draft', 'sent', 'paid', 'void']);
 
+export const apiTokenScope = pgEnum('api_token_scope', ['read', 'write']);
+
 export const notificationType = pgEnum('notification_type', [
   'mention',
   'assignment',

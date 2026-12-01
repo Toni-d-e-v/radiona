@@ -20,5 +20,6 @@ export * from './activity';
 export * from './notifications';
 export * from './time';
 export * from './invoices';
+export * from './api-tokens';
 export * from './auth';
 export * from './relations';

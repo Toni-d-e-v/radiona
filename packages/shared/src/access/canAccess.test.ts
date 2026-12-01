@@ -416,3 +416,29 @@ describe('canAccess — images inside a document or comment', () => {
     expect(canAccess(client, image(elsewhere), 'read')).toBe(false);
   });
 });
+
+describe('canAccess — API tokens', () => {
+  const token = (ownerId: string, orgId = ORG) => ({ type: 'apiToken' as const, orgId, ownerId });
+  const cases: Array<[string, Actor, string, Action, boolean]> = [
+    ['staff makes their own', staff, staff.id, 'write', true],
+    ['staff lists their own', staff, staff.id, 'read', true],
+    ['staff revokes their own', staff, staff.id, 'delete', true],
+    ['staff can’t see another’s', staff, admin.id, 'read', false],
+    ['staff can’t revoke another’s', staff, admin.id, 'delete', false],
+    ['admin can’t see another’s', admin, staff.id, 'read', false],
+    ['admin can’t revoke another’s', admin, staff.id, 'delete', false],
+    ['owner sees anyone’s', owner, staff.id, 'read', true],
+    ['owner revokes anyone’s', owner, staff.id, 'delete', true],
+    ['owner can’t mint for someone else', owner, staff.id, 'write', false],
+    ['a client never makes one', client, client.id, 'write', false],
+    ['a client never reads one', client, client.id, 'read', false],
+  ];
+  it.each(cases)('%s', (_label, actor, ownerId, action, expected) => {
+    expect(canAccess(actor, token(ownerId), action)).toBe(expected);
+  });
+
+  it('never crosses organizations or serves anonymous visitors', () => {
+    expect(canAccess(owner, token(owner.id, OTHER_ORG), 'read')).toBe(false);
+    expect(canAccess(null, token(owner.id), 'read')).toBe(false);
+  });
+});

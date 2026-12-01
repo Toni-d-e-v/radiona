@@ -34,6 +34,8 @@ services:
       HOSTNAME: 0.0.0.0
       PORT: '3000'
       LOCAL_STORAGE_PATH: /data/uploads
+      # API/MCP page writes go through the collab server's live room.
+      COLLAB_INTERNAL_URL: http://collab:1234
     volumes:
       - uploads:/data/uploads
     depends_on:

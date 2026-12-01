@@ -82,3 +82,38 @@ describe('mentions in documents', () => {
     expect(JSON.stringify(content)).toContain('"type":"mention"');
   });
 });
+
+describe('replaceDocumentContent', () => {
+  it('swaps a document’s blocks in one update that a second replica can apply', async () => {
+    const Y = await import('yjs');
+    const { replaceDocumentContent } = await import('./snapshot');
+    const live = editor.blocksToYDoc([{ type: 'paragraph', content: 'Old text' }], COLLAB_FRAGMENT);
+    // A connected editor holding the same state.
+    const replica = new Y.Doc();
+    Y.applyUpdate(replica, Y.encodeStateAsUpdate(live));
+    const updates: Uint8Array[] = [];
+    live.on('update', (update: Uint8Array) => updates.push(update));
+
+    live.transact(() =>
+      replaceDocumentContent(live, [
+        { type: 'heading', content: 'Synced from GitHub' },
+        { type: 'paragraph', content: 'New text' },
+      ]),
+    );
+
+    expect(updates).toHaveLength(1);
+    for (const update of updates) Y.applyUpdate(replica, update);
+    const { text } = deriveSnapshot(replica);
+    expect(text).toContain('Synced from GitHub');
+    expect(text).toContain('New text');
+    expect(text).not.toContain('Old text');
+  });
+
+  it('leaves the document untouched when the blocks are invalid', async () => {
+    const { replaceDocumentContent } = await import('./snapshot');
+    const live = editor.blocksToYDoc([{ type: 'paragraph', content: 'Keep me' }], COLLAB_FRAGMENT);
+    expect(() => replaceDocumentContent(live, 'not blocks')).toThrow();
+    expect(() => replaceDocumentContent(live, [{ type: 'no-such-block' }])).toThrow();
+    expect(deriveSnapshot(live).text).toContain('Keep me');
+  });
+});

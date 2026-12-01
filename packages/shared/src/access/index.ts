@@ -26,4 +26,5 @@ export type {
   OrgResource,
   OrgSecretsResource,
   BillingResource,
+  ApiTokenResource,
 } from './types';

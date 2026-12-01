@@ -1,8 +1,11 @@
 import 'server-only';
 import { ServerBlockNoteEditor } from '@blocknote/server-util';
+import { editorSchema } from '@radiona/shared/editor';
 import { literalMarkdown, prepareImport } from './import-text';
 
-const editor = ServerBlockNoteEditor.create();
+// The app's own schema, so documents holding mentions (and later custom blocks)
+// parse and serialize the same way the collab server and renderers do.
+const editor = ServerBlockNoteEditor.create({ schema: editorSchema });
 
 type Blocks = Awaited<ReturnType<typeof editor.tryParseMarkdownToBlocks>>;
 

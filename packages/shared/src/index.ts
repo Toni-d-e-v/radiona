@@ -12,6 +12,7 @@ export * from './schemas/workspace';
 export * from './schemas/money';
 export * from './schemas/settings';
 export * from './schemas/billing';
+export * from './schemas/api';
 export * from './text';
 export * from './duration';
 export {
@@ -61,5 +62,6 @@ export type {
   OrgResource,
   OrgSecretsResource,
   BillingResource,
+  ApiTokenResource,
 } from './access';
 export * from './starter-templates';

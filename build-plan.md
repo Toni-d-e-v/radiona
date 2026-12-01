@@ -497,6 +497,40 @@ docs, `AGPL` compliance notes in README.
 **Done:** e2e permission tests pass; production compose builds and runs;
 self-host guide is complete.
 
+### Phase 12 — API tokens & machine access
+Personal API tokens (staff only, hashed, read or read-write, optional expiry,
+revocable) under Settings → Account. `/api/v1` REST over a shared service layer
+(`apps/web/src/server/services`): clients, projects, pages as markdown, tasks,
+search. A token acts as its user through the same `canAccess` checks. Page
+writes go through the collab server's live room (`POST /internal/pages/:id/replace`,
+a one-minute token signed with `COLLAB_SECRET` and bound to the body), so open
+editors update and Yjs stays the source of truth.
+**Done:** a token creates a page from markdown; replacing its content shows up in
+an editor that has it open; read-only and revoked tokens are refused; a member's
+token sees only their projects (`e2e/api.spec.ts`).
+
+### Phase 13 — GitHub repositories & code in documents
+Owner stores a GitHub token (encrypted, `orgSecrets`); projects link repos. A
+`codeRef` block pins a file excerpt at a commit; a `#` inline `repoRef` tags a
+file, commit, PR or issue. A push webhook (or "Sync now") mirrors the repo's
+`docs/` markdown into internal pages through the Phase 12 write path.
+**Done:** link a repo, insert a code excerpt, push to `docs/` and see the page
+update; guests never see repo settings.
+
+### Phase 14 — Invoice and time report blocks
+`invoiceEmbed` and `timeReport` blocks store only ids and settings. Data is
+filled in per viewer at render time: full for staff with billing/time access,
+non-draft own-project invoices and hour totals for guests on client pages,
+nothing on public links.
+**Done:** both blocks render in the editor, the portal shows what the guest may
+see, and a public link shows a placeholder.
+
+### Phase 15 — MCP server
+`/api/mcp` (Streamable HTTP, bearer API token) exposes the Phase 12–14 services
+as tools, so AI assistants can read and write the workspace under the token
+user's permissions. Read-only tokens get read tools only.
+**Done:** `claude mcp add` against an instance lists projects and edits a page.
+
 ---
 
 ## 12. Testing strategy

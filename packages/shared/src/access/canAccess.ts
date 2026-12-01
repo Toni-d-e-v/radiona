@@ -67,6 +67,11 @@ export function canAccess(subject: Subject, resource: Resource, action: Action):
     case 'billing':
       // Invoices, time reports: owner/admin.
       return isOwnerAdmin(subject);
+    case 'apiToken':
+      // Staff make and manage their own tokens; the owner may also revoke anyone's.
+      if (subject.kind !== 'staff') return false;
+      if (subject.id === resource.ownerId) return true;
+      return action !== 'write' && isOwner(subject);
   }
 }
 

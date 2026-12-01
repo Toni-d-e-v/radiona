@@ -69,3 +69,22 @@ export function docFromSnapshot(content: unknown): Y.Doc | null {
     return null;
   }
 }
+
+/**
+ * Replace a live document's content with `blocks`, in place. Call it inside a
+ * transaction on the document (a direct connection's `transact`), so connected
+ * editors receive one update and the normal store hook persists the result.
+ * Throws when `blocks` isn't a valid block array for the app's schema.
+ */
+export function replaceDocumentContent(doc: Y.Doc, blocks: unknown): void {
+  if (!Array.isArray(blocks)) throw new TypeError('blocks must be an array');
+  const fragment = doc.getXmlFragment(COLLAB_FRAGMENT);
+  // Build first, so invalid blocks leave the document untouched.
+  const scratch = editor.blocksToYDoc(
+    blocks as Parameters<typeof editor.blocksToYDoc>[0],
+    COLLAB_FRAGMENT,
+  );
+  const built = editor.yDocToBlocks(scratch, COLLAB_FRAGMENT);
+  fragment.delete(0, fragment.length);
+  editor.blocksToYXmlFragment(built, fragment);
+}
