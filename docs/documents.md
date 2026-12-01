@@ -65,3 +65,25 @@ The visibility chip in the toolbar sets who can read the document. See
 **Share** publishes a document at a public link. You can set a password and an
 expiry date, and unpublish at any time. Public pages show your logo and colors,
 and can be served on your own domain (see [Administration](./administration.md)).
+
+## Invoices and time reports in a document
+
+Type **/** in a document:
+
+- **Invoice** (owners and admins) places one of the client's invoices. It always
+  shows the invoice as it is now: number, status, lines and total.
+- **Time report** (anyone who sees the project's time) places the hours logged
+  on this project. Pick the period, group by task or person, and choose whether
+  to count billable time only, right in the block.
+
+The document stores only which invoice or which period, never the amounts, so
+what each reader sees is worked out when they open it:
+
+| Reader | Invoice | Time report |
+| --- | --- | --- |
+| Owner, admin | Everything, drafts too | Everything |
+| Team member who sees the project's time | Not shown | Everything |
+| Client, on a Client or Public page | Their own invoice once it's sent or paid | Hours by task; no names, rates or amounts |
+| Anyone with a public link | Not shown | Not shown |
+
+Where a reader may not see one, they get a quiet "Not available here."

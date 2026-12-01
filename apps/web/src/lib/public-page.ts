@@ -4,19 +4,32 @@ import { ServerBlockNoteEditor } from '@blocknote/server-util';
 import { editorSchema } from '@radiona/shared/editor';
 import { escapeHtml } from '@radiona/shared';
 import type { PublicPage } from '@radiona/db';
+import type { Subject } from '@radiona/shared';
+import { hydrateEmbeds, type EmbedPage } from './embeds';
 
 /** Render a stored BlockNote snapshot to HTML for unauthenticated SSR. */
 const editor = ServerBlockNoteEditor.create({ schema: editorSchema });
 
+/**
+ * Who is reading, for invoices and time reports inside the document: each is
+ * filled in with what this viewer may see. `anonymous` (public links) never sees
+ * any. Required, so no rendering path can forget it.
+ */
+export type SnapshotViewer = { subject: Subject; page: EmbedPage } | 'anonymous';
+
 export async function renderSnapshotHtml(
   content: unknown,
   fallbackText: string | null,
+  viewer: SnapshotViewer,
 ): Promise<string> {
   if (Array.isArray(content) && content.length > 0) {
     try {
-      return await editor.blocksToFullHTML(
+      const html = await editor.blocksToFullHTML(
         content as Parameters<typeof editor.blocksToFullHTML>[0],
       );
+      return viewer === 'anonymous'
+        ? hydrateEmbeds(html, null, { orgId: '', projectId: '', visibility: 'public' })
+        : hydrateEmbeds(html, viewer.subject, viewer.page);
     } catch {
       // Fall through to the plaintext rendering below.
     }

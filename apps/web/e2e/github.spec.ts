@@ -64,13 +64,19 @@ test('a signed push updates the synced page; a forged one is ignored', async ({ 
   await page.getByText('Set up the push webhook by hand').click();
   const hookUrl =
     (
-      await page.locator('details ol > li', { hasText: 'Payload URL' }).locator('.font-mono').textContent()
+      await page
+        .locator('details ol > li', { hasText: 'Payload URL' })
+        .locator('.font-mono')
+        .textContent()
     )?.trim() ?? '';
   expect(hookUrl).toMatch(/\/api\/webhooks\/github\/[0-9a-f-]{36}$/);
   await page.getByRole('button', { name: 'Show secret' }).click();
   const secret =
     (
-      await page.locator('details ol > li', { hasText: 'Secret:' }).locator('.font-mono').textContent()
+      await page
+        .locator('details ol > li', { hasText: 'Secret:' })
+        .locator('.font-mono')
+        .textContent()
     )?.trim() ?? '';
   expect(secret).toMatch(/^[0-9a-f]{64}$/);
 

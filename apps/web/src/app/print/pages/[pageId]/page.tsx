@@ -25,7 +25,10 @@ export default async function PrintPage({
   const page = await getPageById(pageId);
   if (!page || page.archivedAt) notFound();
   const [org, { auto }] = await Promise.all([getOrganizationById(actor.orgId), searchParams]);
-  const html = await renderSnapshotHtml(page.content, page.contentText);
+  const html = await renderSnapshotHtml(page.content, page.contentText, {
+    subject: actor,
+    page: { orgId: actor.orgId, projectId: page.projectId, visibility: page.visibility },
+  });
 
   return (
     <div className="print-sheet min-h-screen bg-white text-[#16181d]">

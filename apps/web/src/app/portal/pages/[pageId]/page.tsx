@@ -44,7 +44,10 @@ export default async function PortalPageView({ params }: { params: Promise<{ pag
   if (!canRead) notFound();
 
   const [html, comments, canComment] = await Promise.all([
-    renderSnapshotHtml(page.content, page.contentText),
+    renderSnapshotHtml(page.content, page.contentText, {
+      subject: actor,
+      page: { orgId: actor.orgId, projectId: project.id, visibility: page.visibility },
+    }),
     listComments('page', page.id),
     canUserAccessComment(actor.id, 'page', page.id, 'write'),
   ]);

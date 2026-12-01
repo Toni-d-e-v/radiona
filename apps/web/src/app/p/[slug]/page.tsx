@@ -110,7 +110,8 @@ export default async function PublicPage({ params }: { params: Promise<{ slug: s
 
   // Images in the document load through this page's own path, where the unlock
   // cookie applies and the brand domain serves them.
-  const html = (await renderSnapshotHtml(page.content, page.contentText)).replaceAll(
+  // A public link never shows invoices or time: those render as placeholders.
+  const html = (await renderSnapshotHtml(page.content, page.contentText, 'anonymous')).replaceAll(
     'src="/api/files/',
     `src="/p/${slug}/files/`,
   );

@@ -42,7 +42,10 @@ export {
   canSeeProjectTime,
   grantsFor,
   DEFAULT_MEMBER_GRANTS,
+  invoiceEmbedView,
+  timeReportEmbedView,
 } from './access';
+export type { EmbedView, InvoiceEmbedContext, TimeReportEmbedContext } from './access';
 export type {
   Action,
   Actor,

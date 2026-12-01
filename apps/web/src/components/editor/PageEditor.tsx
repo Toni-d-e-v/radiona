@@ -21,6 +21,8 @@ import { literalMarkdown, prepareImport } from '@/lib/import-text';
 import { listRepoFilesAction } from '@/server/code-actions';
 import { codeBlock } from './code-highlight';
 import { codeRefBlock } from './code-ref-block';
+import { invoiceEmbedBlock, timeReportBlock } from './embed-blocks';
+import { InvoicePicker } from './InvoicePicker';
 import { CodeRefPicker, type CodeRefProps } from './CodeRefPicker';
 import { RepoContext } from './repo-context';
 import { publishDocumentIO } from './document-io';
@@ -35,9 +37,34 @@ import '@blocknote/ariakit/style.css';
 
 // The shared document schema, plus what only the browser needs: highlighted code
 // and the interactive view of repository excerpts (same type and props).
-const schema = editorSchema.extend({ blockSpecs: { codeBlock, codeRef: codeRefBlock() } });
+const schema = editorSchema.extend({
+  blockSpecs: {
+    codeBlock,
+    codeRef: codeRefBlock(),
+    invoiceEmbed: invoiceEmbedBlock(),
+    timeReport: timeReportBlock(),
+  },
+});
 
 type Repo = { id: string; fullName: string };
+
+/** What the author may place in the document beyond text. */
+export interface EmbedPermissions {
+  projectId: string;
+  /** Owner/admin: invoices. */
+  invoices: boolean;
+  /** Sees everyone's time on the project. */
+  time: boolean;
+}
+
+const NO_EMBEDS: EmbedPermissions = { projectId: '', invoices: false, time: false };
+
+function monthRange(): { from: string; to: string } {
+  const now = new Date();
+  const first = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+  const last = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 0));
+  return { from: first.toISOString().slice(0, 10), to: last.toISOString().slice(0, 10) };
+}
 
 /** Deterministic-ish presence color from a display name. */
 function colorFromString(value: string): string {
@@ -89,7 +116,10 @@ export function PageEditor({
   initialToken,
   people,
   repos = [],
+  embeds = NO_EMBEDS,
 }: {
+  /** Invoices and time reports the author may place. */
+  embeds?: EmbedPermissions;
   /** Who can be @mentioned: people who can read this document. */
   people: { id: string; name: string }[];
   /** Repositories linked to the project, for code excerpts and `#` tags. */
@@ -178,6 +208,7 @@ export function PageEditor({
           title={title}
           people={people}
           repos={repos}
+          embeds={embeds}
         />
       ) : null}
     </div>
@@ -233,9 +264,11 @@ function ConnectedEditor({
   title,
   people,
   repos,
+  embeds,
 }: {
   people: { id: string; name: string }[];
   repos: Repo[];
+  embeds: EmbedPermissions;
   pageId: string;
   session: Session;
   editable: boolean;
@@ -340,6 +373,7 @@ function ConnectedEditor({
 
   const theme = useAppTheme();
   const [picking, setPicking] = useState(false);
+  const [pickingInvoice, setPickingInvoice] = useState(false);
   const files = useRef(new Map<string, Promise<string[]>>());
   const filesOf = (repo: Repo): Promise<string[]> => {
     let pending = files.current.get(repo.id);
@@ -350,31 +384,60 @@ function ConnectedEditor({
     return pending;
   };
 
-  const insertCode = (props: CodeRefProps) => {
+  type NewBlock = Parameters<typeof editor.insertBlocks>[0][number];
+  /** Into the empty line the menu was opened from, or after the current block. */
+  const place = (block: NewBlock) => {
     const current = editor.getTextCursorPosition().block;
-    const block = { type: 'codeRef' as const, props };
     const blank =
       current.type === 'paragraph' &&
       Array.isArray(current.content) &&
       current.content.length === 0;
     if (blank) editor.replaceBlocks([current], [block]);
     else editor.insertBlocks([block], current, 'after');
+  };
+  const insertCode = (props: CodeRefProps) => {
+    place({ type: 'codeRef', props });
     setPicking(false);
   };
 
   const slashItems = (query: string): DefaultReactSuggestionItem[] => {
-    const extra: DefaultReactSuggestionItem[] =
-      repos.length > 0
-        ? [
-            {
-              title: 'Code from a repository',
-              subtext: 'Lines from a linked GitHub repository, pinned to a commit',
-              aliases: ['github', 'code', 'snippet', 'excerpt', 'repo'],
-              group: 'Repository',
-              onItemClick: () => setPicking(true),
+    const extra: DefaultReactSuggestionItem[] = [];
+    if (repos.length > 0) {
+      extra.push({
+        title: 'Code from a repository',
+        subtext: 'Lines from a linked GitHub repository, pinned to a commit',
+        aliases: ['github', 'code', 'snippet', 'excerpt', 'repo'],
+        group: 'Workspace',
+        onItemClick: () => setPicking(true),
+      });
+    }
+    if (embeds.invoices) {
+      extra.push({
+        title: 'Invoice',
+        subtext: 'One of the client’s invoices, always up to date',
+        aliases: ['invoice', 'bill', 'racun'],
+        group: 'Workspace',
+        onItemClick: () => setPickingInvoice(true),
+      });
+    }
+    if (embeds.time) {
+      extra.push({
+        title: 'Time report',
+        subtext: 'Hours logged on this project, by task or person',
+        aliases: ['time', 'hours', 'report', 'timesheet'],
+        group: 'Workspace',
+        onItemClick: () =>
+          place({
+            type: 'timeReport',
+            props: {
+              projectId: embeds.projectId,
+              ...monthRange(),
+              groupBy: 'task',
+              billableOnly: false,
             },
-          ]
-        : [];
+          }),
+      });
+    }
     return filterSuggestionItems([...getDefaultReactSlashMenuItems(editor), ...extra], query);
   };
 
@@ -477,6 +540,16 @@ function ConnectedEditor({
           }}
         />
       </BlockNoteView>
+      {pickingInvoice ? (
+        <InvoicePicker
+          pageId={pageId}
+          onPick={(invoiceId) => {
+            place({ type: 'invoiceEmbed', props: { invoiceId } });
+            setPickingInvoice(false);
+          }}
+          onClose={() => setPickingInvoice(false)}
+        />
+      ) : null}
       {picking ? (
         <CodeRefPicker
           pageId={pageId}

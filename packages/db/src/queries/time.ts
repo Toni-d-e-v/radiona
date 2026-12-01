@@ -317,3 +317,57 @@ export async function listUnbilledEntries(
     .where(and(...conditions))
     .orderBy(asc(timeEntries.startedAt));
 }
+
+export interface ProjectTimeRow {
+  id: string;
+  label: string;
+  totalMinutes: number;
+  billableMinutes: number;
+}
+
+/**
+ * One project's time for a date range, grouped by task (entries without one
+ * fall under "No task") or by person. For the time report block in documents.
+ */
+export async function projectTimeReport(
+  projectId: string,
+  {
+    from,
+    to,
+    groupBy,
+    billableOnly,
+  }: { from?: Date; to?: Date; groupBy: 'task' | 'user'; billableOnly: boolean },
+): Promise<ProjectTimeRow[]> {
+  if (!isUuid(projectId)) return [];
+  const conditions = [eq(timeEntries.projectId, projectId), isNotNull(timeEntries.endedAt)];
+  if (from) conditions.push(gte(timeEntries.startedAt, from));
+  if (to) conditions.push(lt(timeEntries.startedAt, to));
+  if (billableOnly) conditions.push(eq(timeEntries.billable, true));
+
+  const totals = {
+    totalMinutes: sql<number>`coalesce(sum(${timeEntries.minutes}), 0)::int`,
+    billableMinutes: sql<number>`coalesce(sum(case when ${timeEntries.billable} then ${timeEntries.minutes} else 0 end), 0)::int`,
+  };
+  if (groupBy === 'user') {
+    return db
+      .select({ id: users.id, label: users.name, ...totals })
+      .from(timeEntries)
+      .innerJoin(users, eq(users.id, timeEntries.userId))
+      .where(and(...conditions))
+      .groupBy(users.id, users.name)
+      .orderBy(users.name);
+  }
+  const rows = await db
+    .select({ id: tasks.id, label: tasks.title, ...totals })
+    .from(timeEntries)
+    .leftJoin(tasks, eq(tasks.id, timeEntries.taskId))
+    .where(and(...conditions))
+    .groupBy(tasks.id, tasks.title)
+    .orderBy(tasks.title);
+  return rows.map((row) => ({
+    id: row.id ?? 'none',
+    label: row.label ?? 'No task',
+    totalMinutes: row.totalMinutes,
+    billableMinutes: row.billableMinutes,
+  }));
+}

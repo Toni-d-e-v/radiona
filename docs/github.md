@@ -6,8 +6,8 @@ in sync with pages.
 ## Connect GitHub (owner)
 
 **Settings → GitHub.** Paste a fine-grained personal access token with read
-access to *Contents* and *Metadata* on the repositories you need. Add read and
-write on *Webhooks* if radiona should set up docs sync by itself. The token is
+access to _Contents_ and _Metadata_ on the repositories you need. Add read and
+write on _Webhooks_ if radiona should set up docs sync by itself. The token is
 stored encrypted and only the owner sees the page.
 
 ## Link a repository

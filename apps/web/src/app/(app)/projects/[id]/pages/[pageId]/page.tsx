@@ -30,7 +30,7 @@ export default async function PageEditorPage({
   params: Promise<{ id: string; pageId: string }>;
 }) {
   const { id, pageId } = await params;
-  const { actor, project, membership, grants, canShare } = await requireProject(id);
+  const { actor, project, membership, grants, canShare, canSeeTime } = await requireProject(id);
 
   const page = await getPageById(pageId);
   if (!page || page.projectId !== project.id || page.archivedAt) notFound();
@@ -128,6 +128,11 @@ export default async function PageEditorPage({
               initialToken={collabToken}
               userName={user?.name ?? 'Anonymous'}
               repos={repos}
+              embeds={{
+                projectId: project.id,
+                invoices: canAccess(actor, { type: 'billing', orgId: actor.orgId }, 'read'),
+                time: canSeeTime,
+              }}
             />
           ) : (
             // Read only: the live editor needs write access to connect, so show
@@ -135,7 +140,10 @@ export default async function PageEditorPage({
             <article
               className="prose-radiona"
               dangerouslySetInnerHTML={{
-                __html: await renderSnapshotHtml(page.content, page.contentText),
+                __html: await renderSnapshotHtml(page.content, page.contentText, {
+                  subject: actor,
+                  page: { orgId: actor.orgId, projectId: project.id, visibility: page.visibility },
+                }),
               }}
             />
           )}

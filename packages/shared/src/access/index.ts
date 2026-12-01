@@ -29,3 +29,5 @@ export type {
   ApiTokenResource,
   ProjectRepoResource,
 } from './types';
+export { invoiceEmbedView, timeReportEmbedView } from './embeds';
+export type { EmbedView, InvoiceEmbedContext, TimeReportEmbedContext } from './embeds';

@@ -115,8 +115,71 @@ export const codeRefSpec = createBlockSpec(codeRefConfig, {
   },
 });
 
+/**
+ * An invoice or a time report placed in a document. Only ids and settings are
+ * stored, never amounts, so nothing billing-related lands in the snapshot or in
+ * search. Every view fills the data in for its viewer (see `hydrateEmbeds` and
+ * the access rules in access/embeds.ts); here it renders a placeholder that the
+ * server recognises by `data-radiona-embed`.
+ */
+export const invoiceEmbedConfig = {
+  type: 'invoiceEmbed' as const,
+  propSchema: {
+    invoiceId: { default: '' },
+  },
+  content: 'none' as const,
+};
+
+export const timeReportConfig = {
+  type: 'timeReport' as const,
+  propSchema: {
+    projectId: { default: '' },
+    /** yyyy-mm-dd, inclusive; empty means open-ended. */
+    from: { default: '' },
+    to: { default: '' },
+    groupBy: { default: 'task', values: ['task', 'user'] as const },
+    billableOnly: { default: false },
+  },
+  content: 'none' as const,
+};
+
+function placeholder(kind: string, attributes: Record<string, string>, text: string): HTMLElement {
+  const div = document.createElement('div');
+  div.className = 'radiona-embed';
+  div.dataset.radionaEmbed = kind;
+  for (const [key, value] of Object.entries(attributes)) div.setAttribute(`data-${key}`, value);
+  div.textContent = text;
+  return div;
+}
+
+export const invoiceEmbedSpec = createBlockSpec(invoiceEmbedConfig, {
+  render: (block) => ({
+    dom: placeholder('invoice', { ref: block.props.invoiceId }, 'Invoice'),
+  }),
+});
+
+export const timeReportSpec = createBlockSpec(timeReportConfig, {
+  render: (block) => ({
+    dom: placeholder(
+      'time',
+      {
+        ref: block.props.projectId,
+        from: block.props.from,
+        to: block.props.to,
+        'group-by': block.props.groupBy,
+        'billable-only': block.props.billableOnly ? '1' : '0',
+      },
+      'Time report',
+    ),
+  }),
+});
+
 export const editorSchema = BlockNoteSchema.create().extend({
-  blockSpecs: { codeRef: codeRefSpec() },
+  blockSpecs: {
+    codeRef: codeRefSpec(),
+    invoiceEmbed: invoiceEmbedSpec(),
+    timeReport: timeReportSpec(),
+  },
   inlineContentSpecs: { mention: mentionSpec, repoRef: repoRefSpec },
 });
 

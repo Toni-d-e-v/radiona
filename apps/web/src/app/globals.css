@@ -382,3 +382,57 @@ a.radiona-reporef:hover {
 .radiona-coderef code {
   @apply bg-transparent p-0 text-[1em];
 }
+
+/* Invoices and time reports inside documents, in the editor and on rendered pages. */
+.radiona-embed {
+  @apply my-2 flex w-full flex-col gap-2 rounded-md border border-line bg-surface p-4 text-ui text-ink;
+}
+.radiona-embed-empty {
+  @apply border-dashed text-ink-muted;
+}
+.radiona-embed-head {
+  @apply flex flex-wrap items-baseline justify-between gap-2;
+}
+.radiona-embed-title {
+  @apply m-0 font-display text-h3 font-semibold text-ink;
+}
+.radiona-embed-title a {
+  @apply text-ink no-underline hover:text-accent-ink hover:underline;
+}
+.radiona-embed-meta {
+  @apply m-0 text-meta text-ink-muted;
+}
+.radiona-embed-status {
+  @apply rounded bg-surface-sunken px-1.5 py-0.5 text-meta text-ink-muted;
+}
+.radiona-embed-status[data-status='paid'] {
+  @apply bg-ok/15 text-ok;
+}
+.radiona-embed table {
+  @apply m-0 w-full border-collapse text-ui;
+}
+.radiona-embed th {
+  @apply border-b border-line py-1.5 text-left text-meta font-medium text-ink-muted;
+}
+.radiona-embed td {
+  @apply border-b border-line py-1.5 text-ink;
+}
+.radiona-embed .num {
+  @apply text-right tabular-nums;
+}
+.radiona-embed tfoot td {
+  @apply border-b-0 text-ink-muted;
+}
+.radiona-embed tr.total td {
+  @apply font-semibold text-ink;
+}
+.radiona-embed-controls {
+  @apply flex flex-wrap items-center gap-3 text-meta text-ink-muted;
+}
+.radiona-embed-controls label {
+  @apply flex items-center gap-1.5;
+}
+.radiona-embed-controls input,
+.radiona-embed-controls select {
+  @apply rounded border border-line bg-surface px-1.5 py-0.5 text-meta text-ink;
+}
